@@ -24146,9 +24146,17 @@ async function askAssociationAI(
             item.source === "file"
         )
         {
-            await ensureDocumentContent(
-                item
-            );
+            await Promise.all(
+    context
+        .filter(
+            x => x.item?.source === "file"
+        )
+        .map(
+            x => ensureDocumentContent(
+                x.item
+            )
+        )
+);
         }
     }
 
@@ -28610,12 +28618,18 @@ item.relationships =
                 );
 
             const totalScore =
-                similarity * 5 +
-                semanticScore;
 
-            if(totalScore < 10){
-                return;
-            }
+    similarity * 5 +
+
+    semanticScore;
+
+if(
+    totalScore <
+    minimumRelationScore
+)
+{
+    return;
+}
 
             tempRelations.push({
 
@@ -28829,6 +28843,8 @@ function getAssociationRelations(
 }
 
 async function buildKnowledgeNetwork(){
+
+    buildSystemConcepts();
 
     if(!globalIndex.length){
 
@@ -29397,9 +29413,8 @@ ${item.oneDriveId || "-"}
 </p>
 
 ${
-(item.oneDriveId || item.id)
+item.source === "file"
 ? `
-
 <button
 class="action-btn"
 onclick="
@@ -29408,15 +29423,12 @@ renderDocumentWorkbench(
 )
 "
 >
-📂 Open gekoppeld document
+📂 Open document
 </button>
 
 <br><br>
-
 `
-
 : `
-
 <div
 style="
 padding:10px;
@@ -29425,11 +29437,8 @@ border-radius:6px;
 margin-bottom:10px;
 "
 >
-
-⚠ Geen OneDrive-bestand gekoppeld
-
+⚠ Geen document beschikbaar
 </div>
-
 `
 }
 
@@ -29481,23 +29490,23 @@ Geen relaties gevonden
 
     const relatedItem =
 
-    globalIndex.find(
+globalIndex.find(
 
-        x =>
+    x =>
 
-            String(x.id)
-            ===
-            String(rel.id)
+        (
+            x.source +
+            "_" +
+            x.id
+        ) ===
 
-            ||
+        (
+            rel.source +
+            "_" +
+            rel.id
+        )
 
-            (
-                x.source +
-                "_" +
-                x.id
-            ) === rel.id
-
-    );
+);
 
     return `
 
@@ -29716,13 +29725,28 @@ const RelationshipEngine = {
 
         globalIndex.forEach(item => {
 
-            item.relationships.push(
+    item.relationships.push(
+        ...this.buildForItem(item)
+    );
 
-                ...this.buildForItem(item)
+    item.relationships =
+        [
+            ...new Map(
 
-            );
+                item.relationships.map(
+                    rel => [
 
-        });
+                        `${rel.source}_${rel.id}`,
+
+                        rel
+
+                    ]
+                )
+
+            ).values()
+        ];
+
+});
 
     },
 
@@ -30087,11 +30111,17 @@ function detectAITags(
     tags.push("Flare");
 }
 
-    {
-        tags.push(
-            "Remission"
-        );
-    }
+    if(
+    containsWord(
+        text,
+        "remissie"
+    )
+)
+{
+    tags.push(
+        "Remission"
+    );
+}
 
     return tags;
 }
@@ -30316,17 +30346,17 @@ function searchKnowledgeNode(){
 
     }
 
-    const node =
+   const node =
 
-    globalIndex.find(item=>
+globalIndex.find(item=>
 
-        (
-            item.searchText || ""
-        )
+(
+    item.searchText || ""
+)
+.toLowerCase()
+.includes(term)
 
-        .includes(term)
-
-    );
+);
 
 if(!node){
 

@@ -396,8 +396,10 @@ const HealthService = {
     db.healthData.gad7Results ||= [];
 
     db.healthData.meals ||= [];
-    db.healthData.medication ||= [];
-    db.healthData.symptoms ||= [];
+
+db.healthData.nutritionEntries ||= [];
+
+db.healthData.medication ||= [];
 
     db.healthData.bloodResults ||= [];
     db.healthData.exams ||= [];
@@ -2513,9 +2515,9 @@ async function buildCalprotectineIndex()
 async function buildMealIndex()
 {
     const entries =
-        DatabaseService.cache
-        ?.healthData
-        ?.mealEntries || [];
+    DatabaseService.cache
+    ?.healthData
+    ?.meals || [];
 
     entries.forEach(item => {
 
@@ -2549,10 +2551,21 @@ async function buildMealIndex()
             },
 
             searchText: `
-                ${item.title || ""}
-                ${item.notes || ""}
-                ${item.mealType || ""}
-            `.toLowerCase()
+
+    ${item.breakfast || ""}
+
+    ${item.lunch || ""}
+
+    ${item.dinner || ""}
+
+    ${item.snack || ""}
+
+    ${item.eveningSnack || ""}
+
+    ${item.notes || ""}
+
+`
+.toLowerCase()
 
         });
 
@@ -7743,7 +7756,9 @@ gad7Results : [],
 
         meals : [],
 
-        medication : [],
+nutritionEntries : [],
+
+medication : [],
 
         symptoms : [],
 
@@ -11714,7 +11729,81 @@ padding:10px;
 margin-bottom:10px;
 "
 >
+<label>
+Aantal per dag
+</label>
 
+<input
+id="medFrequency"
+type="number"
+value="1"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+"
+>
+
+<label>
+Toedieningsvorm
+</label>
+
+<select
+id="medAdministration"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+"
+>
+
+<option>Tablet</option>
+<option>Capsule</option>
+<option>Zakje</option>
+<option>Injectiepen</option>
+<option>Spuit</option>
+<option>Infuus</option>
+
+</select>
+
+<label>
+Injectieplaats
+</label>
+
+<select
+id="medInjectionSite"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+"
+>
+
+<option>
+Linker bovenbeen
+</option>
+
+<option>
+Rechter bovenbeen
+</option>
+
+<option>
+Linker buik
+</option>
+
+<option>
+Rechter buik
+</option>
+
+<option>
+Linker arm
+</option>
+
+<option>
+Rechter arm
+</option>
+
+</select>
 <label>Startdatum</label>
 
 <input
@@ -11781,22 +11870,39 @@ async function saveMedication()
     .medication
     .unshift({
 
-        id: Date.now(),
+        id : Date.now(),
 
-        name:
+        name :
             document.getElementById(
                 "medName"
             ).value,
 
-        dose:
+        dose :
             document.getElementById(
                 "medDose"
             ).value,
 
-        start:
+        start :
             document.getElementById(
                 "medStart"
-            ).value
+            ).value,
+
+        frequency :
+            document.getElementById(
+                "medFrequency"
+            ).value,
+
+        administrationType :
+            document.getElementById(
+                "medAdministration"
+            ).value,
+
+        lastInjectionSite :
+            document.getElementById(
+                "medInjectionSite"
+            )?.value || "",
+
+        active : true
 
     });
 
@@ -11859,18 +11965,74 @@ renderHealthDashboard()
 
 <div class="card">
 
-<label>Maaltijd</label>
+<label>🌅 Ontbijt</label>
+
+<textarea
+id="mealBreakfast"
+style="
+width:100%;
+height:60px;
+margin-bottom:10px;
+"
+></textarea>
+
+<label>🍽 Middagmaal</label>
+
+<textarea
+id="mealLunch"
+style="
+width:100%;
+height:60px;
+margin-bottom:10px;
+"
+></textarea>
+
+<label>🌙 Avondmaal</label>
+
+<textarea
+id="mealDinner"
+style="
+width:100%;
+height:60px;
+margin-bottom:10px;
+"
+></textarea>
+
+<label>🍎 Tussendoortje</label>
+
+<textarea
+id="mealSnack"
+style="
+width:100%;
+height:60px;
+margin-bottom:10px;
+"
+></textarea>
+
+<label>🍪 Snack</label>
+
+<textarea
+id="mealEveningSnack"
+style="
+width:100%;
+height:60px;
+margin-bottom:10px;
+"
+></textarea>
+
+<label>💧 Water (glazen)</label>
 
 <input
-id="mealName"
+id="mealWater"
+type="number"
+value="0"
 style="
 width:100%;
 padding:10px;
 margin-bottom:10px;
-"
->
+">
 
-<label>Opmerkingen</label>
+<label>📝 Opmerkingen</label>
 
 <textarea
 id="mealNotes"
@@ -11880,6 +12042,8 @@ height:120px;
 margin-bottom:10px;
 "
 ></textarea>
+
+</textarea>
 
 <button
 class="action-btn"
@@ -11905,11 +12069,48 @@ border-bottom:1px solid #ddd;
 "
 >
 
-🥗 ${item.name}
+📅 ${
+new Date(
+    item.date || Date.now()
+).toLocaleDateString(
+    "nl-BE"
+)
+}
 
-<br>
+<br><br>
 
-${item.notes}
+🌅 Ontbijt:
+${item.breakfast || "-"}
+
+<br><br>
+
+🍽 Middagmaal:
+${item.lunch || "-"}
+
+<br><br>
+
+🌙 Avondmaal:
+${item.dinner || "-"}
+
+<br><br>
+
+🍎 Tussendoortje:
+${item.snack || "-"}
+
+<br><br>
+
+🍪 Snack:
+${item.eveningSnack || "-"}
+
+<br><br>
+
+💧 Water:
+${item.water || 0}
+
+<br><br>
+
+📝
+${item.notes || ""}
 
 </div>
 
@@ -12025,10 +12226,41 @@ async function saveMeal()
 
         id: Date.now(),
 
-        name:
+        date:
+            new Date()
+            .toISOString(),
+
+        breakfast:
             document.getElementById(
-                "mealName"
+                "mealBreakfast"
             ).value,
+
+        lunch:
+            document.getElementById(
+                "mealLunch"
+            ).value,
+
+        dinner:
+            document.getElementById(
+                "mealDinner"
+            ).value,
+
+        snack:
+            document.getElementById(
+                "mealSnack"
+            ).value,
+
+        eveningSnack:
+            document.getElementById(
+                "mealEveningSnack"
+            ).value,
+
+        water:
+            Number(
+                document.getElementById(
+                    "mealWater"
+                ).value
+            ),
 
         notes:
             document.getElementById(
@@ -24932,14 +25164,9 @@ const stressStatus =
         ? "🟢 Aanwezig"
         : "⚪ Geen data";
 
-
-
-
 const clinicalInsights =
     ClinicalInsightEngine.generate();
-
-    
-
+   
     const latestCalprotectineValue =
 
         latestCalprotectine?.values?.Calprotectine
@@ -27679,6 +27906,12 @@ function renderMedication(id)
         return;
     }
 
+    const nextInjectionSite =
+    InjectionRotationEngine
+        .getNext(
+            item.lastInjectionSite
+        );
+
     const related =
     getRelatedResources(
         item
@@ -27719,6 +27952,36 @@ renderKnowledgeOverview()
 <div class="card">
 
 ${item.description || "-"}
+
+<br><br>
+
+Startdatum:
+${item.start || "-"}
+
+<br><br>
+
+Dosis:
+${item.dose || "-"}
+
+<br><br>
+
+Aantal per dag:
+${item.frequency || "-"}
+
+<br><br>
+
+Toedieningsvorm:
+${item.administrationType || "-"}
+
+<br><br>
+
+Laatste injectieplaats:
+${item.lastInjectionSite || "-"}
+
+<br><br>
+
+Volgende aanbevolen plaats:
+✅ ${nextInjectionSite}
 
 <br><br>
 
@@ -29698,6 +29961,167 @@ const RELATIONS = {
     CHILD:"child",
 
     PARENT:"parent"
+
+};
+
+const NutritionEngine = {
+
+    analyse(meal){
+
+        const text = `
+
+            ${meal.breakfast || ""}
+            ${meal.lunch || ""}
+            ${meal.dinner || ""}
+            ${meal.snack || ""}
+            ${meal.eveningSnack || ""}
+
+        `.toLowerCase();
+
+        return {
+
+            proteins :
+                (
+                    Number(text.includes("kaas"))
+                    +
+                    Number(text.includes("kip"))
+                    +
+                    Number(text.includes("vis"))
+                ),
+
+            carbs :
+                (
+                    Number(text.includes("brood"))
+                    +
+                    Number(text.includes("rijst"))
+                    +
+                    Number(text.includes("pasta"))
+                ),
+
+            vegetables :
+                (
+                    Number(text.includes("groente"))
+                    +
+                    Number(text.includes("sla"))
+                ),
+
+            caffeine :
+                (
+                    Number(text.includes("koffie"))
+                    +
+                    Number(text.includes("cola"))
+                ),
+
+            water :
+                meal.water || 0
+
+        };
+
+    }
+
+};
+
+const INJECTION_SITES = [
+
+    "Linker bovenbeen",
+
+    "Rechter bovenbeen",
+
+    "Linker buik",
+
+    "Rechter buik",
+
+    "Linker arm",
+
+    "Rechter arm"
+
+];
+
+const InjectionRotationEngine = {
+
+    getNext(lastSite){
+
+        const index =
+            INJECTION_SITES.indexOf(
+                lastSite
+            );
+
+        if(index < 0)
+        {
+            return INJECTION_SITES[0];
+        }
+
+        return INJECTION_SITES[
+            (
+                index + 1
+            )
+            %
+            INJECTION_SITES.length
+        ];
+    }
+
+};
+
+const MedicationKnowledge = {
+
+    Prednison : {
+
+        effects : [
+
+            "slaapproblemen",
+
+            "stemmingswisselingen",
+
+            "angst",
+
+            "rusteloosheid"
+
+        ]
+
+    },
+
+    Budesonide : {
+
+        effects : [
+
+            "slaapplek",
+
+            "onrust"
+
+        ]
+
+    }
+
+};
+
+const MedicationObservationEngine = {
+
+    analyse(){
+
+        const observations = [];
+
+        const meds =
+            DatabaseService.cache
+            ?.healthData
+            ?.medication
+            || [];
+
+        meds.forEach(med => {
+
+            if(
+                med.name ===
+                "Prednison"
+            )
+            {
+                observations.push(
+                    "Mogelijke beïnvloeding door corticosteroïdengebruik."
+                );
+            }
+
+        });
+
+        return observations;
+    }
 
 };
 

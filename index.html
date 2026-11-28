@@ -11844,15 +11844,52 @@ border-bottom:1px solid #ddd;
 "
 >
 
+${entries.map(item => `
+
+<div
+style="
+padding:10px;
+border-bottom:1px solid #ddd;
+"
+>
+
 💊 ${item.name}
 
-<br>
+<br><br>
 
-${item.dose}
+💉 Dosis:
+${item.dose || "-"}
 
-<br>
+<br><br>
 
-📅 ${item.start}
+📅 Start:
+${item.start || "-"}
+
+<br><br>
+
+🔄 Per dag:
+${item.frequency || "-"}
+
+<br><br>
+
+📦 Vorm:
+${item.administrationType || "-"}
+
+<br><br>
+
+📍 Injectieplaats:
+${item.lastInjectionSite || "-"}
+
+<br><br>
+
+${item.active
+? "🟢 Actief"
+: "⚪ Gestopt"
+}
+
+</div>
+
+`).join("")}
 
 </div>
 
@@ -25104,6 +25141,10 @@ function renderMyIBDProfile()
 const diseaseActivity =
     calculateDiseaseActivity();
 
+const medicationObservations =
+    MedicationObservationEngine
+        .analyse();
+
 const latestBlood =
         bloods[0];
 
@@ -25349,6 +25390,24 @@ ${diseaseStatus}
 <h2>
 
 🧠 AI Inzichten
+
+<br><br>
+
+${
+medicationObservations.length
+
+?
+
+medicationObservations
+.map(
+    item => `• ${item}`
+)
+.join("<br>")
+
+:
+
+""
+}
 
 </h2>
 
@@ -27955,6 +28014,32 @@ ${item.description || "-"}
 
 <br><br>
 
+💉 Dosis:
+${item.dose || "-"}
+
+<br><br>
+
+🔄 Aantal per dag:
+${item.frequency || "-"}
+
+<br><br>
+
+📦 Toedieningsvorm:
+${item.administrationType || "-"}
+
+<br><br>
+
+📍 Laatste injectie:
+${item.lastInjectionSite || "-"}
+
+<br><br>
+
+✅ Volgende aanbevolen injectieplaats:
+
+${nextInjectionSite}
+
+<br><br>
+
 Startdatum:
 ${item.start || "-"}
 
@@ -30109,14 +30194,22 @@ const MedicationObservationEngine = {
         meds.forEach(med => {
 
             if(
-                med.name ===
-                "Prednison"
-            )
-            {
-                observations.push(
-                    "Mogelijke beïnvloeding door corticosteroïdengebruik."
-                );
-            }
+    med.name === "Prednison"
+)
+{
+    observations.push(
+        "⚠ Mogelijke beïnvloeding door corticosteroïdengebruik."
+    );
+}
+
+if(
+    med.name === "Budesonide"
+)
+{
+    observations.push(
+        "⚠ Controleer slaap en stressniveau."
+    );
+}
 
         });
 

@@ -4804,7 +4804,29 @@ async function renderAssociationCaptures(
                                                                     .join(", ")
                                                                     || "-"
                                                                 }
+                                                                
+                                                               ${
+    item.url
+    ?
+    `
+    <br><br>
 
+    🌐 <a
+        href="${item.url}"
+        target="_blank"
+        onclick="event.stopPropagation();"
+        style="
+            color:#2563eb;
+            font-weight:bold;
+        "
+    >
+        Bronwebsite openen
+    </a>
+
+    `
+    :
+    ""
+}
                                                             </div>
 
                                                             ${
@@ -12097,6 +12119,23 @@ saveMeal()
 
 <div class="card">
 
+<h2>
+🤖 AI Voedingsanalyse
+</h2>
+
+<div id="nutritionAnalysis">
+
+Nog geen analyse beschikbaar
+
+</div>
+
+</div>
+
+<br>
+
+
+<div class="card">
+
 ${entries.map(item => `
 
 <div
@@ -12305,6 +12344,48 @@ async function saveMeal()
             ).value
 
     });
+
+const nutritionAnalysis =
+    NutritionEngine.analyse({
+
+        breakfast:
+            document.getElementById(
+                "mealBreakfast"
+            ).value,
+
+        lunch:
+            document.getElementById(
+                "mealLunch"
+            ).value,
+
+        dinner:
+            document.getElementById(
+                "mealDinner"
+            ).value,
+
+        snack:
+            document.getElementById(
+                "mealSnack"
+            ).value,
+
+        eveningSnack:
+            document.getElementById(
+                "mealEveningSnack"
+            ).value,
+
+        water:
+            Number(
+                document.getElementById(
+                    "mealWater"
+                ).value
+            )
+
+    });
+
+console.log(
+    "Voedingsanalyse",
+    nutritionAnalysis
+);
 
     await DatabaseService.save();
 

@@ -319,8 +319,81 @@ let folderPath = [
         id:"root",
         name:"Hoofdmap"
     }
-
+    
 ];
+
+/* =====================================================
+   STABILISATIEPATCH V1
+   ===================================================== */
+
+window.KnowledgeHub ??= {};
+
+window.documentKeywordIndex ??= {};
+window.documentWordIndex ??= window.documentKeywordIndex;
+
+window.keywordToDocuments ??= {};
+window.documentConnections ??= [];
+
+window.networkBuilt ??= false;
+window.semanticConnectionsBuilt ??= false;
+
+window.minimumRelationScore ??= 10;
+
+function safeKnowledgeNetwork()
+{
+    return (
+        window.knowledgeNetwork &&
+        typeof window.knowledgeNetwork === "object"
+    );
+}
+
+function openRelationshipItem(id)
+{
+    const item =
+        globalIndex.find(
+            x => String(x.id) === String(id)
+        );
+
+    if(!item)
+    {
+        return;
+    }
+
+    openSearchResult(
+        item.source,
+        item.id
+    );
+}
+
+async function ensureDocumentContent(item)
+{
+    if(!item)
+    {
+        return;
+    }
+
+    item.content ||= "";
+    item.summary ||= "";
+
+    return item;
+}
+
+async function renderPDFViewer(
+    url,
+    title
+)
+{
+    if(!url)
+    {
+        return;
+    }
+
+    window.open(
+        url,
+        "_blank"
+    );
+}
+
 
 /* ===================================
    SEARCH ENGINE
@@ -25778,7 +25851,7 @@ if(
 
 if(
     aiMaturity.missing.includes(
-        "Meer stoelganggegevens"
+        "Stoelgang"
     )
 )
 {
@@ -30250,7 +30323,7 @@ const MedicationKnowledge = {
 
         effects : [
 
-            "slaapplek",
+            "slaapproblemen",
 
             "onrust"
 
@@ -30781,18 +30854,18 @@ function globalSearch(term){
     return globalIndex.filter(item => {
 
         const searchable = `
-
-            ${item.title || ""}
-            ${item.category || ""}
-            ${item.description || ""}
-            ${item.location || ""}
-            ${item.country || ""}
-            ${item.fileType || ""}
-            ${normalizeTags(item.tags)
-                .join(" ")}
-
-        `
-        .toLowerCase();
+    ${item.title || ""}
+    ${item.category || ""}
+    ${item.description || ""}
+    ${item.location || ""}
+    ${item.country || ""}
+    ${item.fileType || ""}
+    ${item.searchText || ""}
+    ${item.content || ""}
+    ${item.summary || ""}
+    ${normalizeTags(item.tags).join(" ")}
+`
+.toLowerCase();
 
         const words =
             term.split(/\s+/);
@@ -30826,45 +30899,52 @@ function searchAssociationDocuments(
 );
 }
 
-function calculateSemanticScore(item){
-
+function calculateSemanticScore(item)
+{
     let score = 1;
-
-score +=
-    item.taxonomy?.aiTags?.length || 0;
-
-score +=
-    item.taxonomy?.audience?.length || 0;
-
-score +=
-    item.taxonomy?.symptoms?.length || 0;
-
-score +=
-    item.taxonomy?.medication?.length || 0;
-
-score +=
-    item.taxonomy?.complications?.length || 0;
 
     score += normalizeTags(
         item.tags
     ).length;
 
     score +=
-        item.relationships
-            ? item.relationships.length
-            : 0;
+        (item.relationships || [])
+        .length;
 
-    if(item.description){
+    score +=
+        (
+            item.taxonomy?.aiTags || []
+        ).length;
 
+    score +=
+        (
+            item.taxonomy?.audience || []
+        ).length;
+
+    score +=
+        Object.keys(
+            item.taxonomy || {}
+        )
+        .filter(
+            key =>
+                item.taxonomy[key] === true
+        )
+        .length;
+
+    if(item.description)
+    {
         score += 2;
-
     }
 
     return score;
-
 }
 
 function focusConcept(tag){
+
+    if(!safeKnowledgeNetwork())
+{
+    return;
+}
 
     const nodeIds = [];
 
@@ -30927,6 +31007,11 @@ function focusConcept(tag){
 }
 
 function searchKnowledgeNode(){
+
+    if(!safeKnowledgeNetwork())
+{
+    return;
+}
 
     const term =
 

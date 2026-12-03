@@ -30635,6 +30635,202 @@ function calculateIBDBalanceIndex()
     );
 }
 
+const HealthAIEngine = {
+
+    analyzeNotes(){
+
+        const health =
+            DatabaseService.cache
+            ?.healthData || {};
+
+        const notes = [];
+
+        Object.values(health)
+        .forEach(collection => {
+
+            if(
+                !Array.isArray(collection)
+            ){
+                return;
+            }
+
+            collection.forEach(item => {
+
+                if(item?.notes){
+
+                    notes.push({
+
+                        date :
+                            item.date ||
+                            item.created ||
+                            new Date().toISOString(),
+
+                        text :
+                            String(
+                                item.notes
+                            ).toLowerCase()
+
+                    });
+
+                }
+
+            });
+
+        });
+
+        return notes;
+
+    },
+
+    analyzeSymptoms(){
+
+        const notes =
+            this.analyzeNotes();
+
+        const result = {
+
+            stress : 0,
+
+            fatigue : 0,
+
+            sleep : 0,
+
+            pain : 0,
+
+            food : 0
+
+        };
+
+        notes.forEach(note => {
+
+            const text =
+                note.text;
+
+            if(
+                text.includes("stress")
+                ||
+                text.includes("werkdruk")
+                ||
+                text.includes("angst")
+                ||
+                text.includes("spanning")
+            ){
+                result.stress++;
+            }
+
+            if(
+                text.includes("moe")
+                ||
+                text.includes("vermoeid")
+                ||
+                text.includes("uitgeput")
+                ||
+                text.includes("geen energie")
+            ){
+                result.fatigue++;
+            }
+
+            if(
+                text.includes("slaap")
+                ||
+                text.includes("wakker")
+                ||
+                text.includes("slapeloos")
+            ){
+                result.sleep++;
+            }
+
+            if(
+                text.includes("buikpijn")
+                ||
+                text.includes("krampen")
+                ||
+                text.includes("pijn")
+            ){
+                result.pain++;
+            }
+
+            if(
+                text.includes("cola")
+                ||
+                text.includes("alcohol")
+                ||
+                text.includes("pizza")
+                ||
+                text.includes("chips")
+                ||
+                text.includes("friet")
+            ){
+                result.food++;
+            }
+
+        });
+
+        return result;
+
+    },
+
+    buildPatientProfile(){
+
+        const symptoms =
+            this.analyzeSymptoms();
+
+        const profile = [];
+
+        if(
+            symptoms.stress > 2
+        ){
+            profile.push(
+                "Stress is een terugkerend thema."
+            );
+        }
+
+        if(
+            symptoms.fatigue > 2
+        ){
+            profile.push(
+                "Vermoeidheid komt vaak voor."
+            );
+        }
+
+        if(
+            symptoms.sleep > 2
+        ){
+            profile.push(
+                "Slaap beïnvloedt mogelijk klachten."
+            );
+        }
+
+        if(
+            symptoms.pain > 2
+        ){
+            profile.push(
+                "Buikpijn of krampen worden regelmatig vermeld."
+            );
+        }
+
+        if(
+            symptoms.food > 2
+        ){
+            profile.push(
+                "Voeding speelt mogelijk een rol."
+            );
+        }
+
+        if(
+            profile.length === 0
+        ){
+            profile.push(
+                "Nog onvoldoende gegevens voor een profiel."
+            );
+        }
+
+        return profile;
+
+    }
+
+};
+
 function analyzeAllHealthNotes(days = 30)
 {
     const health =

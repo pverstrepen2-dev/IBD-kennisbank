@@ -30518,8 +30518,122 @@ else{
         };
 
     }
+,
 
+detectFlare(){
+
+    const stools =
+        DatabaseService.cache
+        ?.healthData
+        ?.stoolEntries || [];
+
+    if(
+        stools.length < 3
+    ){
+        return {
+            risk : "Onvoldoende data",
+            score : 0
+        };
+    }
+
+    const recent =
+        stools.slice(0,3);
+
+    const average =
+        recent.reduce(
+
+            (total,item)=>
+
+                total +
+                (item.frequency || 0),
+
+            0
+
+        ) / recent.length;
+
+    if(average >= 6){
+
+        return {
+
+            risk : "Hoog",
+            score : 80
+
+        };
+
+    }
+
+    if(average >= 4){
+
+        return {
+
+            risk : "Matig",
+            score : 50
+
+        };
+
+    }
+
+    return {
+
+        risk : "Laag",
+        score : 10
+
+    };
+
+}
 };
+
+function calculateIBDBalanceIndex()
+{
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const meals =
+        health.meals || [];
+
+    const sleep =
+        health.sleepEntries || [];
+
+    const stress =
+        health.stressEntries || [];
+
+    let score = 50;
+
+    if(meals.length > 0){
+        score += 10;
+    }
+
+    if(sleep.length > 0){
+        score += 10;
+    }
+
+    if(stress.length > 0){
+        score += 10;
+    }
+
+    const flare =
+        NutritionEngine.detectFlare
+        ?
+        NutritionEngine.detectFlare()
+        :
+        null;
+
+    if(
+        flare &&
+        flare.risk === "Hoog"
+    ){
+        score -= 20;
+    }
+
+    return Math.max(
+        0,
+        Math.min(
+            100,
+            score
+        )
+    );
+}
 
 function analyzeAllHealthNotes(days = 30)
 {

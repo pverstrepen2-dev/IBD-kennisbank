@@ -8834,7 +8834,20 @@ onclick="renderStressTracker()">
     registraties
 
 </div>
+<div
+class="card"
+style="cursor:pointer;"
+onclick="renderExerciseTracker()">
 
+    <h2>
+        🏃 Activiteiten
+    </h2>
+
+    <br>
+
+    Garmin • Sport • Herstel
+
+</div>
         <div
         class="card"
         style="cursor:pointer;"
@@ -11375,6 +11388,80 @@ function drawStressChart()
     );
 }
 
+function drawTrainingLoadChart()
+{
+    const entries =
+        DatabaseService.cache
+        ?.healthData
+        ?.exerciseEntries || [];
+
+    const canvas =
+        document.getElementById(
+            "trainingLoadChart"
+        );
+
+    if(!canvas){
+        return;
+    }
+
+    const labels =
+        entries
+        .slice(0,10)
+        .reverse()
+        .map(x =>
+            new Date(
+                x.date
+            ).toLocaleDateString(
+                "nl-BE"
+            )
+        );
+
+    const values =
+        entries
+        .slice(0,10)
+        .reverse()
+        .map(x =>
+
+            (x.duration || 0)
+            *
+            (x.intensity || 0)
+
+        );
+
+    new Chart(
+        canvas,
+        {
+
+            type : "line",
+
+            data : {
+
+                labels,
+
+                datasets : [
+
+                    {
+
+                        label :
+                        "Trainingsbelasting",
+
+                        data :
+                        values,
+
+                        borderColor :
+                        "#16a34a"
+
+                    }
+
+                ]
+
+            }
+
+        }
+    );
+
+}
+
 async function saveEnergyEntry()
 {
     const health =
@@ -12413,6 +12500,306 @@ window.open(
 </div>
 
 `;
+}
+
+function renderExerciseTracker()
+{
+    const entries =
+        DatabaseService.cache
+        ?.healthData
+        ?.exerciseEntries || [];
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+    <div class="page-title">
+        🏃 Activiteiten
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="renderHealthDashboard()">
+
+    ⬅ Terug
+
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+    <label>Sport</label>
+
+    <select id="exerciseSport">
+
+        <option>Wandelen</option>
+        <option>Hardlopen</option>
+        <option>Trailrun</option>
+        <option>Fietsen</option>
+        <option>Mountainbike</option>
+        <option>Padel</option>
+        <option>Zwemmen</option>
+        <option>Triatlon</option>
+
+    </select>
+
+    <br><br>
+
+    <label>Duur (min)</label>
+
+    <input
+    id="exerciseDuration"
+    type="number">
+
+    <br><br>
+
+    <label>Afstand (km)</label>
+
+    <input
+    id="exerciseDistance"
+    type="number">
+
+    <br><br>
+
+    <label>Gemiddelde Hartslag</label>
+
+    <input
+    id="exerciseHeartRate"
+    type="number">
+
+    <br><br>
+
+    <label>Calorieën</label>
+
+    <input
+    id="exerciseCalories"
+    type="number">
+
+<br><br>
+
+<label>
+❤️ Gemiddelde Hartslag
+</label>
+
+<input
+id="exerciseHeartRate"
+type="number">
+
+<br><br>
+
+<label>
+❤️ Maximale Hartslag
+</label>
+
+<input
+id="exerciseMaxHeartRate"
+type="number">
+
+<br><br>
+
+<label>
+🫀 Rusthartslag
+</label>
+
+<input
+id="exerciseRestingHeartRate"
+type="number">
+
+<br><br>
+
+<label>
+📈 Garmin Training Load
+</label>
+
+<input
+id="exerciseTrainingLoad"
+type="number">
+
+<br><br>
+
+<label>
+⏳ Hersteltijd (uren)
+</label>
+
+<input
+id="exerciseRecoveryHours"
+type="number">
+
+<br><br>
+
+<label>
+⭐ Trainingsscore (1-10)
+</label>
+
+<input
+id="exerciseIntensity"
+type="number"
+min="1"
+max="10">
+
+<br><br>
+
+<label>
+😴 Slaapscore Garmin
+</label>
+
+<input
+id="exerciseSleepScore"
+type="number"
+min="0"
+max="100">
+
+<br><br>
+
+<label>
+🔋 Body Battery
+</label>
+
+<input
+id="exerciseBodyBattery"
+type="number"
+min="0"
+max="100">
+
+    <br><br>
+
+    <label>Intensiteit (1-10)</label>
+
+    <input
+    id="exerciseIntensity"
+    type="number"
+    min="1"
+    max="10">
+
+    <br><br>
+
+    <textarea
+    id="exerciseNotes"></textarea>
+
+    <br><br>
+
+    <button
+    class="action-btn"
+    onclick="saveExercise()">
+
+        💾 Opslaan
+
+    </button>
+
+    </div>
+
+    `;
+
+}
+
+async function saveExercise()
+{
+    HealthService.ensureStructure();
+
+    DatabaseService.cache
+        .healthData
+        .exerciseEntries
+        .unshift({
+
+            id : Date.now(),
+
+            date :
+                new Date()
+                .toISOString(),
+
+            sport :
+                document.getElementById(
+                    "exerciseSport"
+                ).value,
+
+            duration :
+                Number(
+                    document.getElementById(
+                        "exerciseDuration"
+                    ).value
+                ),
+
+            distance :
+                Number(
+                    document.getElementById(
+                        "exerciseDistance"
+                    ).value
+                ),
+
+            averageHeartRate :
+                Number(
+                    document.getElementById(
+                        "exerciseHeartRate"
+                    ).value
+                ),
+
+            maxHeartRate :
+    Number(
+        document.getElementById(
+            "exerciseMaxHeartRate"
+        ).value
+    ),
+
+restingHeartRate :
+    Number(
+        document.getElementById(
+            "exerciseRestingHeartRate"
+        ).value
+    ),
+
+garminTrainingLoad :
+    Number(
+        document.getElementById(
+            "exerciseTrainingLoad"
+        ).value
+    ),
+
+recoveryHours :
+    Number(
+        document.getElementById(
+            "exerciseRecoveryHours"
+        ).value
+    ),
+
+sleepScore :
+    Number(
+        document.getElementById(
+            "exerciseSleepScore"
+        ).value
+    ),
+
+bodyBattery :
+    Number(
+        document.getElementById(
+            "exerciseBodyBattery"
+        ).value
+    ),
+
+            calories :
+                Number(
+                    document.getElementById(
+                        "exerciseCalories"
+                    ).value
+                ),
+
+            intensity :
+                Number(
+                    document.getElementById(
+                        "exerciseIntensity"
+                    ).value
+                ),
+
+            notes :
+                document.getElementById(
+                    "exerciseNotes"
+                ).value
+
+        });
+
+    await DatabaseService.save();
+
+    renderExerciseTracker();
 }
 
 async function saveMeal()
@@ -14658,6 +15045,10 @@ const MyIBDProfileBuilder = {
             RelationshipGraphBuilder
                 .findFerritinRelations();
 
+        const snapshot =
+    HealthAIEngine
+    .buildHealthSnapshot();
+
         const profile = {
 
             inflammation :
@@ -14686,6 +15077,58 @@ const MyIBDProfileBuilder = {
 
         profile.recommendations =
             insights.recommendations || [];
+
+        if(
+    snapshot.bodyBattery < 25
+){
+    profile.recommendations.push(
+        "🔋 Herstel prioritair. Body Battery is laag."
+    );
+}
+
+if(
+    snapshot.exerciseRecoveryHours > 24
+){
+    profile.recommendations.push(
+        "😴 Garmin adviseert extra rust of herstel."
+    );
+}
+
+if(
+    snapshot.trainingLoad > 1200
+){
+    profile.recommendations.push(
+        "🏃 Trainingsbelasting is hoog."
+    );
+}
+
+if(
+    snapshot.trainingLoad > 1200
+    &&
+    snapshot.energy <= 3
+){
+    profile.recommendations.push(
+        "⚡ Lage energie lijkt samen te hangen met hoge trainingsbelasting."
+    );
+}
+
+if(
+    snapshot.sleepScore > 0
+    &&
+    snapshot.sleepScore < 60
+){
+    profile.recommendations.push(
+        "🌙 Garmin slaapscore is lager dan ideaal."
+    );
+}
+
+if(
+    snapshot.exerciseHeartRate > 160
+){
+    profile.recommendations.push(
+        "❤️ Recente inspanning had een hoge cardiovasculaire belasting."
+    );
+}
 
         if(
             profile.activeThemes.includes(
@@ -16742,6 +17185,36 @@ ${recoveryStatus}
 <h2>
 🏃 Activiteit & Herstel
 </h2>
+<br><br>
+
+<div class="card">
+
+    <h2>
+    📈 Trainingsbelasting
+    </h2>
+
+    <br>
+
+    <canvas
+    id="trainingLoadChart">
+    </canvas>
+
+</div>
+<br><br>
+
+<div class="card">
+
+    <h2>
+    📈 Trainingsbelasting
+    </h2>
+
+    <br>
+
+    <canvas
+    id="trainingLoadChart">
+    </canvas>
+
+</div>
 
 <br>
 
@@ -16899,8 +17372,10 @@ ${patterns.food}
 
 </div>
 
+`;
 
-    `;
+drawTrainingLoadChart();
+
 }
 
 function populateCountryFilter(
@@ -31047,6 +31522,10 @@ buildHealthSnapshot(){
             health.meals
         );
 
+    const latestExercise =
+    health
+    ?.exerciseEntries?.[0];
+
     return {
 
         stress :
@@ -31089,7 +31568,52 @@ buildHealthSnapshot(){
 
         generated :
             new Date()
-            .toISOString()
+            .toISOString(),
+
+        exerciseSport :
+    latestExercise?.sport || "",
+
+exerciseDuration :
+    latestExercise?.duration || 0,
+
+exerciseCalories :
+    latestExercise?.calories || 0,
+
+exerciseHeartRate :
+    latestExercise
+    ?.averageHeartRate || 0,
+
+exerciseMaxHeartRate :
+    latestExercise
+    ?.maxHeartRate || 0,
+
+exerciseRestingHeartRate :
+    latestExercise
+    ?.restingHeartRate || 0,
+
+exerciseCalories :
+    latestExercise
+    ?.calories || 0,
+
+exerciseDistance :
+    latestExercise
+    ?.distance || 0,
+
+exerciseDuration :
+    latestExercise
+    ?.duration || 0,
+
+exerciseRecoveryHours :
+    latestExercise
+    ?.recoveryHours || 0,
+
+bodyBattery :
+    latestExercise
+    ?.bodyBattery || 0,
+
+sleepScore :
+    latestExercise
+    ?.sleepScore || 0,
 
     };
 
@@ -31181,24 +31705,31 @@ calculateRecoveryStatus(){
     const snapshot =
         this.buildHealthSnapshot();
 
-    const load =
-        this.getTrainingLoad();
-
     if(
-        load > 1500 &&
-        snapshot.energy <= 2
+        snapshot.bodyBattery < 25
     ){
-        return "🔴 Overbelasting mogelijk";
+        return
+        "🔴 Zeer laag herstel";
     }
 
     if(
-        load > 1000 &&
+        snapshot.exerciseRecoveryHours > 24
+    ){
+        return
+        "🟠 Extra herstel aanbevolen";
+    }
+
+    if(
+        snapshot.trainingLoad > 1000
+        &&
         snapshot.energy <= 3
     ){
-        return "🟠 Herstel aanbevolen";
+        return
+        "🟠 Herstel aanbevolen";
     }
 
-    return "🟢 Normaal herstel";
+    return
+    "🟢 Normaal herstel";
 
 }
 

@@ -12736,6 +12736,72 @@ new Date(item.date)
 
 </div>
 
+<br><br>
+
+<div class="card">
+
+    <h2>
+    🏃 Activiteitenoverzicht
+    </h2>
+
+    <br>
+
+    <table
+    style="
+    width:100%;
+    border-collapse:collapse;
+    ">
+
+        <tr>
+
+            <th>Datum</th>
+            <th>Sport</th>
+            <th>Km</th>
+            <th>Min</th>
+            <th>HR</th>
+            <th>Kcal</th>
+
+        </tr>
+
+        ${entries.map(item => `
+
+        <tr>
+
+            <td>
+            ${
+            new Date(item.date)
+            .toLocaleDateString("nl-BE")
+            }
+            </td>
+
+            <td>
+            ${item.sport}
+            </td>
+
+            <td>
+            ${item.distance || 0}
+            </td>
+
+            <td>
+            ${item.duration || 0}
+            </td>
+
+            <td>
+            ${item.averageHeartRate || 0}
+            </td>
+
+            <td>
+            ${item.calories || 0}
+            </td>
+
+        </tr>
+
+        `).join("")}
+
+    </table>
+
+</div>
+
     `;
 
 }
@@ -16990,6 +17056,10 @@ function renderIBDInsights()
     HealthAIEngine
     .buildHealthSnapshot();
 
+const activityStats =
+    HealthAIEngine
+    .analyzeActivities();
+
 const recoveryStatus =
     HealthAIEngine
     .calculateRecoveryStatus();
@@ -17345,6 +17415,120 @@ snapshot.trainingLoad > 1000
     📈 IBD Balans Index
 
     <br><br>
+<br><br>
+
+<div class="card">
+
+<h2>
+🏃 Activiteitenanalyse
+</h2>
+
+<br>
+
+Sessies:
+
+<b>
+${activityStats.sessions}
+</b>
+
+<br><br>
+
+Totale afstand:
+
+<b>
+${activityStats.totalDistance}
+km
+</b>
+
+<br><br>
+
+Totale duur:
+
+<b>
+${activityStats.totalDuration}
+min
+</b>
+
+<br><br>
+
+Calorieën:
+
+<b>
+${activityStats.totalCalories}
+kcal
+</b>
+
+<br><br>
+
+Gem. hartslag:
+
+<b>
+${activityStats.avgHeartRate}
+bpm
+</b>
+
+<br><br>
+
+Gem. intensiteit:
+
+<b>
+${activityStats.avgIntensity}/10
+</b>
+
+</div>
+
+<div class="card">
+
+<h2>
+🧠 Interpretatie
+</h2>
+
+<br>
+
+${
+activityStats.avgIntensity >= 8
+
+?
+
+"⚠ Zeer hoge trainingsbelasting."
+
+:
+
+"✅ Trainingsbelasting binnen normale grenzen."
+
+}
+
+<br><br>
+
+${
+snapshot.bodyBattery < 25
+
+?
+
+"🔋 Body Battery laag."
+
+:
+
+"🔋 Herstel voldoende."
+
+}
+
+<br><br>
+
+${
+snapshot.exerciseRecoveryHours > 24
+
+?
+
+"😴 Extra herstel aanbevolen."
+
+:
+
+"✅ Herstelstatus normaal."
+
+}
+
+</div>
 
 <div class="card">
 
@@ -31810,6 +31994,106 @@ calculateRecoveryStatus(){
 
     return
     "🟢 Normaal herstel";
+
+}
+
+,
+
+analyzeActivities(){
+
+    const activities =
+        DatabaseService.cache
+        ?.healthData
+        ?.exerciseEntries || [];
+
+    if(
+        !activities.length
+    ){
+        return {
+
+            sessions : 0,
+
+            totalDistance : 0,
+
+            totalDuration : 0,
+
+            totalCalories : 0,
+
+            avgHeartRate : 0,
+
+            avgIntensity : 0
+
+        };
+
+    }
+
+    return {
+
+        sessions :
+            activities.length,
+
+        totalDistance :
+            activities.reduce(
+                (t,x)=>
+                t + (x.distance || 0),
+                0
+            ),
+
+        totalDuration :
+            activities.reduce(
+                (t,x)=>
+                t + (x.duration || 0),
+                0
+            ),
+
+        totalCalories :
+            activities.reduce(
+                (t,x)=>
+                t + (x.calories || 0),
+                0
+            ),
+
+        avgHeartRate :
+
+            Math.round(
+
+                activities.reduce(
+                    (t,x)=>
+                    t +
+                    (
+                    x.averageHeartRate
+                    || 0
+                    ),
+                    0
+                )
+
+                /
+
+                activities.length
+
+            ),
+
+        avgIntensity :
+
+            Math.round(
+
+                activities.reduce(
+                    (t,x)=>
+                    t +
+                    (
+                    x.intensity
+                    || 0
+                    ),
+                    0
+                )
+
+                /
+
+                activities.length
+
+            )
+
+    };
 
 }
 

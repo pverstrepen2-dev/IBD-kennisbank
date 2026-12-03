@@ -468,7 +468,7 @@ const HealthService = {
     db.healthData.gad7Results ||= [];
 
     db.healthData.meals ||= [];
-
+db.healthData.exerciseEntries ||= [];
 db.healthData.nutritionEntries ||= [];
 
 db.healthData.medication ||= [];
@@ -16496,6 +16496,14 @@ function renderIBDInsights()
     const profile =
         MyIBDProfileBuilder.build();
 
+    const snapshot =
+    HealthAIEngine
+    .buildHealthSnapshot();
+
+const recoveryStatus =
+    HealthAIEngine
+    .calculateRecoveryStatus();
+
     const mental =
         MentalHealthEngine.calculate();
 
@@ -16505,10 +16513,6 @@ function renderIBDInsights()
     const patterns =
     HealthAIEngine
     .analyzeSymptoms();
-
-const snapshot =
-    HealthAIEngine
-    .buildHealthSnapshot();
 
 const balanceIndex =
     HealthAIEngine
@@ -16687,6 +16691,98 @@ const latestMeal =
 
     <h2>
     🩺 Laatste Gezondheidssnapshot
+    <br><br>
+
+<div class="card">
+
+<h2>
+🩺 Gezondheidssnapshot
+</h2>
+
+<br>
+
+😟 Stress:
+${snapshot.stress}
+
+<br><br>
+
+😴 Slaap:
+${snapshot.sleep}
+
+<br><br>
+
+⚡ Energie:
+${snapshot.energy}
+
+<br><br>
+
+🚽 Stoelgang:
+${snapshot.stool}
+
+<br><br>
+
+🤕 Buikpijn:
+${snapshot.abdominalPain}
+
+<br><br>
+
+🏃 Trainingsbelasting:
+${snapshot.trainingLoad}
+
+<br><br>
+
+❤️ Herstelstatus:
+${recoveryStatus}
+
+</div>
+<br><br>
+
+<div class="card">
+
+<h2>
+🏃 Activiteit & Herstel
+</h2>
+
+<br>
+
+Trainingsbelasting:
+
+<br>
+
+<b>
+
+${snapshot.trainingLoad}
+
+</b>
+
+<br><br>
+
+Herstel:
+
+<br>
+
+<b>
+
+${recoveryStatus}
+
+</b>
+
+<br><br>
+
+${
+snapshot.trainingLoad > 1000
+
+?
+
+"⚠ Hoge trainingsbelasting gedetecteerd."
+
+:
+
+"✅ Trainingsbelasting binnen normale grenzen."
+
+}
+
+</div>
     </h2>
 
     <br>
@@ -30968,6 +31064,9 @@ buildHealthSnapshot(){
             energy?.level ??
             0,
 
+        trainingLoad :
+    this.getTrainingLoad(),
+
         stool :
             stool?.frequency ??
             stool?.count ??
@@ -31028,6 +31127,14 @@ calculateBalanceIndex(){
     score -=
         snapshot.stool;
 
+    if(
+    snapshot.trainingLoad > 1000
+    &&
+    snapshot.energy <= 3
+){
+    score += 10;
+}
+
     return Math.max(
         0,
         Math.min(
@@ -31038,6 +31145,62 @@ calculateBalanceIndex(){
 
 }
 
+,
+
+getTrainingLoad(){
+
+    const activities =
+        DatabaseService.cache
+        ?.healthData
+        ?.exerciseEntries || [];
+
+    return activities
+    .slice(0,7)
+    .reduce(
+
+        (total,item)=>
+
+        total +
+
+        (
+            (item.duration || 0)
+            *
+            (item.intensity || 1)
+        ),
+
+        0
+
+    );
+
+}
+
+,
+
+calculateRecoveryStatus(){
+
+    const snapshot =
+        this.buildHealthSnapshot();
+
+    const load =
+        this.getTrainingLoad();
+
+    if(
+        load > 1500 &&
+        snapshot.energy <= 2
+    ){
+        return "🔴 Overbelasting mogelijk";
+    }
+
+    if(
+        load > 1000 &&
+        snapshot.energy <= 3
+    ){
+        return "🟠 Herstel aanbevolen";
+    }
+
+    return "🟢 Normaal herstel";
+
+}
 
 };
 

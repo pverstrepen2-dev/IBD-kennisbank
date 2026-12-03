@@ -12214,42 +12214,46 @@ function renderFoodTracker()
     const latestMeal =
         entries[0];
 
-    let analysisHtml =
-        "Nog geen analyse beschikbaar";
+    let analysisHtml = "";
 
-    if(
-        latestMeal?.analysis
-    ){
-        analysisHtml = `
-            ⭐ Voedingsscore:
-            ${latestMeal.analysis.score}/100
+if(
+    latestMeal?.analysis
+){
 
-            <br><br>
+    analysisHtml = `
 
-            ✅ Eiwitten:
-            ${latestMeal.analysis.proteins}
+        ⭐ Voedingsscore:
+        ${latestMeal.analysis.score}/100
 
-            <br><br>
+        <br><br>
 
-            🍞 Koolhydraten:
-            ${latestMeal.analysis.carbs}
+        ✅ Eiwitten:
+        ${latestMeal.analysis.proteins}
 
-            <br><br>
+        <br><br>
 
-            🥗 Groenten:
-            ${latestMeal.analysis.vegetables}
+        🥗 Groenten:
+        ${latestMeal.analysis.vegetables}
 
-            <br><br>
+        <br><br>
 
-            ☕ Cafeïne:
-            ${latestMeal.analysis.caffeine}
+        ☕ Cafeïne:
+        ${latestMeal.analysis.caffeine}
 
-            <br><br>
+        <br><br>
 
-            💧 Water:
-            ${latestMeal.analysis.water}
-        `;
-    }
+        💧 Water:
+        ${latestMeal.analysis.water}
+
+    `;
+
+}
+else{
+
+    analysisHtml =
+        "Nog geen voedingsanalyse beschikbaar.";
+
+}
 
     const foodKnowledge =
         findRelatedKnowledge(
@@ -17599,6 +17603,13 @@ ${item.factor}
 </b>
 
 <br>
+
+Vertraging:
+
+${item.delay}
+dagen
+
+<br><br>
 
 Sterkte:
 ${item.strength}%
@@ -33037,12 +33048,28 @@ buildCorrelationMatrix(){
 
         source : "Stress",
 
-        target : "Buikpijn",
+        target : "Stoelgang",
+
+        delay : 2,
 
         value :
-            this.calculateSimpleCorrelation(
-                health.stressEntries,
-                health.abdominalPainEntries
+
+            this.calculateDelayedCorrelation(
+
+                health.stressEntries || [],
+
+                health.stoolEntries || [],
+
+                2,
+
+                "level",
+
+                "frequency",
+
+                7,
+
+                4
+
             )
 
     });
@@ -33051,12 +33078,28 @@ buildCorrelationMatrix(){
 
         source : "Stress",
 
-        target : "Stoelgang",
+        target : "Buikpijn",
+
+        delay : 3,
 
         value :
-            this.calculateSimpleCorrelation(
-                health.stressEntries,
-                health.stoolEntries
+
+            this.calculateDelayedCorrelation(
+
+                health.stressEntries || [],
+
+                health.abdominalPainEntries || [],
+
+                3,
+
+                "level",
+
+                "level",
+
+                7,
+
+                5
+
             )
 
     });
@@ -33067,27 +33110,209 @@ buildCorrelationMatrix(){
 
         target : "Energie",
 
+        delay : 1,
+
         value :
-            this.calculateSimpleCorrelation(
-                health.sleepEntries,
-                health.energyEntries
+
+            this.calculateDelayedCorrelation(
+
+                health.sleepEntries || [],
+
+                health.energyEntries || [],
+
+                1,
+
+                "hours",
+
+                "level",
+
+                5,
+
+                3
+
             )
 
     });
 
     matrix.push({
 
-        source : "Sport",
+    source : "Sportbelasting",
 
-        target : "Energie",
+    target : "Energie",
 
-        value :
-            this.calculateSimpleCorrelation(
-                health.exerciseEntries,
-                health.energyEntries
-            )
+    delay : 1,
 
-    });
+    value :
+
+        this.calculateDelayedCorrelation(
+
+            health.exerciseEntries || [],
+
+            health.energyEntries || [],
+
+            1,
+
+            "intensity",
+
+            "level",
+
+            7,
+
+            3
+
+        )
+
+});
+
+matrix.push({
+
+    source : "Sportbelasting",
+
+    target : "Buikpijn",
+
+    delay : 2,
+
+    value :
+
+        this.calculateDelayedCorrelation(
+
+            health.exerciseEntries || [],
+
+            health.abdominalPainEntries || [],
+
+            2,
+
+            "intensity",
+
+            "level",
+
+            7,
+
+            5
+
+        )
+
+});
+
+matrix.push({
+
+    source : "Sportbelasting",
+
+    target : "Stoelgang",
+
+    delay : 2,
+
+    value :
+
+        this.calculateDelayedCorrelation(
+
+            health.exerciseEntries || [],
+
+            health.stoolEntries || [],
+
+            2,
+
+            "intensity",
+
+            "frequency",
+
+            7,
+
+            4
+
+        )
+
+});
+
+matrix.push({
+
+    source : "Voeding",
+
+    target : "Stoelgang",
+
+    delay : 1,
+
+    value :
+
+        this.calculateDelayedCorrelation(
+
+            health.meals || [],
+
+            health.stoolEntries || [],
+
+            1,
+
+            "nutritionRisk",
+
+            "frequency",
+
+            6,
+
+            4
+
+        )
+
+});
+
+matrix.push({
+
+    source : "Voeding",
+
+    target : "Buikpijn",
+
+    delay : 2,
+
+    value :
+
+        this.calculateDelayedCorrelation(
+
+            health.meals || [],
+
+            health.abdominalPainEntries || [],
+
+            2,
+
+            "nutritionRisk",
+
+            "level",
+
+            6,
+
+            5
+
+        )
+
+});
+
+matrix.push({
+
+    source : "BodyBattery",
+
+    target : "Energie",
+
+    delay : 1,
+
+    value :
+
+        this.calculateDelayedCorrelation(
+
+            health.exerciseEntries || [],
+
+            health.energyEntries || [],
+
+            1,
+
+            "bodyBattery",
+
+            "level",
+
+            20,
+
+            3
+
+        )
+
+});
 
     return matrix;
 
@@ -33231,6 +33456,127 @@ calculateSimpleCorrelation(a,b){
 
 ,
 
+calculateDelayedCorrelation(
+    sourceEntries,
+    targetEntries,
+    delayDays,
+    sourceField,
+    targetField,
+    sourceThreshold,
+    targetThreshold
+){
+
+    let matches = 0;
+    let samples = 0;
+
+    sourceEntries.forEach(source => {
+
+        if(
+            !source.date
+        ){
+            return;
+        }
+
+        const targetDate =
+            new Date(source.date);
+
+        targetDate.setDate(
+            targetDate.getDate() +
+            delayDays
+        );
+
+        const target =
+            targetEntries.find(item => {
+
+                if(!item.date){
+                    return false;
+                }
+
+                return (
+
+                    new Date(item.date)
+                    .toDateString()
+
+                    ===
+
+                    targetDate
+                    .toDateString()
+
+                );
+
+            });
+
+        if(!target){
+            return;
+        }
+
+        samples++;
+
+        let sourceValue = 0;
+
+if(
+    sourceField ===
+    "nutritionRisk"
+){
+
+    sourceValue =
+        source.analysis?.score
+        || 0;
+
+}
+else{
+
+    sourceValue =
+        source[sourceField]
+        || 0;
+
+}
+
+        const targetValue =
+            target[targetField] || 0;
+
+        if(
+            sourceValue >= sourceThreshold
+            &&
+            targetValue >= targetThreshold
+        ){
+            matches++;
+        }
+
+    });
+
+    return {
+
+        strength :
+
+            samples
+
+            ?
+
+            Math.round(
+                (
+                    matches /
+                    samples
+                ) * 100
+            )
+
+            :
+
+            0,
+
+        samples,
+
+        confidence :
+            this.calculateConfidence(
+                samples
+            )
+
+    };
+
+}
+
+,
+
 analyzeDelayedEffects(){
 
     const findings = [];
@@ -33331,16 +33677,17 @@ buildPersonalIBDModel(){
 
         item.target,
 
+    delay :
+        item.delay,
+
     strength :
         item.value.strength,
 
     confidence :
-    item.value?.confidence?.label
-    || "🔴 Laag",
+        item.value.confidence.label,
 
-margin :
-    item.value?.confidence?.margin
-    || "±20%",
+    margin :
+        item.value.confidence.margin,
 
     observations :
         item.value.samples
@@ -33350,11 +33697,17 @@ margin :
     });
 
     return profile
-    .sort(
-        (a,b)=>
-        b.strength -
-        a.strength
-    );
+
+.filter(
+    x =>
+    x.observations >= 5
+)
+
+.sort(
+    (a,b)=>
+    b.strength -
+    a.strength
+);
 
 }
 

@@ -8930,6 +8930,7 @@ renderIBDInsights()
     </div>
 
     `;
+
 }
 
 function renderStoolTracker()
@@ -16501,6 +16502,20 @@ function renderIBDInsights()
     const clinical =
         ClinicalInsightEngine.generate();
 
+    const patterns =
+    analyzeHealthPatterns(30);
+
+const balanceIndex =
+    calculateIBDBalanceIndex();
+
+const flare =
+    NutritionEngine.detectFlare();
+
+const latestMeal =
+    DatabaseService.cache
+    ?.healthData
+    ?.meals?.[0];
+
     document.getElementById(
         "ccvContent"
     ).innerHTML = `
@@ -16593,6 +16608,136 @@ function renderIBDInsights()
         }
 
     </div>
+
+    <br><br>
+
+<div class="card">
+
+    <h2>
+    🍽 Voedingsanalyse
+    </h2>
+
+    <br>
+
+    ${
+        latestMeal?.analysis
+        ?
+
+        `
+
+        ⭐ Voedingsscore:
+        ${latestMeal.analysis.score}/100
+
+        <br><br>
+
+        ✅ Eiwitten:
+        ${latestMeal.analysis.proteins}
+
+        <br><br>
+
+        🥗 Groenten:
+        ${latestMeal.analysis.vegetables}
+
+        <br><br>
+
+        ☕ Cafeïne:
+        ${latestMeal.analysis.caffeine}
+
+        <br><br>
+
+        💧 Water:
+        ${latestMeal.analysis.water}
+
+        `
+
+        :
+
+        "Nog geen voedingsanalyse beschikbaar"
+
+    }
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+    <h2>
+    🔥 Flare Detectie
+    </h2>
+
+    <br>
+
+    Risico:
+
+    <br>
+
+    <b>
+
+    ${flare?.risk || "Onbekend"}
+
+    </b>
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+    <h2>
+    📈 IBD Balans Index
+    </h2>
+
+    <br>
+
+    <div
+    style="
+    font-size:28px;
+    font-weight:bold;
+    "
+    >
+
+    ${balanceIndex}/100
+
+    </div>
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+    <h2>
+    🔍 Gevonden Patronen
+    </h2>
+
+    <br>
+
+    😟 Stress:
+    ${patterns.stress}
+
+    <br><br>
+
+    😴 Vermoeidheid:
+    ${patterns.fatigue}
+
+    <br><br>
+
+    🌙 Slaap:
+    ${patterns.sleep}
+
+    <br><br>
+
+    🤕 Pijn:
+    ${patterns.pain}
+
+    <br><br>
+
+    🍕 Triggerfoods:
+    ${patterns.food}
+
+</div>
+
 
     `;
 }
@@ -30375,6 +30520,236 @@ else{
     }
 
 };
+
+function analyzeAllHealthNotes(days = 30)
+{
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const cutoff =
+        Date.now()
+        - (days * 24 * 60 * 60 * 1000);
+
+    const categories = [
+
+        "stoolEntries",
+        "sleepEntries",
+        "stressEntries",
+        "energyEntries",
+        "abdominalPainEntries",
+        "jointPainEntries",
+        "meals",
+        "medication"
+
+    ];
+
+    const notes = [];
+
+    categories.forEach(category => {
+
+        (health[category] || [])
+        .forEach(item => {
+
+            const date =
+                new Date(
+                    item.date ||
+                    item.created ||
+                    Date.now()
+                );
+
+            if(
+                date.getTime() >= cutoff
+            ){
+
+                if(item.notes){
+
+                    notes.push({
+                        category,
+                        date,
+                        text :
+                            item.notes
+                            .toLowerCase()
+                    });
+
+                }
+
+            }
+
+        });
+
+    });
+
+    return notes;
+}
+
+function analyzeHealthPatterns(days = 30)
+{
+    const notes =
+        analyzeAllHealthNotes(days);
+
+    const dictionary = {
+
+        stress : [
+            "stress",
+            "werkdruk",
+            "spanning",
+            "angst",
+            "nerveus"
+        ],
+
+        fatigue : [
+            "moe",
+            "uitgeput",
+            "vermoeid",
+            "geen energie"
+        ],
+
+        sleep : [
+            "slecht geslapen",
+            "nacht",
+            "wakker",
+            "slapeloos"
+        ],
+
+        pain : [
+            "buikpijn",
+            "krampen",
+            "pijn"
+        ],
+
+        food : [
+            "pizza",
+            "cola",
+            "alcohol",
+            "chips",
+            "friet"
+        ]
+
+    };
+
+    const scores = {};
+
+    Object.keys(dictionary)
+    .forEach(key => {
+
+        scores[key] = 0;
+
+    });
+
+    notes.forEach(note => {
+
+        Object.entries(dictionary)
+        .forEach(([group, words]) => {
+
+            words.forEach(word => {
+
+                if(
+                    note.text.includes(word)
+                )
+                {
+                    scores[group]++;
+                }
+
+            });
+
+        });
+
+    });
+
+    const patterns = [];
+
+if(
+    scores.stress > 5
+){
+    patterns.push(
+        "Stress komt frequent voor."
+    );
+}
+
+if(
+    scores.fatigue > 5
+){
+    patterns.push(
+        "Veel meldingen van vermoeidheid."
+    );
+}
+
+if(
+    scores.sleep > 5
+){
+    patterns.push(
+        "Slaapproblemen komen vaak terug."
+    );
+}
+
+if(
+    scores.food > 3
+){
+    patterns.push(
+        "Mogelijke voedingsgerelateerde klachten."
+    );
+}
+
+scores.patterns =
+    patterns;
+
+return scores;
+}
+
+function renderAIHealthInsights()
+{
+    const patterns =
+        analyzeHealthPatterns(30);
+
+    document.getElementById(
+        "aiHealthInsights"
+    ).innerHTML = `
+
+        <div style="padding:10px;">
+
+            <h3>
+            🧠 AI Gezondheidsanalyse
+            </h3>
+
+            <br>
+
+            😟 Stress:
+            ${patterns.stress}
+
+            <br><br>
+
+            😴 Vermoeidheid:
+            ${patterns.fatigue}
+
+            <br><br>
+
+            🌙 Slaap:
+            ${patterns.sleep}
+
+            <br><br>
+
+            🤕 Pijn:
+            ${patterns.pain}
+
+            <br><br>
+
+            🍕 Triggerfoods:
+            ${patterns.food}
+            <br><br>
+
+<b>
+🔍 Patronen
+</b>
+
+<br><br>
+
+${patterns.patterns.join("<br>")}
+
+        </div>
+
+    `;
+}
 
 const INJECTION_SITES = [
 

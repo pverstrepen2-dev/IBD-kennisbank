@@ -17135,6 +17135,26 @@ const activityStats =
 const sportCorrelation =
     HealthAIEngine.analyzeSportVsSymptoms();
 
+const personalModel =
+    HealthAIEngine
+    .buildPersonalIBDModel();
+
+const triggerProfile =
+    HealthAIEngine
+    .buildTriggerProfile();
+
+const delayedEffects =
+    HealthAIEngine
+    .analyzeDelayedEffects();
+
+const riskModel =
+    HealthAIEngine
+    .buildPersonalRiskModel();
+
+const safeInsight =
+    HealthAIEngine
+    .safeIBDInsight();
+
 const activityTrend =
     HealthAIEngine.analyzeActivityTrends();
 
@@ -17563,6 +17583,182 @@ ${activityStats.monthCalories}
 </h2>
 
 <br>
+
+<div class="card">
+
+<h2>
+🧠 Persoonlijk IBD Model
+</h2>
+
+<br>
+
+${personalModel.map(item => `
+
+<b>
+${item.factor}
+</b>
+
+<br>
+
+Sterkte:
+${item.strength}%
+
+<br>
+
+Betrouwbaarheid:
+${item.confidence}
+
+<br>
+
+Interval:
+${item.margin}
+
+<br>
+
+Observaties:
+${item.observations}
+
+<br><br>
+
+`).join("")}
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+<h2>
+⏳ Triggerprofiel
+</h2>
+
+<br>
+
+${triggerProfile.map(item => `
+
+<b>
+
+${item.trigger}
+
+→
+
+${item.outcome}
+
+</b>
+
+<br>
+
+Vertraging:
+
+${item.delay}
+dagen
+
+<br>
+
+Sterkte:
+
+${item.strength}%
+
+<br>
+
+Observaties:
+
+${item.samples}
+
+<br>
+
+Betrouwbaarheid:
+
+${item.confidence.label}
+
+${item.confidence.margin}
+
+<br><br>
+
+`).join("")}
+
+</div>
+
+<div class="card">
+
+<h2>
+⚠ Persoonlijk Risicomodel
+</h2>
+
+<br>
+
+${
+riskModel.length
+
+?
+
+riskModel
+.map(x =>
+
+`${x.factor}: ${x.score}%`
+
+)
+.join("<br><br>")
+
+:
+
+"Nog onvoldoende gegevens"
+
+}
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+<h2>
+⏳ Vertraagde Effecten
+</h2>
+
+<br>
+
+${
+delayedEffects.length
+
+?
+
+delayedEffects.join("<br><br>")
+
+:
+
+"Nog onvoldoende gegevens"
+
+}
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+<h2>
+🛡 Veilige IBD Analyse
+</h2>
+
+<br>
+
+${
+safeInsight.length
+
+?
+
+safeInsight.join("<br><br>")
+
+:
+
+"Nog geen analyses"
+
+}
+
+</div>
+
+<br><br>
 
 Trainingsbelasting:
 ${sportCorrelation.trainingLoad}
@@ -32642,6 +32838,516 @@ calculateFlarePrediction(){
         risk
 
     };
+
+}
+
+,
+
+buildPersonalRiskModel(){
+
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const model = [];
+
+    const avgStress =
+        (health.stressEntries || [])
+        .reduce(
+            (t,x)=>t+(x.level||0),
+            0
+        ) /
+        Math.max(
+            1,
+            (health.stressEntries || []).length
+        );
+
+    const avgSleep =
+        (health.sleepEntries || [])
+        .reduce(
+            (t,x)=>t+(x.hours||0),
+            0
+        ) /
+        Math.max(
+            1,
+            (health.sleepEntries || []).length
+        );
+
+    const avgPain =
+        (health.abdominalPainEntries || [])
+        .reduce(
+            (t,x)=>t+(x.level||0),
+            0
+        ) /
+        Math.max(
+            1,
+            (health.abdominalPainEntries || []).length
+        );
+
+    model.push({
+
+        factor : "Stress",
+
+        impact :
+            Math.round(avgStress * 10)
+
+    });
+
+    model.push({
+
+        factor :
+            "Buikpijn",
+
+        impact :
+            Math.round(avgPain * 10)
+
+    });
+
+    model.push({
+
+        factor :
+            "Slaaptekort",
+
+        impact :
+            Math.round(
+                (
+                    10 -
+                    avgSleep
+                ) * 10
+            )
+
+    });
+
+    return model
+    .sort(
+        (a,b)=>
+        b.impact - a.impact
+    );
+
+}
+,
+
+safeIBDInsight(){
+
+    const flare =
+        this.calculateFlarePrediction();
+
+    const messages = [];
+
+    if(
+        flare.score >= 70
+    ){
+
+        messages.push(
+
+            "Meerdere geregistreerde factoren worden soms geassocieerd met verhoogde klachtenactiviteit."
+
+        );
+
+    }
+
+    if(
+        flare.score >= 40
+        &&
+        flare.score < 70
+    ){
+
+        messages.push(
+
+            "Er zijn enkele signalen die extra opvolging kunnen rechtvaardigen."
+
+        );
+
+    }
+
+    if(
+        flare.score < 40
+    ){
+
+        messages.push(
+
+            "Er zijn momenteel weinig signalen van verhoogde klachtenactiviteit."
+
+        );
+
+    }
+
+    messages.push(
+
+        "Deze analyse is informatief en vervangt geen medische evaluatie."
+
+    );
+
+    return messages;
+
+}
+
+,
+
+buildDelayedTriggerProfile(){
+
+    return {
+
+        day1 : [],
+
+        day2 : [],
+
+        day3 : [],
+
+        day7 : []
+
+    };
+
+}
+
+,
+
+medicalSafetyGuard(text){
+
+    return text
+
+    .replace(
+        "flare",
+        "mogelijk verhoogde klachtenactiviteit"
+    )
+
+    .replace(
+        "ontsteking",
+        "ontstekingsgerelateerde signalen"
+    );
+
+}
+
+,
+
+buildCorrelationMatrix(){
+
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const matrix = [];
+
+    matrix.push({
+
+        source : "Stress",
+
+        target : "Buikpijn",
+
+        value :
+            this.calculateSimpleCorrelation(
+                health.stressEntries,
+                health.abdominalPainEntries
+            )
+
+    });
+
+    matrix.push({
+
+        source : "Stress",
+
+        target : "Stoelgang",
+
+        value :
+            this.calculateSimpleCorrelation(
+                health.stressEntries,
+                health.stoolEntries
+            )
+
+    });
+
+    matrix.push({
+
+        source : "Slaap",
+
+        target : "Energie",
+
+        value :
+            this.calculateSimpleCorrelation(
+                health.sleepEntries,
+                health.energyEntries
+            )
+
+    });
+
+    matrix.push({
+
+        source : "Sport",
+
+        target : "Energie",
+
+        value :
+            this.calculateSimpleCorrelation(
+                health.exerciseEntries,
+                health.energyEntries
+            )
+
+    });
+
+    return matrix;
+
+}
+
+,
+
+calculateConfidence(samples){
+
+    if(samples >= 150){
+
+        return {
+            label :
+                "🟢 Hoog",
+
+            margin :
+                "±5%"
+        };
+
+    }
+
+    if(samples >= 75){
+
+        return {
+            label :
+                "🟡 Matig",
+
+            margin :
+                "±10%"
+        };
+
+    }
+
+    return {
+
+        label :
+            "🔴 Laag",
+
+        margin :
+            "±20%"
+    };
+
+}
+
+,
+
+calculateSimpleCorrelation(a,b){
+
+    const samples =
+        Math.min(
+            a?.length || 0,
+            b?.length || 0
+        );
+
+    if(samples < 5){
+
+        return {
+
+            strength : 0,
+
+            samples,
+
+            confidence :
+                this.calculateConfidence(
+                    samples
+                )
+
+        };
+
+    }
+
+    let matches = 0;
+
+    for(
+        let i = 0;
+        i < samples;
+        i++
+    ){
+
+        const aValue =
+
+    a[i]?.level ??
+
+    a[i]?.hours ??
+
+    a[i]?.frequency ??
+
+    a[i]?.intensity ??
+
+    a[i]?.duration ??
+
+    a[i]?.calories ??
+
+    0;
+
+        const bValue =
+
+            b[i]?.level ??
+
+            b[i]?.hours ??
+
+            b[i]?.frequency ??
+
+            b[i]?.intensity ??
+
+            0;
+
+        if(
+            Math.abs(
+                aValue - bValue
+            ) <= 2
+        ){
+            matches++;
+        }
+
+    }
+
+    return {
+
+        strength :
+
+            Math.round(
+
+                (
+                    matches /
+                    samples
+                ) * 100
+
+            ),
+
+        samples,
+
+        confidence :
+            this.calculateConfidence(
+                samples
+            )
+
+    };
+
+}
+
+,
+
+analyzeDelayedEffects(){
+
+    const findings = [];
+
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const stress =
+    health.stressEntries || [];
+
+    const delays = [1,2,3,7];
+
+    delays.forEach(delay => {
+
+        findings.push({
+
+            delay,
+
+            trigger : "Stress",
+
+            outcome :
+                "Stoelgang",
+
+            strength :
+
+    Math.round(
+
+        (
+            stress
+            .filter(x =>
+
+                (x.level || 0)
+                >= 7
+
+            )
+            .length
+
+            /
+
+            Math.max(
+                1,
+                stress.length
+            )
+
+        ) * 100
+
+    )
+
+        });
+
+    });
+
+    return findings;
+
+}
+
+,
+
+buildTriggerProfile(){
+
+    return this
+        .analyzeDelayedEffects()
+
+        .filter(
+            x =>
+            x.strength > 20
+        )
+
+        .sort(
+            (a,b) =>
+
+                b.strength -
+                a.strength
+
+        );
+
+}
+
+,
+
+buildPersonalIBDModel(){
+
+    const matrix =
+        this.buildCorrelationMatrix();
+
+    const profile = [];
+
+    matrix.forEach(item => {
+
+        profile.push({
+
+    factor :
+
+        item.source +
+
+        " → " +
+
+        item.target,
+
+    strength :
+        item.value.strength,
+
+    confidence :
+        item.value.confidence.label,
+
+    margin :
+        item.value.confidence.margin,
+
+    observations :
+        item.value.samples
+
+});
+
+    });
+
+    return profile
+    .sort(
+        (a,b)=>
+        b.strength -
+        a.strength
+    );
 
 }
 

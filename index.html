@@ -17669,9 +17669,14 @@ ${item.samples}
 
 Betrouwbaarheid:
 
-${item.confidence.label}
+${item.confidence}
 
-${item.confidence.margin}
+<br>
+
+Interval:
+
+${item.margin}
+
 
 <br><br>
 
@@ -33330,10 +33335,12 @@ buildPersonalIBDModel(){
         item.value.strength,
 
     confidence :
-        item.value.confidence.label,
+    item.value?.confidence?.label
+    || "🔴 Laag",
 
-    margin :
-        item.value.confidence.margin,
+margin :
+    item.value?.confidence?.margin
+    || "±20%",
 
     observations :
         item.value.samples

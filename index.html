@@ -30829,6 +30829,108 @@ const HealthAIEngine = {
 
     }
 
+,
+
+buildHealthSnapshot(){
+
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const latest = collection => {
+
+        if(
+            !Array.isArray(collection)
+            ||
+            !collection.length
+        ){
+            return null;
+        }
+
+        return collection[0];
+
+    };
+
+    const stress =
+        latest(
+            health.stressEntries
+        );
+
+    const sleep =
+        latest(
+            health.sleepEntries
+        );
+
+    const energy =
+        latest(
+            health.energyEntries
+        );
+
+    const stool =
+        latest(
+            health.stoolEntries
+        );
+
+    const abdominalPain =
+        latest(
+            health.abdominalPainEntries
+        );
+
+    const jointPain =
+        latest(
+            health.jointPainEntries
+        );
+
+    const meal =
+        latest(
+            health.meals
+        );
+
+    return {
+
+        stress :
+            stress?.level ??
+            stress?.score ??
+            0,
+
+        sleep :
+            sleep?.hours ??
+            sleep?.duration ??
+            sleep?.score ??
+            0,
+
+        energy :
+            energy?.level ??
+            0,
+
+        stool :
+            stool?.frequency ??
+            stool?.count ??
+            0,
+
+        abdominalPain :
+            abdominalPain?.level ??
+            0,
+
+        jointPain :
+            jointPain?.level ??
+            0,
+
+        nutrition :
+            meal?.analysis?.score ??
+            0,
+
+        mealDate :
+            meal?.date,
+
+        generated :
+            new Date()
+            .toISOString()
+
+    };
+
+}
+
 };
 
 function analyzeAllHealthNotes(days = 30)

@@ -12689,6 +12689,53 @@ max="100">
 
     </div>
 
+    <br><br>
+
+<div class="card">
+
+<h2>
+🏃 Laatste activiteiten
+</h2>
+
+${entries.map(item => `
+
+<div
+style="
+padding:10px;
+border-bottom:1px solid #ddd;
+">
+
+📅 ${
+new Date(item.date)
+.toLocaleDateString("nl-BE")
+}
+
+<br><br>
+
+🏃 ${item.sport}
+
+<br>
+
+⏱ ${item.duration} min
+
+<br>
+
+📏 ${item.distance} km
+
+<br>
+
+❤️ ${item.averageHeartRate} bpm
+
+<br>
+
+🔥 ${item.calories} kcal
+
+</div>
+
+`).join("")}
+
+</div>
+
     `;
 
 }
@@ -17298,6 +17345,39 @@ snapshot.trainingLoad > 1000
     📈 IBD Balans Index
 
     <br><br>
+
+<div class="card">
+
+<h2>
+🏃 Activiteitenanalyse
+</h2>
+
+<br>
+
+Sport:
+${snapshot.exerciseSport}
+
+<br><br>
+
+Duur:
+${snapshot.exerciseDuration} min
+
+<br><br>
+
+Calorieën:
+${snapshot.exerciseCalories}
+
+<br><br>
+
+Hartslag:
+${snapshot.exerciseHeartRate}
+
+<br><br>
+
+Trainingsbelasting:
+${snapshot.trainingLoad}
+
+</div>
 
 <div class="card">
 

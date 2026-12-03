@@ -16503,13 +16503,36 @@ function renderIBDInsights()
         ClinicalInsightEngine.generate();
 
     const patterns =
-    analyzeHealthPatterns(30);
+    HealthAIEngine
+    .analyzeSymptoms();
+
+const snapshot =
+    HealthAIEngine
+    .buildHealthSnapshot();
 
 const balanceIndex =
-    calculateIBDBalanceIndex();
+    HealthAIEngine
+    .calculateBalanceIndex();
 
-const flare =
-    NutritionEngine.detectFlare();
+    let balanceStatus =
+    "🔴 Verhoogd risico";
+
+if(balanceIndex >= 70){
+
+    balanceStatus =
+        "🟢 Stabiel";
+
+}
+else if(balanceIndex >= 40){
+
+    balanceStatus =
+        "🟠 Opvolgen";
+
+}
+
+const profileText =
+    HealthAIEngine
+    .buildPatientProfile();
 
 const latestMeal =
     DatabaseService.cache
@@ -16663,20 +16686,38 @@ const latestMeal =
 <div class="card">
 
     <h2>
-    🔥 Flare Detectie
+    🩺 Laatste Gezondheidssnapshot
     </h2>
 
     <br>
 
-    Risico:
+    😟 Stress:
+    ${snapshot.stress}
 
-    <br>
+    <br><br>
 
-    <b>
+    😴 Slaap:
+    ${snapshot.sleep}
 
-    ${flare?.risk || "Onbekend"}
+    <br><br>
 
-    </b>
+    ⚡ Energie:
+    ${snapshot.energy}
+
+    <br><br>
+
+    🚽 Stoelgang:
+    ${snapshot.stool}
+
+    <br><br>
+
+    🤕 Buikpijn:
+    ${snapshot.abdominalPain}
+
+    <br><br>
+
+    🦴 Gewrichtspijn:
+    ${snapshot.jointPain}
 
 </div>
 
@@ -16686,6 +16727,26 @@ const latestMeal =
 
     <h2>
     📈 IBD Balans Index
+
+    <br><br>
+
+<div class="card">
+
+    <h2>
+    🧠 AI Profiel
+    </h2>
+
+    <br>
+
+    ${
+        profileText.length
+        ?
+        profileText.join("<br><br>")
+        :
+        "Nog onvoldoende gegevens"
+    }
+
+</div>
     </h2>
 
     <br>
@@ -16698,6 +16759,10 @@ const latestMeal =
     >
 
     ${balanceIndex}/100
+
+<br><br>
+
+${balanceStatus}
 
     </div>
 
@@ -16714,27 +16779,27 @@ const latestMeal =
     <br>
 
     😟 Stress:
-    ${patterns.stress}
+${patterns.stress}
 
-    <br><br>
+<br><br>
 
-    😴 Vermoeidheid:
-    ${patterns.fatigue}
+😴 Vermoeidheid:
+${patterns.fatigue}
 
-    <br><br>
+<br><br>
 
-    🌙 Slaap:
-    ${patterns.sleep}
+🌙 Slaap:
+${patterns.sleep}
 
-    <br><br>
+<br><br>
 
-    🤕 Pijn:
-    ${patterns.pain}
+🤕 Pijn:
+${patterns.pain}
 
-    <br><br>
+<br><br>
 
-    🍕 Triggerfoods:
-    ${patterns.food}
+🍕 Voeding:
+${patterns.food}
 
 </div>
 

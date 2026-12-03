@@ -30931,6 +30931,49 @@ buildHealthSnapshot(){
 
 }
 
+,
+
+calculateBalanceIndex(){
+
+    const snapshot =
+        this.buildHealthSnapshot();
+
+    let score = 50;
+
+    score +=
+        snapshot.energy * 3;
+
+    score +=
+        snapshot.sleep * 2;
+
+    score +=
+        Math.floor(
+            snapshot.nutrition / 10
+        );
+
+    score -=
+        snapshot.stress * 3;
+
+    score -=
+        snapshot.abdominalPain * 4;
+
+    score -=
+        snapshot.jointPain * 2;
+
+    score -=
+        snapshot.stool;
+
+    return Math.max(
+        0,
+        Math.min(
+            100,
+            Math.round(score)
+        )
+    );
+
+}
+
+
 };
 
 function analyzeAllHealthNotes(days = 30)

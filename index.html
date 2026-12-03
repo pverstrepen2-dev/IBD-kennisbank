@@ -17124,33 +17124,47 @@ async function saveExam()
 function renderIBDInsights()
 {
     const profile =
-        MyIBDProfileBuilder.build();
+    MyIBDProfileBuilder.build();
 
-    const snapshot =
-    HealthAIEngine
-    .buildHealthSnapshot();
+const snapshot =
+    HealthAIEngine.buildHealthSnapshot();
 
 const activityStats =
-    HealthAIEngine
-    .analyzeActivities();
+    HealthAIEngine.analyzeActivities();
+
+const sportCorrelation =
+    HealthAIEngine.analyzeSportVsSymptoms();
+
+const activityTrend =
+    HealthAIEngine.analyzeActivityTrends();
 
 const recoveryStatus =
-    HealthAIEngine
-    .calculateRecoveryStatus();
+    HealthAIEngine.calculateRecoveryStatus();
 
-    const mental =
-        MentalHealthEngine.calculate();
+const mental =
+    MentalHealthEngine.calculate();
 
-    const clinical =
-        ClinicalInsightEngine.generate();
+const clinical =
+    ClinicalInsightEngine.generate();
 
-    const patterns =
-    HealthAIEngine
-    .analyzeSymptoms();
+const patterns =
+    HealthAIEngine.analyzeSymptoms();
 
 const balanceIndex =
+    HealthAIEngine.calculateBalanceIndex();
+
+const flarePrediction =
     HealthAIEngine
-    .calculateBalanceIndex();
+    .calculateFlarePrediction();
+
+
+const profileText =
+    HealthAIEngine.buildPatientProfile();
+
+const latestMeal =
+    DatabaseService.cache
+    ?.healthData
+    ?.meals?.[0];
 
     let balanceStatus =
     "🔴 Verhoogd risico";
@@ -17168,285 +17182,205 @@ else if(balanceIndex >= 40){
 
 }
 
-const profileText =
-    HealthAIEngine
-    .buildPatientProfile();
-
-const latestMeal =
-    DatabaseService.cache
-    ?.healthData
-    ?.meals?.[0];
-
     document.getElementById(
         "ccvContent"
     ).innerHTML = `
 
-    <div class="page-title">
-        🤖 AI Analyse
-    </div>
-
-    <button
-        class="action-btn"
-        onclick="renderHealthDashboard()">
-        ⬅ Terug
-    </button>
-
-    <br><br>
-
-    <div class="card">
-
-        <h2>
-        ❤️ Persoonlijke Gezondheidskaart
-        </h2>
-
-        <br>
-
-        Ontsteking:
-        <br>
-        <b>${clinical.inflammation.status}</b>
-
-        <br><br>
-
-        Voeding:
-        <br>
-        <b>${clinical.nutrition.status}</b>
-
-        <br><br>
-
-        Vermoeidheid:
-        <br>
-        <b>${clinical.fatigue.status}</b>
-
-        <br><br>
-
-        Mentale gezondheid:
-        <br>
-        <b>
-        ${mental.status}
-        (${mental.score}/100)
-        </b>
-
-        <br><br>
-
-        Opstootrisico:
-        <br>
-        <b>${clinical.flareRisk.status}</b>
-
-    </div>
-
-    <br>
-
-    <div class="card">
-
-        <h2>
-        🧠 Actieve Thema's
-        </h2>
-
-        <br>
-
-        ${
-            profile.activeThemes.length
-            ? profile.activeThemes.join("<br>")
-            : "Geen actieve thema's"
-        }
-
-    </div>
-
-    <br>
-
-    <div class="card">
-
-        <h2>
-        💡 Aanbevelingen
-        </h2>
-
-        <br>
-
-        ${
-            profile.recommendations.length
-            ? profile.recommendations.join("<br>")
-            : "Geen aanbevelingen beschikbaar"
-        }
-
-    </div>
-
-    <br><br>
-
-<div class="card">
-
-    <h2>
-    🍽 Voedingsanalyse
-    </h2>
-
-    <br>
-
-    ${
-        latestMeal?.analysis
-        ?
-
-        `
-
-        ⭐ Voedingsscore:
-        ${latestMeal.analysis.score}/100
-
-        <br><br>
-
-        ✅ Eiwitten:
-        ${latestMeal.analysis.proteins}
-
-        <br><br>
-
-        🥗 Groenten:
-        ${latestMeal.analysis.vegetables}
-
-        <br><br>
-
-        ☕ Cafeïne:
-        ${latestMeal.analysis.caffeine}
-
-        <br><br>
-
-        💧 Water:
-        ${latestMeal.analysis.water}
-
-        `
-
-        :
-
-        "Nog geen voedingsanalyse beschikbaar"
-
-    }
-
+   <div class="page-title">
+    🤖 AI Analyse
 </div>
 
-<br><br>
+<button
+class="action-btn"
+onclick="renderHealthDashboard()">
 
-<div class="card">
+⬅ Terug
 
-    <h2>
-    🩺 Laatste Gezondheidssnapshot
-    <br><br>
+</button>
 
-<div class="card">
-
-<h2>
-🩺 Gezondheidssnapshot
-</h2>
-
-<br>
-
-😟 Stress:
-${snapshot.stress}
-
-<br><br>
-
-😴 Slaap:
-${snapshot.sleep}
-
-<br><br>
-
-⚡ Energie:
-${snapshot.energy}
-
-<br><br>
-
-🚽 Stoelgang:
-${snapshot.stool}
-
-<br><br>
-
-🤕 Buikpijn:
-${snapshot.abdominalPain}
-
-<br><br>
-
-🏃 Trainingsbelasting:
-${snapshot.trainingLoad}
-
-<br><br>
-
-❤️ Herstelstatus:
-${recoveryStatus}
-
-</div>
 <br><br>
 
 <div class="card">
 
 <h2>
-🏃 Activiteit & Herstel
+❤️ Persoonlijke Gezondheidskaart
 </h2>
-<br><br>
-
-<div class="card">
-
-    <h2>
-    📈 Trainingsbelasting
-    </h2>
-
-    <br>
-
-    <canvas
-    id="trainingLoadChart">
-    </canvas>
-
-</div>
-<br><br>
-
-<div class="card">
-
-    <h2>
-    📈 Trainingsbelasting
-    </h2>
-
-    <br>
-
-    <canvas
-    id="trainingLoadChart">
-    </canvas>
-
-</div>
 
 <br>
 
-Trainingsbelasting:
+Ontsteking:
 
 <br>
 
 <b>
-
-${snapshot.trainingLoad}
-
+${clinical.inflammation.status}
 </b>
 
 <br><br>
 
-Herstel:
+Voeding:
 
 <br>
 
 <b>
-
-${recoveryStatus}
-
+${clinical.nutrition.status}
 </b>
 
 <br><br>
+
+Vermoeidheid:
+
+<br>
+
+<b>
+${clinical.fatigue.status}
+</b>
+
+<br><br>
+
+Mentale gezondheid:
+
+<br>
+
+<b>
+${mental.status}
+(${mental.score}/100)
+</b>
+
+<br><br>
+
+Opstootrisico:
+
+<br>
+
+<b>
+${clinical.flareRisk.status}
+</b>
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+<h2>
+🧠 Actieve Thema's
+</h2>
+
+<br>
 
 ${
-snapshot.trainingLoad > 1000
+profile.activeThemes.length
 
 ?
 
-"⚠ Hoge trainingsbelasting gedetecteerd."
+profile.activeThemes.join("<br>")
 
 :
 
-"✅ Trainingsbelasting binnen normale grenzen."
+"Geen actieve thema's"
 
 }
 
 </div>
+
+<br><br>
+
+<div class="card">
+
+    <h2>
+    📈 IBD Balans Index
+    </h2>
+
+    <br><br>
+
+<div class="card">
+
+    <h2>
+    🔥 Flare Predictie
+    </h2>
+
+    <br>
+
+    Risicoscore:
+
+    <br><br>
+
+    <div
+    style="
+    font-size:32px;
+    font-weight:bold;
+    ">
+
+        ${flarePrediction.score}/100
+
+    </div>
+
+    <br>
+
+    ${flarePrediction.risk}
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+<h2>
+🧠 Flare Analyse
+</h2>
+
+<br>
+
+Stress:
+${snapshot.stress}
+
+<br><br>
+
+Buikpijn:
+${snapshot.abdominalPain}
+
+<br><br>
+
+Stoelgang:
+${snapshot.stool}
+
+<br><br>
+
+Energie:
+${snapshot.energy}
+
+<br><br>
+
+Slaap:
+${snapshot.sleep}
+
+</div>
+
+    <br>
+
+    <div
+    style="
+    font-size:36px;
+    font-weight:bold;
+    ">
+
+    ${balanceIndex}/100
+
+    </div>
+
+    <br>
+
+    ${balanceStatus}
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+    <h2>
+    🩺 Gezondheidssnapshot
     </h2>
 
     <br>
@@ -17479,16 +17413,18 @@ snapshot.trainingLoad > 1000
     🦴 Gewrichtspijn:
     ${snapshot.jointPain}
 
-</div>
+    <br><br>
 
-<br><br>
-
-<div class="card">
-
-    <h2>
-    📈 IBD Balans Index
+    🏃 Trainingsbelasting:
+    ${snapshot.trainingLoad}
 
     <br><br>
+
+    ❤️ Herstel:
+    ${recoveryStatus}
+
+</div>
+
 <br><br>
 
 <div class="card">
@@ -17496,43 +17432,91 @@ snapshot.trainingLoad > 1000
 <h2>
 🏃 Activiteitenanalyse
 </h2>
-<br><br>
 
 <br><br>
 
-<div class="card">
-
-    <h2>
-    📈 Trainingsbelasting
-    </h2>
-
-    <br>
-
-    <canvas
-    id="trainingLoadChart">
-    </canvas>
-
-</div>
-
-<br><br>
-
-<div class="card">
-
-    <h2>
-    ❤️ Herstel
-    </h2>
-
-    <br>
-
-    <canvas
-    id="recoveryChart">
-    </canvas>
-
-</div>
+❤️ Max Hartslag:
 
 <b>
-📅 Laatste 7 dagen
+${snapshot.exerciseMaxHeartRate}
 </b>
+
+<br><br>
+
+🫀 Rusthartslag:
+
+<b>
+${snapshot.exerciseRestingHeartRate}
+</b>
+
+<br><br>
+
+🔋 Body Battery:
+
+<b>
+${snapshot.bodyBattery}
+</b>
+
+<br><br>
+
+😴 Garmin Sleep Score:
+
+<b>
+${snapshot.sleepScore}
+</b>
+
+<br><br>
+
+⏳ Hersteltijd:
+
+<b>
+${snapshot.exerciseRecoveryHours}
+u
+</b>
+
+<br>
+
+Sessies:
+<b>${activityStats.sessions}</b>
+
+<br><br>
+
+Totale afstand:
+<b>${activityStats.totalDistance} km</b>
+
+<br><br>
+
+Totale duur:
+<b>${activityStats.totalDuration} min</b>
+
+<br><br>
+
+Calorieën:
+<b>${activityStats.totalCalories}</b>
+
+<br><br>
+
+Gem. Hartslag:
+<b>${activityStats.avgHeartRate} bpm</b>
+
+<br><br>
+
+Gem. Intensiteit:
+<b>${activityStats.avgIntensity}/10</b>
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+<h2>
+📅 Sportvolume
+</h2>
+
+<br>
+
+<b>Laatste 7 dagen</b>
 
 <br><br>
 
@@ -17551,9 +17535,7 @@ ${activityStats.weekCalories}
 
 <br><br>
 
-<b>
-📆 Laatste 30 dagen
-</b>
+<b>Laatste 30 dagen</b>
 
 <br><br>
 
@@ -17569,181 +17551,45 @@ ${activityStats.monthDuration} min
 
 Calorieën:
 ${activityStats.monthCalories}
-<br>
-
-Sessies:
-
-<b>
-${activityStats.sessions}
-</b>
-
-<br><br>
-
-Totale afstand:
-
-<b>
-${activityStats.totalDistance}
-km
-</b>
-
-<br><br>
-
-Totale duur:
-
-<b>
-${activityStats.totalDuration}
-min
-</b>
-
-<br><br>
-
-Calorieën:
-
-<b>
-${activityStats.totalCalories}
-kcal
-</b>
-
-<br><br>
-
-Gem. hartslag:
-
-<b>
-${activityStats.avgHeartRate}
-bpm
-</b>
-
-<br><br>
-
-Gem. intensiteit:
-
-<b>
-${activityStats.avgIntensity}/10
-</b>
 
 </div>
+
+<br><br>
 
 <div class="card">
 
 <h2>
-🧠 Interpretatie
+🧠 Sport ↔ IBD Analyse
 </h2>
 
 <br>
-
-${
-activityStats.avgIntensity >= 8
-
-?
-
-"⚠ Zeer hoge trainingsbelasting."
-
-:
-
-"✅ Trainingsbelasting binnen normale grenzen."
-
-}
-
-<br><br>
-
-${
-snapshot.bodyBattery < 25
-
-?
-
-"🔋 Body Battery laag."
-
-:
-
-"🔋 Herstel voldoende."
-
-}
-
-<br><br>
-
-${
-snapshot.exerciseRecoveryHours > 24
-
-?
-
-"😴 Extra herstel aanbevolen."
-
-:
-
-"✅ Herstelstatus normaal."
-
-}
-
-</div>
-
-<div class="card">
-
-<h2>
-🏃 Activiteitenanalyse
-</h2>
-
-<br>
-
-Sport:
-${snapshot.exerciseSport}
-
-<br><br>
-
-Duur:
-${snapshot.exerciseDuration} min
-
-<br><br>
-
-Calorieën:
-${snapshot.exerciseCalories}
-
-<br><br>
-
-Hartslag:
-${snapshot.exerciseHeartRate}
-
-<br><br>
 
 Trainingsbelasting:
-${snapshot.trainingLoad}
-
-</div>
-
-<div class="card">
-
-    <h2>
-    🧠 AI Profiel
-    </h2>
-
-    <br>
-
-    ${
-        profileText.length
-        ?
-        profileText.join("<br><br>")
-        :
-        "Nog onvoldoende gegevens"
-    }
-
-</div>
-    </h2>
-
-    <br>
-
-    <div
-    style="
-    font-size:28px;
-    font-weight:bold;
-    "
-    >
-
-    ${balanceIndex}/100
+${sportCorrelation.trainingLoad}
 
 <br><br>
 
-${balanceStatus}
+⚡ Energie:
+${sportCorrelation.averageEnergy}
 
-    </div>
+<br><br>
+
+🤕 Buikpijn:
+${sportCorrelation.averagePain}
+
+<br><br>
+
+🚽 Stoelgang:
+${sportCorrelation.averageStool}
+
+<br><br>
+
+😟 Stress:
+${sportCorrelation.averageStress}
+
+<br><br>
+
+${sportCorrelation.interpretation}
 
 </div>
 
@@ -17751,13 +17597,159 @@ ${balanceStatus}
 
 <div class="card">
 
-    <h2>
-    🔍 Gevonden Patronen
-    </h2>
+<h2>
+📊 Trendanalyse
+</h2>
 
-    <br>
+<br>
 
-    😟 Stress:
+${activityTrend.trend}
+
+<br><br>
+
+Recente belasting:
+${activityTrend.recentLoad}
+
+<br><br>
+
+Vorige belasting:
+${activityTrend.olderLoad}
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+<h2>
+📈 Trainingsbelasting
+</h2>
+
+<br>
+
+🟢 0-500 Licht
+
+<br>
+
+🟡 500-1000 Gemiddeld
+
+<br>
+
+🟠 1000-1500 Hoog
+
+<br>
+
+🔴 >1500 Zeer hoog
+
+<br><br>
+
+<canvas
+id="trainingLoadChart">
+</canvas>
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+<h2>
+❤️ Herstelgrafiek
+</h2>
+
+<br>
+
+<canvas
+id="recoveryChart">
+</canvas>
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+<h2>
+🍽 Voedingsanalyse
+</h2>
+
+<br>
+
+${
+latestMeal?.analysis
+
+?
+
+`
+
+⭐ Voedingsscore:
+${latestMeal.analysis.score}/100
+
+<br><br>
+
+✅ Eiwitten:
+${latestMeal.analysis.proteins}
+
+<br><br>
+
+🥗 Groenten:
+${latestMeal.analysis.vegetables}
+
+<br><br>
+
+☕ Cafeïne:
+${latestMeal.analysis.caffeine}
+
+<br><br>
+
+💧 Water:
+${latestMeal.analysis.water}
+
+`
+
+:
+
+"Nog geen voedingsanalyse beschikbaar"
+
+}
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+<h2>
+🧠 AI Profiel
+</h2>
+
+<br>
+
+${
+profileText.join("<br><br>")
+}
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+<h2>
+💡 Aanbevelingen
+</h2>
+
+<br>
+
+<div class="card">
+
+<h2>
+🔍 Gevonden Patronen
+</h2>
+
+<br>
+
+😟 Stress:
 ${patterns.stress}
 
 <br><br>
@@ -17779,6 +17771,14 @@ ${patterns.pain}
 
 🍕 Voeding:
 ${patterns.food}
+
+</div>
+
+<br><br>
+
+${
+profile.recommendations.join("<br>")
+}
 
 </div>
 
@@ -32003,17 +32003,9 @@ exerciseRestingHeartRate :
     latestExercise
     ?.restingHeartRate || 0,
 
-exerciseCalories :
-    latestExercise
-    ?.calories || 0,
-
 exerciseDistance :
     latestExercise
     ?.distance || 0,
-
-exerciseDuration :
-    latestExercise
-    ?.duration || 0,
 
 exerciseRecoveryHours :
     latestExercise
@@ -32323,6 +32315,331 @@ monthCalories :
                 activities.length
 
             )
+
+    };
+
+}
+
+,
+
+analyzeActivityTrends(){
+
+    const activities =
+        DatabaseService.cache
+        ?.healthData
+        ?.exerciseEntries || [];
+
+    if(
+        activities.length < 2
+    ){
+        return {
+            trend :
+                "Onvoldoende data"
+        };
+    }
+
+    const recent =
+        activities.slice(0,5);
+
+    const older =
+        activities.slice(5,10);
+
+    const recentLoad =
+        recent.reduce(
+
+            (t,x)=>
+
+            t +
+
+            (
+                (x.duration || 0)
+                *
+                (x.intensity || 0)
+            ),
+
+            0
+
+        );
+
+    const olderLoad =
+        older.reduce(
+
+            (t,x)=>
+
+            t +
+
+            (
+                (x.duration || 0)
+                *
+                (x.intensity || 0)
+            ),
+
+            0
+
+        );
+
+    let trend =
+        "➡️ Stabiel";
+
+    if(
+        recentLoad >
+        olderLoad * 1.2
+    ){
+        trend =
+            "📈 Toenemende belasting";
+    }
+
+    if(
+        recentLoad <
+        olderLoad * 0.8
+    ){
+        trend =
+            "📉 Afnemende belasting";
+    }
+
+    return {
+
+        trend,
+
+        recentLoad,
+
+        olderLoad
+
+    };
+
+}
+
+,
+
+analyzeSportVsSymptoms(){
+
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const activities =
+        health.exerciseEntries || [];
+
+    const energy =
+        health.energyEntries || [];
+
+    const pain =
+        health.abdominalPainEntries || [];
+
+    const stress =
+        health.stressEntries || [];
+
+    const stool =
+    health.stoolEntries || [];
+
+    const averageStool =
+    stool.length
+
+    ?
+
+    stool.reduce(
+
+        (t,x)=>
+
+        t +
+
+        (
+            x.frequency || 0
+        ),
+
+        0
+
+    ) / stool.length
+
+    :
+
+    0;
+
+    if(
+        activities.length < 2
+    ){
+        return {
+
+            trainingLoad : 0,
+
+            averageEnergy : 0,
+
+            averagePain : 0,
+
+            averageStress : 0,
+
+            averageStool: 0,
+
+            interpretation :
+                "Onvoldoende gegevens"
+
+        };
+
+    }
+
+    const trainingLoad =
+        activities.reduce(
+
+            (t,x)=>
+
+            t +
+
+            (
+                (x.duration || 0)
+                *
+                (x.intensity || 0)
+            ),
+
+            0
+
+        );
+
+    const averageEnergy =
+        energy.length
+
+        ?
+
+        energy.reduce(
+            (t,x)=>
+            t + (x.level || 0),
+            0
+        ) / energy.length
+
+        :
+
+        0;
+
+    const averagePain =
+        pain.length
+
+        ?
+
+        pain.reduce(
+            (t,x)=>
+            t + (x.level || 0),
+            0
+        ) / pain.length
+
+        :
+
+        0;
+
+    const averageStress =
+        stress.length
+
+        ?
+
+        stress.reduce(
+            (t,x)=>
+            t + (x.level || 0),
+            0
+        ) / stress.length
+
+        :
+
+        0;
+
+    let interpretation =
+        "Geen duidelijke patronen.";
+
+    if(
+        trainingLoad > 1000 &&
+        averageEnergy < 4
+    ){
+        interpretation =
+            "Lage energie kan samenhangen met hoge trainingsbelasting.";
+    }
+
+    if(
+        trainingLoad > 1000 &&
+        averagePain > 5
+    ){
+        interpretation =
+            "Verhoogde belasting kan buikpijn beïnvloeden.";
+    }
+
+    return {
+
+        trainingLoad,
+
+        averageEnergy,
+
+        averagePain,
+
+        averageStress,
+
+        interpretation
+
+    };
+
+}
+
+,
+
+calculateFlarePrediction(){
+
+    const snapshot =
+        this.buildHealthSnapshot();
+
+    let score = 0;
+
+    score +=
+        snapshot.stress * 4;
+
+    score +=
+        snapshot.abdominalPain * 6;
+
+    score +=
+        snapshot.stool * 4;
+
+    if(
+        snapshot.sleep < 6
+    ){
+        score += 10;
+    }
+
+    if(
+        snapshot.energy < 4
+    ){
+        score += 10;
+    }
+
+    if(
+        snapshot.nutrition < 50
+    ){
+        score += 5;
+    }
+
+    if(
+        snapshot.trainingLoad > 1500
+    ){
+        score += 5;
+    }
+
+    score =
+        Math.min(
+            100,
+            Math.round(score)
+        );
+
+    let risk =
+        "🟢 Laag";
+
+    if(score >= 40){
+        risk =
+            "🟡 Matig";
+    }
+
+    if(score >= 70){
+        risk =
+            "🔴 Hoog";
+    }
+
+    return {
+
+        score,
+
+        risk
 
     };
 

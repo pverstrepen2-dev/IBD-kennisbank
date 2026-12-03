@@ -11406,7 +11406,7 @@ function drawTrainingLoadChart()
 
     const labels =
         entries
-        .slice(0,10)
+        .slice(0,20)
         .reverse()
         .map(x =>
             new Date(
@@ -11418,7 +11418,7 @@ function drawTrainingLoadChart()
 
     const values =
         entries
-        .slice(0,10)
+        .slice(0,20)
         .reverse()
         .map(x =>
 
@@ -11450,6 +11450,80 @@ function drawTrainingLoadChart()
 
                         borderColor :
                         "#16a34a"
+
+                    }
+
+                ]
+
+            }
+
+        }
+    );
+
+}
+
+function drawRecoveryChart()
+{
+    const entries =
+        DatabaseService.cache
+        ?.healthData
+        ?.exerciseEntries || [];
+
+    const canvas =
+        document.getElementById(
+            "recoveryChart"
+        );
+
+    if(!canvas){
+        return;
+    }
+
+    const labels =
+        entries
+        .slice(0,20)
+        .reverse()
+        .map(x=>
+
+            new Date(
+                x.date
+            ).toLocaleDateString(
+                "nl-BE"
+            )
+
+        );
+
+    const values =
+        entries
+        .slice(0,20)
+        .reverse()
+        .map(x=>
+
+            x.recoveryHours || 0
+
+        );
+
+    new Chart(
+        canvas,
+        {
+
+            type : "bar",
+
+            data : {
+
+                labels,
+
+                datasets : [
+
+                    {
+
+                        label :
+                        "Hersteluren",
+
+                        data :
+                        values,
+
+                        backgroundColor :
+                        "#3b82f6"
 
                     }
 
@@ -17422,7 +17496,79 @@ snapshot.trainingLoad > 1000
 <h2>
 🏃 Activiteitenanalyse
 </h2>
+<br><br>
 
+<br><br>
+
+<div class="card">
+
+    <h2>
+    📈 Trainingsbelasting
+    </h2>
+
+    <br>
+
+    <canvas
+    id="trainingLoadChart">
+    </canvas>
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+    <h2>
+    ❤️ Herstel
+    </h2>
+
+    <br>
+
+    <canvas
+    id="recoveryChart">
+    </canvas>
+
+</div>
+
+<b>
+📅 Laatste 7 dagen
+</b>
+
+<br><br>
+
+Afstand:
+${activityStats.weekDistance} km
+
+<br>
+
+Duur:
+${activityStats.weekDuration} min
+
+<br>
+
+Calorieën:
+${activityStats.weekCalories}
+
+<br><br>
+
+<b>
+📆 Laatste 30 dagen
+</b>
+
+<br><br>
+
+Afstand:
+${activityStats.monthDistance} km
+
+<br>
+
+Duur:
+${activityStats.monthDuration} min
+
+<br>
+
+Calorieën:
+${activityStats.monthCalories}
 <br>
 
 Sessies:
@@ -17639,6 +17785,8 @@ ${patterns.food}
 `;
 
 drawTrainingLoadChart();
+
+drawRecoveryChart();
 
 }
 
@@ -32027,7 +32175,90 @@ analyzeActivities(){
 
     }
 
+    const now =
+    new Date();
+
+const weekAgo =
+    new Date();
+
+weekAgo.setDate(
+    weekAgo.getDate() - 7
+);
+
+const monthAgo =
+    new Date();
+
+monthAgo.setDate(
+    monthAgo.getDate() - 30
+);
+
+const weekly =
+    activities.filter(x =>
+
+        new Date(x.date)
+        >= weekAgo
+
+    );
+
+const monthly =
+    activities.filter(x =>
+
+        new Date(x.date)
+        >= monthAgo
+
+    );
+
+    
+
     return {
+
+        weekDistance :
+
+    weekly.reduce(
+        (t,x)=>
+        t + (x.distance || 0),
+        0
+    ),
+
+weekDuration :
+
+    weekly.reduce(
+        (t,x)=>
+        t + (x.duration || 0),
+        0
+    ),
+
+weekCalories :
+
+    weekly.reduce(
+        (t,x)=>
+        t + (x.calories || 0),
+        0
+    ),
+
+monthDistance :
+
+    monthly.reduce(
+        (t,x)=>
+        t + (x.distance || 0),
+        0
+    ),
+
+monthDuration :
+
+    monthly.reduce(
+        (t,x)=>
+        t + (x.duration || 0),
+        0
+    ),
+
+monthCalories :
+
+    monthly.reduce(
+        (t,x)=>
+        t + (x.calories || 0),
+        0
+    ),
 
         sessions :
             activities.length,

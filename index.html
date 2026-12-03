@@ -442,13 +442,12 @@ const HealthService = {
 
     ensureStructure()
 {
+    DatabaseService.cache ??= {};
+
     const db =
         DatabaseService.cache;
 
-    if(!db.healthData)
-    {
-        db.healthData = {};
-    }
+    db.healthData ??= {};
 
     db.healthData.stoolEntries ||= [];
     db.healthData.sleepEntries ||= [];
@@ -12050,13 +12049,53 @@ function renderFoodTracker()
         ?.healthData
         ?.meals || [];
 
+    const latestMeal =
+        entries[0];
+
+    let analysisHtml =
+        "Nog geen analyse beschikbaar";
+
+    if(
+        latestMeal?.analysis
+    ){
+        analysisHtml = `
+            ⭐ Voedingsscore:
+            ${latestMeal.analysis.score}/100
+
+            <br><br>
+
+            ✅ Eiwitten:
+            ${latestMeal.analysis.proteins}
+
+            <br><br>
+
+            🍞 Koolhydraten:
+            ${latestMeal.analysis.carbs}
+
+            <br><br>
+
+            🥗 Groenten:
+            ${latestMeal.analysis.vegetables}
+
+            <br><br>
+
+            ☕ Cafeïne:
+            ${latestMeal.analysis.caffeine}
+
+            <br><br>
+
+            💧 Water:
+            ${latestMeal.analysis.water}
+        `;
+    }
+
     const foodKnowledge =
-    findRelatedKnowledge(
-        ["voeding","dieet","fodmap"],
-        {
-            Nutrition : true
-        }
-    );
+        findRelatedKnowledge(
+            ["voeding","dieet","fodmap"],
+            {
+                Nutrition : true
+            }
+        );
 
 const foodDocuments =
     findRelatedDocuments(
@@ -12152,17 +12191,27 @@ margin-bottom:10px;
 "
 ></textarea>
 
-<label>💧 Water (glazen)</label>
+<label>💧 Water</label>
 
-<input
+<select
 id="mealWater"
-type="number"
-value="0"
 style="
 width:100%;
 padding:10px;
 margin-bottom:10px;
 ">
+
+<option value="0">0 liter</option>
+<option value="0.5">0,5 liter</option>
+<option value="1">1 liter</option>
+<option value="1.5">1,5 liter</option>
+<option value="2">2 liter</option>
+<option value="2.5">2,5 liter</option>
+<option value="3">3 liter</option>
+<option value="3.5">3,5 liter</option>
+<option value="4">4 liter</option>
+
+</select>
 
 <label>📝 Opmerkingen</label>
 
@@ -12174,8 +12223,6 @@ height:120px;
 margin-bottom:10px;
 "
 ></textarea>
-
-</textarea>
 
 <button
 class="action-btn"
@@ -12198,9 +12245,10 @@ saveMeal()
 
 <div id="nutritionAnalysis">
 
-Nog geen analyse beschikbaar
+${analysisHtml}
 
 </div>
+
 
 </div>
 
@@ -12368,6 +12416,8 @@ window.open(
 
 async function saveMeal()
 {
+        HealthService.ensureStructure();
+
     DatabaseService.cache
     .healthData
     .meals
@@ -12414,7 +12464,9 @@ async function saveMeal()
         notes:
             document.getElementById(
                 "mealNotes"
-            ).value
+            ).value,
+
+analysis : nutritionAnalysis
 
     });
 
@@ -12454,6 +12506,39 @@ const nutritionAnalysis =
             )
 
     });
+
+    DatabaseService.cache.healthData.meals.unshift({
+
+    id : Date.now(),
+
+    date : new Date().toISOString(),
+
+    breakfast :
+        document.getElementById("mealBreakfast").value,
+
+    lunch :
+        document.getElementById("mealLunch").value,
+
+    dinner :
+        document.getElementById("mealDinner").value,
+
+    snack :
+        document.getElementById("mealSnack").value,
+
+    eveningSnack :
+        document.getElementById("mealEveningSnack").value,
+
+    water :
+        Number(
+            document.getElementById("mealWater").value
+        ),
+
+    notes :
+        document.getElementById("mealNotes").value,
+
+    analysis : nutritionAnalysis
+
+});
 
 console.log(
     "Voedingsanalyse",
@@ -30217,42 +30302,73 @@ const NutritionEngine = {
 
         `.toLowerCase();
 
+        const proteins =
+        (
+            Number(text.includes("kaas"))
+            +
+            Number(text.includes("kip"))
+            +
+            Number(text.includes("vis"))
+        );
+
+        const carbs =
+        (
+            Number(text.includes("brood"))
+            +
+            Number(text.includes("rijst"))
+            +
+            Number(text.includes("pasta"))
+        );
+
+        const vegetables =
+        (
+            Number(text.includes("groente"))
+            +
+            Number(text.includes("sla"))
+        );
+
+        const caffeine =
+        (
+            Number(text.includes("koffie"))
+            +
+            Number(text.includes("cola"))
+        );
+
+        const water =
+            meal.water || 0;
+
+        let score = 50;
+
+        score += proteins * 10;
+        score += vegetables * 10;
+        if(water >= 2){
+    score += 15;
+}
+else if(water >= 1.5){
+    score += 10;
+}
+else if(water >= 1){
+    score += 5;
+}
+else{
+    score -= 10;
+}
+
+        score -= caffeine * 10;
+
+        score = Math.max(
+            0,
+            Math.min(100, score)
+        );
+
         return {
 
-            proteins :
-                (
-                    Number(text.includes("kaas"))
-                    +
-                    Number(text.includes("kip"))
-                    +
-                    Number(text.includes("vis"))
-                ),
-
-            carbs :
-                (
-                    Number(text.includes("brood"))
-                    +
-                    Number(text.includes("rijst"))
-                    +
-                    Number(text.includes("pasta"))
-                ),
-
-            vegetables :
-                (
-                    Number(text.includes("groente"))
-                    +
-                    Number(text.includes("sla"))
-                ),
-
-            caffeine :
-                (
-                    Number(text.includes("koffie"))
-                    +
-                    Number(text.includes("cola"))
-                ),
-
-            water :
-                meal.water || 0
+            proteins,
+            carbs,
+            vegetables,
+            caffeine,
+            water,
+            score
 
         };
 

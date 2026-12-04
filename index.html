@@ -32448,28 +32448,23 @@ calculateRecoveryStatus(){
     if(
         snapshot.bodyBattery < 25
     ){
-        return
-        "🔴 Zeer laag herstel";
+        return "🔴 Zeer laag herstel";
     }
 
     if(
         snapshot.exerciseRecoveryHours > 24
     ){
-        return
-        "🟠 Extra herstel aanbevolen";
+        return "🟠 Extra herstel aanbevolen";
     }
 
     if(
-        snapshot.trainingLoad > 1000
-        &&
+        snapshot.trainingLoad > 1000 &&
         snapshot.energy <= 3
     ){
-        return
-        "🟠 Herstel aanbevolen";
+        return "🟠 Herstel aanbevolen";
     }
 
-    return
-    "🟢 Normaal herstel";
+    return "🟢 Normaal herstel";
 
 }
 

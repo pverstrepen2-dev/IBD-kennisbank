@@ -17697,21 +17697,17 @@ ${item.strength}%
 <br>
 
 Observaties:
-
-${item.samples}
+Dataset wordt opgebouwd
 
 <br>
 
 Betrouwbaarheid:
-
-${item.confidence}
+${item.strength >= 70 ? "Hoog" : "Gemiddeld"}
 
 <br>
 
 Interval:
-
-${item.margin}
-
+${item.delay} dagen
 
 <br><br>
 
@@ -17734,9 +17730,7 @@ riskModel.length
 
 riskModel
 .map(x =>
-
-`${x.factor}: ${x.score}%`
-
+`${x.factor}: ${x.impact}%`
 )
 .join("<br><br>")
 
@@ -17760,16 +17754,32 @@ riskModel
 
 ${
 delayedEffects.length
-
 ?
+delayedEffects.map(effect => `
 
-delayedEffects.join("<br><br>")
+<b>
+${effect.trigger}
+→
+${effect.outcome}
+</b>
 
+<br>
+
+Vertraging:
+${effect.delay} dagen
+
+<br>
+
+Sterkte:
+${effect.strength}%
+
+`
+).join("<br><br>")
 :
-
 "Nog onvoldoende gegevens"
-
 }
+
+</div>
 
 </div>
 

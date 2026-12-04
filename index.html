@@ -17375,6 +17375,26 @@ ${snapshot.stool}
 
 <br><br>
 
+Gem. Bristol:
+${snapshot.averageBristol}
+
+<br><br>
+
+Urgentie:
+${snapshot.urgencyRate}%
+
+<br><br>
+
+Nachtelijke stoelgang:
+${snapshot.nightRate}%
+
+<br><br>
+
+Bloed:
+${snapshot.bloodRate}%
+
+<br><br>
+
 Energie:
 ${snapshot.energy}
 
@@ -32130,11 +32150,6 @@ buildHealthSnapshot(){
             health.energyEntries
         );
 
-    const stool =
-        latest(
-            health.stoolEntries
-        );
-
     const abdominalPain =
         latest(
             health.abdominalPainEntries
@@ -32151,8 +32166,95 @@ buildHealthSnapshot(){
         );
 
     const latestExercise =
-    health
-    ?.exerciseEntries?.[0];
+        health?.exerciseEntries?.[0];
+
+    const weekAgo = new Date();
+    weekAgo.setDate(
+        weekAgo.getDate() - 7
+    );
+
+    const stoolTotal =
+        (health.stoolEntries || [])
+        .filter(entry => {
+
+            if(!entry.date){
+                return false;
+            }
+
+            return (
+                new Date(entry.date) >= weekAgo
+            );
+
+        })
+        .reduce(
+            (total, entry) =>
+                total + (entry.count || 0),
+            0
+        );
+
+    const recentStools =
+    (health.stoolEntries || [])
+    .filter(entry => {
+
+        if(!entry.date){
+            return false;
+        }
+
+        return (
+            new Date(entry.date) >= weekAgo
+        );
+
+    });
+
+const averageBristol =
+    recentStools.length
+    ?
+    recentStools.reduce(
+        (sum, entry) =>
+            sum + (entry.bristol || 0),
+        0
+    ) / recentStools.length
+    :
+    0;
+
+const urgencyRate =
+    recentStools.length
+    ?
+    (
+        recentStools.filter(
+            x => x.urgency === "ja"
+        ).length
+        /
+        recentStools.length
+    ) * 100
+    :
+    0;
+
+const nightRate =
+    recentStools.length
+    ?
+    (
+        recentStools.filter(
+            x => x.night === "ja"
+        ).length
+        /
+        recentStools.length
+    ) * 100
+    :
+    0;
+
+const bloodRate =
+    recentStools.length
+    ?
+    (
+        recentStools.filter(
+            x => x.blood === "ja"
+        ).length
+        /
+        recentStools.length
+    ) * 100
+    :
+    0;
 
     return {
 
@@ -32172,12 +32274,30 @@ buildHealthSnapshot(){
             0,
 
         trainingLoad :
-    this.getTrainingLoad(),
+            this.getTrainingLoad(),
 
         stool :
-            stool?.frequency ??
-            stool?.count ??
-            0,
+    stoolTotal,
+
+averageBristol :
+    Number(
+        averageBristol.toFixed(1)
+    ),
+
+urgencyRate :
+    Math.round(
+        urgencyRate
+    ),
+
+nightRate :
+    Math.round(
+        nightRate
+    ),
+
+bloodRate :
+    Math.round(
+        bloodRate
+    ),
 
         abdominalPain :
             abdominalPain?.level ??
@@ -32199,41 +32319,41 @@ buildHealthSnapshot(){
             .toISOString(),
 
         exerciseSport :
-    latestExercise?.sport || "",
+            latestExercise?.sport || "",
 
-exerciseDuration :
-    latestExercise?.duration || 0,
+        exerciseDuration :
+            latestExercise?.duration || 0,
 
-exerciseCalories :
-    latestExercise?.calories || 0,
+        exerciseCalories :
+            latestExercise?.calories || 0,
 
-exerciseHeartRate :
-    latestExercise
-    ?.averageHeartRate || 0,
+        exerciseHeartRate :
+            latestExercise
+            ?.averageHeartRate || 0,
 
-exerciseMaxHeartRate :
-    latestExercise
-    ?.maxHeartRate || 0,
+        exerciseMaxHeartRate :
+            latestExercise
+            ?.maxHeartRate || 0,
 
-exerciseRestingHeartRate :
-    latestExercise
-    ?.restingHeartRate || 0,
+        exerciseRestingHeartRate :
+            latestExercise
+            ?.restingHeartRate || 0,
 
-exerciseDistance :
-    latestExercise
-    ?.distance || 0,
+        exerciseDistance :
+            latestExercise
+            ?.distance || 0,
 
-exerciseRecoveryHours :
-    latestExercise
-    ?.recoveryHours || 0,
+        exerciseRecoveryHours :
+            latestExercise
+            ?.recoveryHours || 0,
 
-bodyBattery :
-    latestExercise
-    ?.bodyBattery || 0,
+        bodyBattery :
+            latestExercise
+            ?.bodyBattery || 0,
 
-sleepScore :
-    latestExercise
-    ?.sleepScore || 0,
+        sleepScore :
+            latestExercise
+            ?.sleepScore || 0,
 
     };
 
@@ -32795,48 +32915,51 @@ analyzeSportVsSymptoms(){
 calculateFlarePrediction(){
 
     const snapshot =
-        this.buildHealthSnapshot();
+    this.buildHealthSnapshot();
 
-    let score = 0;
+let score = 0;
 
-    score +=
-        snapshot.stress * 4;
+score +=
+    Math.min(
+        snapshot.stool * 2,
+        25
+    );
 
-    score +=
-        snapshot.abdominalPain * 6;
+score +=
+    Math.max(
+        0,
+        (snapshot.averageBristol - 4) * 6
+    );
 
-    score +=
-        snapshot.stool * 4;
+score +=
+    snapshot.urgencyRate * 0.15;
 
-    if(
-        snapshot.sleep < 6
-    ){
-        score += 10;
-    }
+score +=
+    snapshot.nightRate * 0.20;
 
-    if(
-        snapshot.energy < 4
-    ){
-        score += 10;
-    }
+score +=
+    snapshot.bloodRate * 0.30;
 
-    if(
-        snapshot.nutrition < 50
-    ){
-        score += 5;
-    }
+score +=
+    snapshot.abdominalPain * 3;
 
-    if(
-        snapshot.trainingLoad > 1500
-    ){
-        score += 5;
-    }
+score +=
+    snapshot.stress * 2;
 
-    score =
+score -=
+    snapshot.energy * 2;
+
+score -=
+    snapshot.sleep;
+
+score =
+    Math.max(
+        0,
         Math.min(
             100,
             Math.round(score)
-        );
+        )
+    );
 
     let risk =
         "🟢 Laag";

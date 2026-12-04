@@ -14546,7 +14546,7 @@ getMentalHealthLevel()
 
 },
 
-    calculateFlareRisk()
+   calculateFlareRisk() 
     {
         const activity =
             this.calculateDiseaseActivity();
@@ -15854,8 +15854,12 @@ function buildHealthDashboard()
             health.urgencyScore || 0,
 
         toiletVisits :
-            health.stoolEntries?.[0]
-            ?.count || 0,
+    (health.stoolEntries || [])
+        .reduce(
+            (total, entry) =>
+                total + (entry.count || 0),
+            0
+        ),
 
         bleeding :
             health.stoolEntries?.[0]

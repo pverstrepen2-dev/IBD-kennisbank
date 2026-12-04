@@ -413,7 +413,11 @@ let HealthCharts = {
     mentalHealth : null,
 
     stressChart : null,
-stoolChart : null
+
+    stoolChart : null,
+
+    energyChart : null
+
 };
 
 let documentKeywordIndex = {};
@@ -9671,6 +9675,64 @@ function drawStoolTrendChart(){
 
 }
 
+function drawEnergyTrendChart(){
+
+    const data =
+        DatabaseService.cache
+        ?.healthData
+        ?.energyEntries || [];
+
+    const canvas =
+        document.getElementById(
+            "healthEnergyChart"
+        );
+
+    if(!canvas){
+        return;
+    }
+
+    if(
+        HealthCharts.energyChart
+    ){
+        HealthCharts.energyChart.destroy();
+    }
+
+    HealthCharts.energyChart =
+        new Chart(
+            canvas,
+            {
+
+                type:"line",
+
+                data:{
+
+                    labels:
+                        data.map(
+                            x=>x.date
+                        ),
+
+                    datasets:[{
+
+                        label:
+                        "Energie",
+
+                        data:
+                            data.map(
+                                x=>x.level
+                            ),
+
+                        borderColor:
+                            "#4CAF50"
+
+                    }]
+
+                }
+
+            }
+        );
+
+}
+
 function renderSleepTracker()
 {
     const entries =
@@ -16458,6 +16520,30 @@ async function renderHealthTimeline(){
 
     <div id="timelineContainer">
 
+    <div class="card">
+
+<h2>
+📈 Trends
+</h2>
+
+<canvas
+id="healthEnergyChart">
+</canvas>
+
+<br>
+
+<canvas
+id="healthStressChart">
+</canvas>
+
+<br>
+
+<canvas
+id="stoolTrendChart">
+</canvas>
+
+</div>
+
     ${
         timeline.map(item =>
             renderTimelineEvent(item)
@@ -16513,61 +16599,283 @@ function renderTimelineEvent(item){
 
 function renderTimelineSummary(){
 
-    const blood =
-    DatabaseService.cache
-    .healthData
-    .bloodResults || [];
+    const snapshot =
+        HealthAIEngine
+        .buildHealthSnapshot();
 
-    let html = `
+    const score =
+        HealthAIEngine
+        .calculateBalanceIndex();
+
+    const flare =
+        HealthAIEngine
+        .calculateFlarePrediction();
+
+    const profile =
+        HealthAIEngine
+        .buildPersonalIBDModel()
+        .slice(0,3);
+
+    let scoreColor =
+        "#4CAF50";
+
+    if(score < 70){
+        scoreColor =
+            "#FFC107";
+    }
+
+    if(score < 40){
+        scoreColor =
+            "#F44336";
+    }
+
+    document.getElementById(
+        "timelineSummary"
+    ).innerHTML = `
 
     <div class="card"
          style="
-         background:#f8fafc;
          border:2px solid #2563eb;
          ">
 
-    <h2>
+        <h2>
+        🏥 Gezondheidsdashboard
+        </h2>
 
-    🧠 AI Samenvatting
+        <div
+        style="
+        display:grid;
+        grid-template-columns:
+        repeat(
+            auto-fit,
+            minmax(
+                120px,
+                1fr
+            )
+        );
+        gap:10px;
+        margin-top:10px;
+        ">
 
-    </h2>
+            <div class="card">
+                ⚡
+                <br>
+                Energie
+                <br>
+                <b>
+                ${snapshot.energy}/10
+                </b>
+            </div>
 
-    `;
+            <div class="card">
+                😴
+                <br>
+                Slaap
+                <br>
+                <b>
+                ${snapshot.sleep}
+                </b>
+            </div>
 
-    if(blood.length >= 2){
+            <div class="card">
+                😟
+                <br>
+                Stress
+                <br>
+                <b>
+                ${snapshot.stress}/10
+                </b>
+            </div>
 
-        const latest = blood[0];
-        const previous = blood[1];
+            <div class="card">
+                🤕
+                <br>
+                Buikpijn
+                <br>
+                <b>
+                ${snapshot.abdominalPain}/10
+                </b>
+            </div>
 
-        const crpTrend =
-        latest.values?.CRP >
-        previous.values?.CRP
-        ? "⚠ CRP stijgt"
-        : "✅ CRP stabiel of daalt";
+            <div class="card">
+                🚽
+                <br>
+                Bristol
+                <br>
+                <b>
+                ${snapshot.averageBristol}
+                </b>
+            </div>
 
-        html += `
+        </div>
 
-        ${crpTrend}
+        <br>
 
-        <br><br>
+        <div
+        style="
+        text-align:center;
+        padding:10px;
+        ">
 
-        `;
+            <h3>
+            Gezondheidsscore
+            </h3>
 
-    }
+            <div
+            style="
+            font-size:36px;
+            font-weight:bold;
+            color:${scoreColor};
+            ">
 
-    html += `
+                ${score}/100
 
-    💡 Mogelijke verbanden
-    worden automatisch berekend.
+            </div>
+
+        </div>
+
+        <hr>
+
+        <h3>
+        🔥 Flare-risico
+        </h3>
+
+        ${flare.risk}
+
+        (${flare.score}/100)
+
+        <hr>
+
+       <h3>
+🧠 Wat valt op?
+</h3>
+
+${
+    HealthInsightEngine
+    .buildInsights()
+    .map(
+        item => `
+        <div>
+            ${item}
+        </div>
+        `
+    )
+    .join("")
+}
+
+<hr>
+
+<h3>
+📈 Trends
+</h3>
+
+${
+    HealthInsightEngine
+    .buildTrendInsights()
+    .map(
+        item => `
+        <div>
+            ${item}
+        </div>
+        `
+    )
+    .join("")
+}
+
+<hr>
+<h3>
+🔗 Mogelijke verbanden
+</h3>
+
+${
+    HealthInsightEngine
+        .buildCorrelationInsights()
+        .map(
+            item => `
+            <div
+            style="
+            margin-bottom:12px;
+            padding:10px;
+            background:#f8fafc;
+            border-radius:10px;
+            ">
+                ${item}
+            </div>
+            `
+        )
+        .join("")
+}
+<hr>
+
+
+<h3>
+📈 Wat verandert?
+</h3>
+
+${
+    HealthInsightEngine
+    .buildTrendInsights()
+    .map(
+        item => `
+        <div
+        style="
+        padding:8px 0;
+        ">
+            ${item}
+        </div>
+        `
+    )
+    .join("")
+}
+<h3>
+🔗 Mogelijke verbanden
+</h3>
+
+${
+    HealthInsightEngine
+    .buildCorrelationInsights()
+    .map(
+        item => `
+        <div>
+            ${item}
+        </div>
+        `
+    )
+    .join("")
+}
+
+        <hr>
+
+        <h3>
+        🔗 Belangrijkste verbanden
+        </h3>
+
+        ${
+            profile.length
+
+            ?
+
+            profile.map(x=>`
+
+                • ${x.factor}
+
+                (${x.strength}%)
+
+            `).join("<br>")
+
+            :
+
+            "Nog onvoldoende gegevens"
+
+        }
 
     </div>
 
     `;
 
-    document.getElementById(
-        "timelineSummary"
-    ).innerHTML = html;
+    drawEnergyTrendChart();
 
+drawStoolTrendChart();
 }
 
 async function saveBloodResult()
@@ -34342,6 +34650,268 @@ buildPersonalIBDModel(){
 );
 
 }
+
+};
+
+const HealthInsightEngine = {
+
+    buildInsights(){
+
+        const snapshot =
+            HealthAIEngine
+            .buildHealthSnapshot();
+
+        const flare =
+            HealthAIEngine
+            .calculateFlarePrediction();
+
+        const insights = [];
+
+        if(
+            snapshot.energy <= 3
+        ){
+            insights.push(
+                "⚡ Energie blijft laag."
+            );
+        }
+
+        if(
+            snapshot.stress >= 7
+        ){
+            insights.push(
+                "😟 Stressniveau is verhoogd."
+            );
+        }
+
+        if(
+            snapshot.averageBristol >= 6
+        ){
+            insights.push(
+                "🚽 Stoelgang wijst vaker op diarree."
+            );
+        }
+
+        if(
+            snapshot.bloodRate === 0
+        ){
+            insights.push(
+                "✅ Geen bloed geregistreerd."
+            );
+        }
+
+        insights.push(
+            `🔥 Flare-risico: ${flare.risk}`
+        );
+
+        return insights;
+
+    },
+
+    buildTrendInsights(){
+
+        const health =
+            DatabaseService.cache
+            ?.healthData || {};
+
+        const trends = [];
+
+        function trend(
+            entries,
+            field,
+            label
+        ){
+
+            if(
+                !entries ||
+                entries.length < 10
+            ){
+                return;
+            }
+
+            const recent =
+                entries
+                .slice(0,5)
+                .reduce(
+                    (t,x)=>
+                        t +
+                        (x[field] || 0),
+                    0
+                ) / 5;
+
+            const older =
+                entries
+                .slice(5,10)
+                .reduce(
+                    (t,x)=>
+                        t +
+                        (x[field] || 0),
+                    0
+                ) / 5;
+
+            if(
+                recent > older + 1
+            ){
+                trends.push(
+                    `📈 ${label} stijgt`
+                );
+            }
+            else if(
+                recent < older - 1
+            ){
+                trends.push(
+                    `📉 ${label} daalt`
+                );
+            }
+            else{
+                trends.push(
+                    `➡️ ${label} blijft stabiel`
+                );
+            }
+
+        }
+
+        trend(
+            health.stressEntries,
+            "level",
+            "Stress"
+        );
+
+        trend(
+            health.energyEntries,
+            "level",
+            "Energie"
+        );
+
+        trend(
+            health.abdominalPainEntries,
+            "level",
+            "Buikpijn"
+        );
+
+        trend(
+            health.jointPainEntries,
+            "level",
+            "Gewrichtspijn"
+        );
+
+        trend(
+            health.sleepEntries,
+            "hours",
+            "Slaap"
+        );
+const snapshot =
+    HealthAIEngine
+    .buildHealthSnapshot();
+
+if(
+    snapshot.averageBristol >= 6
+){
+    trends.push(
+        "🚽 Losse stoelgang komt vaker voor."
+    );
+}
+
+if(
+    snapshot.averageBristol > 0 &&
+    snapshot.averageBristol <= 3
+){
+    trends.push(
+        "🚽 Stoelgang wijst vaker op obstipatie."
+    );
+}
+
+if(
+    snapshot.bloodRate === 0 &&
+    snapshot.stool > 0
+){
+    trends.push(
+        "✅ Geen bloed geregistreerd."
+    );
+}
+
+if(
+    snapshot.bloodRate > 20
+){
+    trends.push(
+        "⚠ Regelmatig bloed geregistreerd."
+    );
+}
+
+if(
+    snapshot.urgencyRate > 50
+){
+    trends.push(
+        "⚠ Meer dan de helft van de stoelgangen heeft urgentie."
+    );
+}
+
+if(
+    snapshot.nightRate > 20
+){
+    trends.push(
+        "🌙 Nachtelijke stoelgang komt regelmatig voor."
+    );
+}
+
+if(
+    snapshot.energy <= 3
+){
+    trends.push(
+        "⚡ Energie blijft laag."
+    );
+}
+
+if(
+    snapshot.abdominalPain >= 6
+){
+    trends.push(
+        "🤕 Buikpijn blijft verhoogd."
+    );
+}
+
+if(
+    snapshot.stress >= 7
+){
+    trends.push(
+        "😟 Stressniveau is verhoogd."
+    );
+}
+        return trends;
+
+    },
+
+    buildCorrelationInsights(){
+
+    const model =
+        HealthAIEngine
+        .buildPersonalIBDModel();
+
+    if(
+        !model.length
+    ){
+        return [
+            "Nog onvoldoende gegevens."
+        ];
+    }
+
+    return model
+        .slice(0,5)
+        .map(item => {
+
+            return `
+                🔗 ${item.factor}
+                <br>
+                <b>${item.strength}%</b>
+                <br>
+                ${item.confidence}
+                <br>
+                Vertraging:
+                ${item.delay} dag(en)
+            `;
+
+        });
+
+},
 
 };
 

@@ -412,8 +412,8 @@ let HealthCharts = {
 
     mentalHealth : null,
 
-    stressChart : null
-
+    stressChart : null,
+stoolChart : null
 };
 
 let documentKeywordIndex = {};
@@ -9201,6 +9201,26 @@ saveStoolEntry()
 <div class="card">
 
 <h2>
+📊 Dashboard
+</h2>
+
+<div id="stoolDashboard"></div>
+
+<canvas
+id="stoolTrendChart"
+style="
+max-height:300px;
+margin-top:15px;
+">
+</canvas>
+
+</div>
+
+<br>
+
+<div class="card">
+
+<h2>
 
 📋 Historiek
 
@@ -9272,6 +9292,8 @@ Nog geen registraties.
 </div>
 
 `;
+
+renderStoolDashboard();
 
 }
 
@@ -9357,6 +9379,296 @@ async function saveStoolEntry()
     await DatabaseService.save();
 
     renderStoolTracker();
+}
+
+function renderStoolDashboard(){
+
+    const entries =
+        DatabaseService.cache
+        ?.healthData
+        ?.stoolEntries || [];
+
+    const today =
+        buildPeriodStats(
+            entries,
+            1
+        );
+
+    const week =
+        buildPeriodStats(
+            entries,
+            7
+        );
+
+    const month =
+        buildPeriodStats(
+            entries,
+            30
+        );
+
+    const year =
+        buildPeriodStats(
+            entries,
+            365
+        );
+
+    const container =
+        document.getElementById(
+            "stoolDashboard"
+        );
+
+    if(!container){
+        return;
+    }
+
+    container.innerHTML = `
+
+        ${buildStoolCard(
+            "Vandaag",
+            today
+        )}
+
+        ${buildStoolCard(
+            "Week",
+            week
+        )}
+
+        ${buildStoolCard(
+            "Maand",
+            month
+        )}
+
+        ${buildStoolCard(
+            "Jaar",
+            year
+        )}
+
+    `;
+
+    drawStoolTrendChart();
+
+}
+
+function buildPeriodStats(
+    entries,
+    days
+){
+
+    const cutoff =
+        new Date();
+
+    cutoff.setDate(
+        cutoff.getDate() - days
+    );
+
+    const filtered =
+        entries.filter(
+            entry =>
+                entry.date &&
+                new Date(entry.date)
+                >= cutoff
+        );
+
+    if(!filtered.length){
+
+        return {
+
+            total : 0,
+
+            bristol : 0,
+
+            blood : 0,
+
+            urgency : 0,
+
+            night : 0
+
+        };
+
+    }
+
+    return {
+
+        total :
+
+            filtered.length,
+
+        bristol :
+
+            (
+                filtered.reduce(
+                    (t,x)=>
+                        t +
+                        (
+                            x.bristol || 0
+                        ),
+                    0
+                )
+                /
+                filtered.length
+            )
+            .toFixed(1),
+
+        blood :
+
+            filtered.filter(
+                x =>
+                    x.blood === "ja"
+            ).length,
+
+        urgency :
+
+            filtered.filter(
+                x =>
+                    x.urgency === "ja"
+            ).length,
+
+        night :
+
+            filtered.filter(
+                x =>
+                    x.night === "ja"
+            ).length
+
+    };
+
+}
+
+function buildStoolCard(
+    title,
+    stats
+){
+
+    return `
+
+    <div
+    class="card"
+    style="
+    margin-bottom:10px;
+    ">
+
+        <b>
+        ${title}
+        </b>
+
+        <br><br>
+
+        🚽 Registraties:
+        ${stats.total}
+
+        <br>
+
+        📊 Bristol:
+        ${stats.bristol}
+
+        <br>
+
+        🩸 Bloed:
+        ${stats.blood}
+
+        <br>
+
+        ⚡ Urgentie:
+        ${stats.urgency}
+
+        <br>
+
+        🌙 Nacht:
+        ${stats.night}
+
+    </div>
+
+    `;
+
+}
+
+function drawStoolTrendChart(){
+
+    const entries =
+        DatabaseService.cache
+        ?.healthData
+        ?.stoolEntries || [];
+
+    const canvas =
+        document.getElementById(
+            "stoolTrendChart"
+        );
+
+    if(!canvas){
+        return;
+    }
+
+    if(
+        HealthCharts.stoolChart
+    ){
+        HealthCharts.stoolChart.destroy();
+    }
+
+    HealthCharts.stoolChart =
+        new Chart(
+            canvas,
+            {
+
+                type : "line",
+
+                data : {
+
+                    labels :
+                        entries.map(
+                            x =>
+                                `${x.date}`
+                        ),
+
+                    datasets : [
+
+                        {
+
+                            label :
+                                "Bristol Score",
+
+                            data :
+                                entries.map(
+                                    x =>
+                                        x.bristol || 0
+                                ),
+
+                            borderColor :
+                                "#4CAF50",
+
+                            backgroundColor :
+                                "rgba(76,175,80,0.2)",
+
+                            fill : true,
+
+                            tension : 0.3
+
+                        }
+
+                    ]
+
+                },
+
+                options : {
+
+                    responsive : true,
+
+                    scales : {
+
+                        y : {
+
+                            min : 1,
+
+                            max : 7
+
+                        }
+
+                    }
+
+                }
+
+            }
+        );
+
 }
 
 function renderSleepTracker()
@@ -34030,6 +34342,88 @@ buildPersonalIBDModel(){
 );
 
 }
+
+};
+
+const StoolDashboardEngine = {
+
+    getEntries(){
+
+        return DatabaseService.cache
+            ?.healthData
+            ?.stoolEntries || [];
+
+    },
+
+    getToday(){
+
+        const today =
+            new Date()
+            .toISOString()
+            .split("T")[0];
+
+        return this.getEntries()
+            .filter(
+                x =>
+                x.date &&
+                x.date.startsWith(today)
+            );
+
+    },
+
+    getWeek(){
+
+        const weekAgo =
+            new Date();
+
+        weekAgo.setDate(
+            weekAgo.getDate() - 7
+        );
+
+        return this.getEntries()
+            .filter(
+                x =>
+                    new Date(x.date)
+                    >= weekAgo
+            );
+
+    },
+
+    getMonth(){
+
+        const monthAgo =
+            new Date();
+
+        monthAgo.setDate(
+            monthAgo.getDate() - 30
+        );
+
+        return this.getEntries()
+            .filter(
+                x =>
+                    new Date(x.date)
+                    >= monthAgo
+            );
+
+    },
+
+    getYear(){
+
+        const yearAgo =
+            new Date();
+
+        yearAgo.setFullYear(
+            yearAgo.getFullYear() - 1
+        );
+
+        return this.getEntries()
+            .filter(
+                x =>
+                    new Date(x.date)
+                    >= yearAgo
+            );
+
+    }
 
 };
 

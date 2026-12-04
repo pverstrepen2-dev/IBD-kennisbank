@@ -12607,6 +12607,26 @@ function renderExerciseTracker()
 
     <div class="card">
 
+<label>Datum</label>
+
+<input
+    type="date"
+    id="exerciseDate"
+    value=""
+>
+
+<br><br>
+
+<label>Tijd</label>
+
+<input
+    type="time"
+    id="exerciseTime"
+    value=""
+>
+
+<br><br>
+
     <label>Sport</label>
 
     <select id="exerciseSport">
@@ -12896,8 +12916,20 @@ async function saveExercise()
             id : Date.now(),
 
             date :
-                new Date()
-                .toISOString(),
+    document.getElementById(
+        "exerciseDate"
+    )?.value
+    ||
+    new Date()
+    .toISOString()
+    .split("T")[0],
+
+    time :
+    document.getElementById(
+        "exerciseTime"
+    )?.value
+    ||
+    "00:00",
 
             sport :
                 document.getElementById(
@@ -12987,6 +13019,25 @@ bodyBattery :
                 ).value
 
         });
+
+        DatabaseService.cache
+.healthData
+.exerciseEntries
+.sort((a,b) => {
+
+    const dateA =
+        new Date(
+            `${a.date || ""} ${a.time || "00:00"}`
+        );
+
+    const dateB =
+        new Date(
+            `${b.date || ""} ${b.time || "00:00"}`
+        );
+
+    return dateB - dateA;
+
+});
 
     await DatabaseService.save();
 
@@ -17448,8 +17499,28 @@ ${snapshot.sleep}
 
     <br><br>
 
-    🚽 Stoelgang:
-    ${snapshot.stool}
+    🚽 Stoelgangen laatste 7 dagen:
+${snapshot.stool}
+
+<br><br>
+
+📊 Gem. Bristol:
+${snapshot.averageBristol || "-"}
+
+<br><br>
+
+⚡ Urgentie:
+${snapshot.urgencyRate || 0}%
+
+<br><br>
+
+🌙 Nachtelijke stoelgang:
+${snapshot.nightRate || 0}%
+
+<br><br>
+
+🩸 Bloed:
+${snapshot.bloodRate || 0}%
 
     <br><br>
 
@@ -17469,7 +17540,22 @@ ${snapshot.sleep}
     <br><br>
 
     ❤️ Herstel:
-    ${recoveryStatus}
+${recoveryStatus}
+
+<br><br>
+
+🏃 Trainingsbelasting:
+${snapshot.trainingLoad}
+
+<br><br>
+
+🔋 Body Battery:
+${snapshot.bodyBattery}
+
+<br><br>
+
+😴 Sleep Score:
+${snapshot.sleepScore}
 
 </div>
 
@@ -17526,6 +17612,15 @@ u
 
 Sessies:
 <b>${activityStats.sessions}</b>
+<br><br>
+
+Laatste 7 dagen:
+<b>${activityStats.weekDuration} min</b>
+
+<br><br>
+
+Laatste 30 dagen:
+<b>${activityStats.monthDuration} min</b>
 
 <br><br>
 
@@ -17729,9 +17824,18 @@ riskModel.length
 ?
 
 riskModel
-.map(x =>
-`${x.factor}: ${x.impact}%`
-)
+.map(x => `
+
+<b>
+${x.factor}
+</b>
+
+<br>
+
+Impact:
+${x.impact}%
+
+`)
 .join("<br><br>")
 
 :
@@ -17759,22 +17863,33 @@ delayedEffects.map(effect => `
 
 <b>
 ${effect.trigger}
-→
+ → 
 ${effect.outcome}
 </b>
 
-<br>
+<br><br>
 
-Vertraging:
+⏳ Vertraging:
 ${effect.delay} dagen
 
-<br>
+<br><br>
 
-Sterkte:
+📊 Sterkte:
 ${effect.strength}%
 
+<br><br>
+
+📈 Betrouwbaarheid:
+${
+effect.strength >= 80
+? "Hoog"
+: effect.strength >= 50
+? "Gemiddeld"
+: "Laag"
+}
+
 `
-).join("<br><br>")
+).join("<hr>")
 :
 "Nog onvoldoende gegevens"
 }
@@ -17849,7 +17964,9 @@ ${sportCorrelation.interpretation}
 
 <br>
 
+<b>
 ${activityTrend.trend}
+</b>
 
 <br><br>
 
@@ -17860,6 +17977,16 @@ ${activityTrend.recentLoad}
 
 Vorige belasting:
 ${activityTrend.olderLoad}
+
+<br><br>
+
+Sessies laatste 7 dagen:
+${activityTrend.recentSessions}
+
+<br><br>
+
+Sessies vorige 7 dagen:
+${activityTrend.olderSessions}
 
 </div>
 
@@ -32428,28 +32555,42 @@ getTrainingLoad(){
         ?.healthData
         ?.exerciseEntries || [];
 
-    return activities
-    .slice(0,7)
-    .reduce(
-
-        (total,item)=>
-
-        total +
-
-        (
-            (item.duration || 0)
-            *
-            (item.intensity || 1)
-        ),
-
-        0
-
+    const weekAgo = new Date();
+    weekAgo.setDate(
+        weekAgo.getDate() - 7
     );
 
+    return activities
+        .filter(activity => {
+
+            if(!activity.date){
+                return false;
+            }
+
+            return (
+                new Date(activity.date)
+                >= weekAgo
+            );
+
+        })
+        .reduce(
+
+            (total,item) =>
+
+            total +
+
+            (
+                (item.duration || 0)
+                *
+                (item.intensity || 1)
+            ),
+
+            0
+
+        );
+
 }
-
 ,
-
 calculateRecoveryStatus(){
 
     const snapshot =
@@ -32670,32 +32811,73 @@ analyzeActivityTrends(){
         ?.healthData
         ?.exerciseEntries || [];
 
-    if(
-        activities.length < 2
-    ){
+    if(!activities.length){
         return {
-            trend :
-                "Onvoldoende data"
+            trend : "Onvoldoende data",
+            recentLoad : 0,
+            olderLoad : 0
         };
     }
 
+    const today =
+        new Date();
+
+    const weekAgo =
+        new Date();
+
+    weekAgo.setDate(
+        weekAgo.getDate() - 7
+    );
+
+    const twoWeeksAgo =
+        new Date();
+
+    twoWeeksAgo.setDate(
+        twoWeeksAgo.getDate() - 14
+    );
+
     const recent =
-        activities.slice(0,5);
+        activities.filter(item => {
+
+            if(!item.date){
+                return false;
+            }
+
+            const d =
+                new Date(item.date);
+
+            return d >= weekAgo;
+
+        });
 
     const older =
-        activities.slice(5,10);
+        activities.filter(item => {
+
+            if(!item.date){
+                return false;
+            }
+
+            const d =
+                new Date(item.date);
+
+            return (
+                d < weekAgo &&
+                d >= twoWeeksAgo
+            );
+
+        });
 
     const recentLoad =
         recent.reduce(
 
-            (t,x)=>
+            (total,item) =>
 
-            t +
+            total +
 
             (
-                (x.duration || 0)
+                (item.duration || 0)
                 *
-                (x.intensity || 0)
+                (item.intensity || 0)
             ),
 
             0
@@ -32705,14 +32887,14 @@ analyzeActivityTrends(){
     const olderLoad =
         older.reduce(
 
-            (t,x)=>
+            (total,item) =>
 
-            t +
+            total +
 
             (
-                (x.duration || 0)
+                (item.duration || 0)
                 *
-                (x.intensity || 0)
+                (item.intensity || 0)
             ),
 
             0
@@ -32744,7 +32926,13 @@ analyzeActivityTrends(){
 
         recentLoad,
 
-        olderLoad
+        olderLoad,
+
+        recentSessions :
+            recent.length,
+
+        olderSessions :
+            older.length
 
     };
 

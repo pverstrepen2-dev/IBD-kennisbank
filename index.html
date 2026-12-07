@@ -12696,7 +12696,55 @@ function renderMedicationTracker()
         padding:10px;
         margin-bottom:10px;
         ">
+<label>Werkzame stof</label>
 
+<input
+id="medIngredient"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+">
+
+<label>Categorie</label>
+
+<select
+id="medCategory"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+">
+
+<option>5-ASA</option>
+<option>Corticosteroid</option>
+<option>Immunomodulator</option>
+<option>Biologic</option>
+<option>JAK-remmer</option>
+<option>Supplement</option>
+
+</select>
+
+<label>Indicatie</label>
+
+<input
+id="medIndication"
+value="Colitis ulcerosa"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+">
+
+<label>Voorschrijvend arts</label>
+
+<input
+id="medDoctor"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+">
         <label>Dosis</label>
 
         <input
@@ -13068,42 +13116,67 @@ async function saveMedication()
         });
 
     //--------------------------------------------------
-    // Nieuw schema-model
-    //--------------------------------------------------
+// Nieuw schema-model
+//--------------------------------------------------
 
-    DatabaseService.cache
-        .healthData
-        .medicationSchedules
-        .unshift({
+DatabaseService.cache
+.healthData
+.medicationSchedules
+.unshift({
 
-            id,
+    id,
 
-            medication :
-                medicationName,
+    medication :
+        medicationName,
 
-            dose,
+    ingredient :
+        document.getElementById(
+            "medIngredient"
+        )?.value || "",
 
-            startDate,
+    category :
+        document.getElementById(
+            "medCategory"
+        )?.value || "",
 
-            endDate,
+    indication :
+        document.getElementById(
+            "medIndication"
+        )?.value || "",
 
-            scheduleType,
+    prescribingDoctor :
+        document.getElementById(
+            "medDoctor"
+        )?.value || "",
 
-            times,
+    dose,
 
-            administration,
+    frequency,
 
-            injectionSite,
+    scheduleType,
 
-            frequency,
+    administration,
 
-            active : true,
+    injectionSite,
 
-            created :
-                new Date()
-                .toISOString()
+    times,
 
-        });
+    startDate,
+
+    endDate,
+
+    notes :
+        document.getElementById(
+            "medNotes"
+        )?.value || "",
+
+    active : true,
+
+    created :
+        new Date()
+        .toISOString()
+
+});
 
     await DatabaseService.save();
 
@@ -14712,8 +14785,12 @@ setTimeout(() =>
 function renderMedicationDashboard()
 {
     const summary =
-    HealthAIEngine
-    .buildMedicationSummary();
+        HealthAIEngine
+        .buildMedicationSummary();
+
+    const duplicates =
+        HealthAIEngine
+        .detectDuplicateMedicationSchedules();
 
     document.getElementById(
         "ccvContent"
@@ -14805,7 +14882,62 @@ ${summary.adherence}%
 </b>
 
 </div>
+${
+duplicates.length
 
+?
+
+`
+
+<div
+class="card"
+style="
+background:#fff7ed;
+border-left:6px solid #f59e0b;
+">
+
+<h3>
+⚠ Dubbele medicaties
+</h3>
+
+<br>
+
+${
+duplicates.map(item => `
+
+${item.medication}
+(${item.count} schema's)
+
+`).join("<br>")
+}
+
+<br><br>
+
+<button
+class="action-btn"
+onclick="
+
+HealthAIEngine
+.cleanupDuplicateMedicationSchedules();
+
+DatabaseService.save();
+
+renderMedicationDashboard();
+
+">
+
+🧹 Opschonen
+
+</button>
+
+</div>
+
+`
+
+:
+
+""
+}
     `;
 }
 
@@ -14820,7 +14952,7 @@ const tasks =
     ?.medicationLogs
     ?.filter(
         x =>
-            x.date ===
+            x.plannedDate ===
             new Date()
             .toISOString()
             .split("T")[0]
@@ -14868,7 +15000,7 @@ ${task.dose}
 
 <br>
 
-🕒 ${task.time}
+🕒 ${task.plannedTime}
 
 <br><br>
 
@@ -15128,9 +15260,15 @@ async function markMedicationTaken(id)
     log.status =
         "taken";
 
-    log.takenAt =
-        new Date()
-        .toISOString();
+    log.actualTime =
+    new Date()
+    .toLocaleTimeString(
+        "nl-BE",
+        {
+            hour : "2-digit",
+            minute : "2-digit"
+        }
+    );
 
     await DatabaseService.save();
 
@@ -35735,16 +35873,22 @@ generateMedicationTasks(){
         .split("T")[0];
 
     return schedules
-    .filter(x => x.active)
+    .filter(
+        schedule => schedule.active
+    )
     .flatMap(schedule =>
 
         (schedule.times || [])
         .map(time => ({
 
-            date :
-                today,
+            id :
+                "log_" +
+                Date.now() +
+                "_" +
+                time.replace(":",""),
 
-            time,
+            scheduleId :
+                schedule.id,
 
             medication :
                 schedule.medication,
@@ -35752,11 +35896,20 @@ generateMedicationTasks(){
             dose :
                 schedule.dose,
 
-            scheduleId :
-                schedule.id,
+            plannedDate :
+                today,
+
+            plannedTime :
+                time,
 
             status :
-                "planned"
+                "planned",
+
+            actualTime :
+                null,
+
+            notes :
+                ""
 
         }))
     );
@@ -36107,7 +36260,336 @@ buildMedicationSummary(){
     };
 
 }
+,
 
+detectDuplicateMedicationSchedules(){
+
+    const schedules =
+        DatabaseService.cache
+        ?.healthData
+        ?.medicationSchedules || [];
+
+    const duplicates = [];
+
+    const grouped = {};
+
+    schedules.forEach(schedule => {
+
+        const name =
+            (
+                schedule.medication || ""
+            )
+            .trim()
+            .toLowerCase();
+
+        if(!name){
+            return;
+        }
+
+        grouped[name] ||= [];
+
+        grouped[name].push(
+            schedule
+        );
+
+    });
+
+    Object.entries(grouped)
+    .forEach(([name,items]) => {
+
+        if(items.length > 1){
+
+            duplicates.push({
+
+                medication :
+                    items[0].medication,
+
+                count :
+                    items.length,
+
+                schedules :
+                    items
+
+            });
+
+        }
+
+    });
+
+    return duplicates;
+
+}
+,
+
+cleanupDuplicateMedicationSchedules(){
+
+    const schedules =
+        DatabaseService.cache
+        ?.healthData
+        ?.medicationSchedules || [];
+
+    const grouped = {};
+
+    schedules.forEach(item => {
+
+        const key =
+            (
+                item.medication || ""
+            )
+            .trim()
+            .toLowerCase();
+
+        if(!key){
+            return;
+        }
+
+        grouped[key] ||= [];
+
+        grouped[key].push(item);
+
+    });
+
+    const cleaned = [];
+
+    Object.values(grouped)
+    .forEach(group => {
+
+        group.sort(
+
+            (a,b) =>
+
+                new Date(
+                    b.created ||
+                    b.startDate ||
+                    0
+                )
+
+                -
+
+                new Date(
+                    a.created ||
+                    a.startDate ||
+                    0
+                )
+
+        );
+
+        cleaned.push(
+            group[0]
+        );
+
+    });
+
+    DatabaseService.cache
+    .healthData
+    .medicationSchedules =
+        cleaned;
+
+    return cleaned;
+
+}
+,
+initializeMedicationKnowledge(){
+
+    const db =
+        DatabaseService.cache
+        .healthData;
+
+    if(
+        db.medicationKnowledge.length
+    ){
+        return;
+    }
+
+    db.medicationKnowledge.push(
+
+        {
+
+            medication :
+                "Prednisolone",
+
+            category :
+                "Corticosteroid",
+
+            commonSideEffects : [
+
+                "insomnia",
+                "anxiety",
+                "weight gain",
+                "mood changes"
+
+            ],
+
+            commonIBDEffects : [
+
+                "reduced inflammation",
+                "reduced diarrhea"
+
+            ],
+
+            mentalEffects : [
+
+                "sleep issues",
+                "anxiety"
+
+            ],
+
+            physicalEffects : [
+
+                "muscle weakness",
+                "fluid retention"
+
+            ]
+
+        },
+
+        {
+
+            medication :
+                "Mesalazine",
+
+            category :
+                "5-ASA",
+
+            commonSideEffects : [
+
+                "headache"
+
+            ],
+
+            commonIBDEffects : [
+
+                "reduced inflammation"
+
+            ]
+
+        }
+
+    );
+
+}
+,
+initializeMedicationInteractions(){
+
+    const db =
+        DatabaseService.cache
+        .healthData;
+
+    if(
+        db.medicationInteractions.length
+    ){
+        return;
+    }
+
+    db.medicationInteractions.push(
+
+        {
+
+            medicationA :
+                "Azathioprine",
+
+            medicationB :
+                "Allopurinol",
+
+            severity :
+                "high",
+
+            summary :
+                "Mogelijke verhoging van toxiciteit",
+
+            recommendation :
+                "Bespreek met arts"
+
+        },
+
+        {
+
+            medicationA :
+                "Prednisolone",
+
+            medicationB :
+                "Ibuprofen",
+
+            severity :
+                "medium",
+
+            summary :
+                "Verhoogd risico op maagproblemen",
+
+            recommendation :
+                "Voorzichtig combineren"
+
+        }
+
+    );
+
+}
+,
+calculateMedicationAdherence(){
+
+    const logs =
+        DatabaseService.cache
+        ?.healthData
+        ?.medicationLogs || [];
+
+    const calculate = days => {
+
+        const cutoff =
+            new Date();
+
+        cutoff.setDate(
+            cutoff.getDate() - days
+        );
+
+        const subset =
+            logs.filter(log => {
+
+                const date =
+                    new Date(
+                        log.plannedDate ||
+                        log.date
+                    );
+
+                return date >= cutoff;
+
+            });
+
+        const taken =
+            subset.filter(
+                x => x.status === "taken"
+            ).length;
+
+        return subset.length
+
+            ?
+
+            Math.round(
+                (
+                    taken /
+                    subset.length
+                ) * 100
+            )
+
+            :
+
+            0;
+
+    };
+
+    return {
+
+        sevenDays :
+            calculate(7),
+
+        thirtyDays :
+            calculate(30),
+
+        ninetyDays :
+            calculate(90)
+
+    };
+
+}
 };
 
 const HealthInsightEngine = {

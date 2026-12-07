@@ -8883,6 +8883,31 @@ onclick="renderExerciseTracker()">
 <div
 class="card"
 style="cursor:pointer;"
+onclick="
+renderMedicationDashboard()
+">
+
+<h2>
+🤖 Medicatie AI
+</h2>
+
+<br>
+
+Therapietrouw
+
+<br><br>
+
+Interacties
+
+<br><br>
+
+Medicatie-effecten
+
+</div>
+
+<div
+class="card"
+style="cursor:pointer;"
 onclick="renderMedicationDashboard()">
 
     <h2>
@@ -12644,257 +12669,439 @@ function renderMedicationTracker()
         "ccvContent"
     ).innerHTML = `
 
-<div class="page-title">
-💊 Medicatie
-</div>
+    <div class="page-title">
+        💊 Medicatie
+    </div>
 
-<button
-class="action-btn"
-onclick="
-renderHealthDashboard()
-"
->
-⬅ Terug
-</button>
+    <button
+    class="action-btn"
+    onclick="
+        renderHealthDashboard()
+    ">
+        ⬅ Terug
+    </button>
 
-<br><br>
+    <br><br>
 
-<div class="card">
+    <div class="card">
 
-<label>Medicatie</label>
+        <label>Medicatie</label>
 
-<input
-id="medName"
-style="
-width:100%;
-padding:10px;
-margin-bottom:10px;
-"
->
+        <input
+        id="medName"
+        style="
+        width:100%;
+        padding:10px;
+        margin-bottom:10px;
+        ">
 
-<label>Dosis</label>
+        <label>Dosis</label>
 
-<input
-id="medDose"
-style="
-width:100%;
-padding:10px;
-margin-bottom:10px;
-"
->
-<label>
-Aantal per dag
-</label>
+        <input
+        id="medDose"
+        style="
+        width:100%;
+        padding:10px;
+        margin-bottom:10px;
+        ">
 
-<input
-id="medFrequency"
-type="number"
-value="1"
-style="
-width:100%;
-padding:10px;
-margin-bottom:10px;
-"
->
+        <label>
+            Aantal per dag
+        </label>
 
-<label>
-Toedieningsvorm
-</label>
+        <input
+        id="medFrequency"
+        type="number"
+        value="1"
+        style="
+        width:100%;
+        padding:10px;
+        margin-bottom:10px;
+        ">
 
-<select
-id="medAdministration"
-style="
-width:100%;
-padding:10px;
-margin-bottom:10px;
-"
->
+        <label>
+            Frequentie
+        </label>
 
-<option>Tablet</option>
-<option>Capsule</option>
-<option>Zakje</option>
-<option>Injectiepen</option>
-<option>Spuit</option>
-<option>Infuus</option>
+        <select
+        id="medScheduleType"
+        style="
+        width:100%;
+        padding:10px;
+        margin-bottom:10px;
+        ">
 
-</select>
+            <option value="daily">
+                Dagelijks
+            </option>
 
-<label>
-Injectieplaats
-</label>
+            <option value="twiceDaily">
+                2x per dag
+            </option>
 
-<select
-id="medInjectionSite"
-style="
-width:100%;
-padding:10px;
-margin-bottom:10px;
-"
->
+            <option value="weekly">
+                Wekelijks
+            </option>
 
-<option>
-Linker bovenbeen
-</option>
+            <option value="every2weeks">
+                Om de 2 weken
+            </option>
 
-<option>
-Rechter bovenbeen
-</option>
+            <option value="every4weeks">
+                Om de 4 weken
+            </option>
 
-<option>
-Linker buik
-</option>
+            <option value="every8weeks">
+                Om de 8 weken
+            </option>
 
-<option>
-Rechter buik
-</option>
+        </select>
 
-<option>
-Linker arm
-</option>
+        <label>
+            Tijdstip 1
+        </label>
 
-<option>
-Rechter arm
-</option>
+        <input
+        type="time"
+        id="medTime1"
+        value="08:00"
+        style="
+        width:100%;
+        padding:10px;
+        margin-bottom:10px;
+        ">
 
-</select>
-<label>Startdatum</label>
+        <label>
+            Tijdstip 2
+        </label>
 
-<input
-type="date"
-id="medStart"
-style="
-width:100%;
-padding:10px;
-margin-bottom:10px;
-"
->
+        <input
+        type="time"
+        id="medTime2"
+        value="20:00"
+        style="
+        width:100%;
+        padding:10px;
+        margin-bottom:10px;
+        ">
 
-<button
-class="action-btn"
-onclick="
-saveMedication()
-"
->
-💾 Opslaan
-</button>
+        <label>
+            Toedieningsvorm
+        </label>
 
-</div>
+        <select
+        id="medAdministration"
+        style="
+        width:100%;
+        padding:10px;
+        margin-bottom:10px;
+        ">
 
-<br>
+            <option>
+                Tablet
+            </option>
 
-<div class="card">
+            <option>
+                Capsule
+            </option>
 
-<h2>Historiek</h2>
+            <option>
+                Zakje
+            </option>
 
-<br>
+            <option>
+                Injectiepen
+            </option>
 
-${entries.map(item => `
+            <option>
+                Spuit
+            </option>
 
-<div
-style="
-padding:10px;
-border-bottom:1px solid #ddd;
-"
->
+            <option>
+                Infuus
+            </option>
 
-${entries.map(item => `
+        </select>
 
-<div
-style="
-padding:10px;
-border-bottom:1px solid #ddd;
-"
->
+        <label>
+            Injectieplaats
+        </label>
 
-💊 ${item.name}
+        <select
+        id="medInjectionSite"
+        style="
+        width:100%;
+        padding:10px;
+        margin-bottom:10px;
+        ">
 
-<br><br>
+            <option>
+                Linker bovenbeen
+            </option>
 
-💉 Dosis:
-${item.dose || "-"}
+            <option>
+                Rechter bovenbeen
+            </option>
 
-<br><br>
+            <option>
+                Linker buik
+            </option>
 
-📅 Start:
-${item.start || "-"}
+            <option>
+                Rechter buik
+            </option>
 
-<br><br>
+            <option>
+                Linker arm
+            </option>
 
-🔄 Per dag:
-${item.frequency || "-"}
+            <option>
+                Rechter arm
+            </option>
 
-<br><br>
+        </select>
 
-📦 Vorm:
-${item.administrationType || "-"}
+        <label>
+            Startdatum
+        </label>
 
-<br><br>
+        <input
+        type="date"
+        id="medStart"
+        style="
+        width:100%;
+        padding:10px;
+        margin-bottom:10px;
+        ">
 
-📍 Injectieplaats:
-${item.lastInjectionSite || "-"}
+        <label>
+            Einddatum
+        </label>
 
-<br><br>
+        <input
+        type="date"
+        id="medEnd"
+        style="
+        width:100%;
+        padding:10px;
+        margin-bottom:10px;
+        ">
 
-${item.active
-? "🟢 Actief"
-: "⚪ Gestopt"
-}
+        <button
+        class="action-btn"
+        onclick="
+            saveMedication()
+        ">
+            💾 Opslaan
+        </button>
 
-</div>
+    </div>
 
-`).join("")}
+    <br>
 
-</div>
+    <div class="card">
 
-`).join("")}
+        <h2>
+            Historiek
+        </h2>
 
-</div>
+        <br>
 
-`;
+        ${
+            entries.map(item => `
+
+                <div
+                style="
+                padding:10px;
+                border-bottom:1px solid #ddd;
+                ">
+
+                    💊 ${item.name}
+
+                    <br><br>
+
+                    💉 Dosis:
+                    ${item.dose || "-"}
+
+                    <br><br>
+
+                    📅 Start:
+                    ${item.start || "-"}
+
+                    <br><br>
+
+                    🔄 Per dag:
+                    ${item.frequency || "-"}
+
+                    <br><br>
+
+                    📦 Vorm:
+                    ${item.administrationType || "-"}
+
+                    <br><br>
+
+                    📍 Injectieplaats:
+                    ${item.lastInjectionSite || "-"}
+
+                    <br><br>
+
+                    ${
+                        item.active
+                        ?
+                        "🟢 Actief"
+                        :
+                        "⚪ Gestopt"
+                    }
+
+                </div>
+
+            `).join("")
+        }
+
+    </div>
+
+    `;
 }
 
 async function saveMedication()
 {
-    DatabaseService.cache
-    .healthData
-    .medication
-    .unshift({
+    HealthService.ensureStructure();
 
-        id : Date.now(),
+    const medicationName =
+        document.getElementById(
+            "medName"
+        )?.value?.trim();
 
-        name :
-            document.getElementById(
-                "medName"
-            ).value,
+    if(!medicationName)
+    {
+        alert(
+            "Geef een medicatienaam in."
+        );
 
-        dose :
-            document.getElementById(
-                "medDose"
-            ).value,
+        return;
+    }
 
-        start :
-            document.getElementById(
-                "medStart"
-            ).value,
+    const id =
+        Date.now();
 
-        frequency :
+    const dose =
+        document.getElementById(
+            "medDose"
+        )?.value || "";
+
+    const startDate =
+        document.getElementById(
+            "medStart"
+        )?.value || "";
+
+    const endDate =
+        document.getElementById(
+            "medEnd"
+        )?.value || null;
+
+    const frequency =
+        Number(
             document.getElementById(
                 "medFrequency"
-            ).value,
+            )?.value || 1
+        );
 
-        administrationType :
-            document.getElementById(
-                "medAdministration"
-            ).value,
+    const scheduleType =
+        document.getElementById(
+            "medScheduleType"
+        )?.value || "daily";
 
-        lastInjectionSite :
-            document.getElementById(
-                "medInjectionSite"
-            )?.value || "",
+    const administration =
+        document.getElementById(
+            "medAdministration"
+        )?.value || "Tablet";
 
-        active : true
+    const injectionSite =
+        document.getElementById(
+            "medInjectionSite"
+        )?.value || "";
 
-    });
+    const times = [
+
+        document.getElementById(
+            "medTime1"
+        )?.value || "08:00",
+
+        document.getElementById(
+            "medTime2"
+        )?.value || "20:00"
+
+    ].filter(Boolean);
+
+    //--------------------------------------------------
+    // Oud model
+    //--------------------------------------------------
+
+    DatabaseService.cache
+        .healthData
+        .medication
+        .unshift({
+
+            id,
+
+            name :
+                medicationName,
+
+            dose,
+
+            start :
+                startDate,
+
+            frequency,
+
+            administrationType :
+                administration,
+
+            lastInjectionSite :
+                injectionSite,
+
+            active :
+                true
+
+        });
+
+    //--------------------------------------------------
+    // Nieuw schema-model
+    //--------------------------------------------------
+
+    DatabaseService.cache
+        .healthData
+        .medicationSchedules
+        .unshift({
+
+            id,
+
+            medication :
+                medicationName,
+
+            dose,
+
+            startDate,
+
+            endDate,
+
+            scheduleType,
+
+            times,
+
+            administration,
+
+            injectionSite,
+
+            frequency,
+
+            active : true,
+
+            created :
+                new Date()
+                .toISOString()
+
+        });
 
     await DatabaseService.save();
 
@@ -14576,9 +14783,21 @@ function renderMedicationDashboard()
 
 function renderTodayMedication()
 {
-    const tasks =
-        HealthAIEngine
-        .generateMedicationTasks();
+    HealthAIEngine
+.generateMedicationTasks();
+
+const tasks =
+    DatabaseService.cache
+    ?.healthData
+    ?.medicationLogs
+    ?.filter(
+        x =>
+            x.date ===
+            new Date()
+            .toISOString()
+            .split("T")[0]
+    )
+    || [];
 
     document.getElementById(
         "ccvContent"
@@ -14607,19 +14826,78 @@ function renderTodayMedication()
 
             tasks.map(task => `
 
-                <div>
+               <div
+style="
+padding:10px;
+border-bottom:1px solid #eee;
+">
 
-                    💊 ${task.medication}
+💊 ${task.medication}
 
-                    <br>
+<br>
 
-                    ${task.dose}
+${task.dose}
 
-                    <br>
+<br>
 
-                    ${task.time}
+🕒 ${task.time}
 
-                </div>
+<br><br>
+
+Status:
+
+${
+    task.status === "taken"
+
+    ? "✅ Ingenomen"
+
+    :
+
+    task.status === "missed"
+
+    ? "❌ Gemist"
+
+    :
+
+    task.status === "postponed"
+
+    ? "⏳ Uitgesteld"
+
+    :
+
+    "⚪ Gepland"
+}
+
+<br><br>
+
+<button
+onclick="
+markMedicationTaken(
+'${task.id}'
+)
+">
+✅
+</button>
+
+<button
+onclick="
+markMedicationPostponed(
+'${task.id}'
+)
+">
+⏳
+</button>
+
+<button
+onclick="
+markMedicationMissed(
+'${task.id}'
+)
+">
+❌
+</button>
+
+</div>
 
                 <hr>
 
@@ -14803,7 +15081,81 @@ function renderMedicationIBDImpact()
     `;
 }
 
+async function markMedicationTaken(id)
+{
+    const logs =
+        DatabaseService.cache
+        ?.healthData
+        ?.medicationLogs || [];
 
+    const log =
+        logs.find(
+            x => x.id == id
+        );
+
+    if(!log){
+        return;
+    }
+
+    log.status =
+        "taken";
+
+    log.takenAt =
+        new Date()
+        .toISOString();
+
+    await DatabaseService.save();
+
+    renderTodayMedication();
+}
+
+async function markMedicationMissed(id)
+{
+    const logs =
+        DatabaseService.cache
+        ?.healthData
+        ?.medicationLogs || [];
+
+    const log =
+        logs.find(
+            x => x.id == id
+        );
+
+    if(!log){
+        return;
+    }
+
+    log.status =
+        "missed";
+
+    await DatabaseService.save();
+
+    renderTodayMedication();
+}
+
+async function markMedicationPostponed(id)
+{
+    const logs =
+        DatabaseService.cache
+        ?.healthData
+        ?.medicationLogs || [];
+
+    const log =
+        logs.find(
+            x => x.id == id
+        );
+
+    if(!log){
+        return;
+    }
+
+    log.status =
+        "postponed";
+
+    await DatabaseService.save();
+
+    renderTodayMedication();
+}
 
 /* =====================================================
    HEALTH TIMELINE ENGINE
@@ -35588,6 +35940,100 @@ calculateMedicationAdjustedFlareRisk(){
             adherence.percentage
 
     };
+
+}
+
+,
+
+generateMedicationTasks(){
+
+    HealthService.ensureStructure();
+
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const schedules =
+        health.medicationSchedules || [];
+
+    const logs =
+        health.medicationLogs || [];
+
+    const today =
+        new Date()
+        .toISOString()
+        .split("T")[0];
+
+    schedules.forEach(schedule => {
+
+        if(!schedule.active){
+            return;
+        }
+
+        const times =
+            schedule.times || [];
+
+        times.forEach(time => {
+
+            const exists =
+                logs.some(log =>
+
+                    log.scheduleId ===
+                    schedule.id
+
+                    &&
+
+                    log.date ===
+                    today
+
+                    &&
+
+                    log.time ===
+                    time
+                );
+
+            if(exists){
+                return;
+            }
+
+            logs.push({
+
+                id :
+                    Date.now()
+                    +
+                    Math.random(),
+
+                scheduleId :
+                    schedule.id,
+
+                medication :
+                    schedule.medication,
+
+                dose :
+                    schedule.dose,
+
+                date :
+                    today,
+
+                time,
+
+                status :
+                    "planned",
+
+                created :
+                    new Date()
+                    .toISOString()
+
+            });
+
+        });
+
+    });
+
+    return logs.filter(
+        x =>
+            x.date === today
+    );
 
 }
 

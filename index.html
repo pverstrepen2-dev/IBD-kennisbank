@@ -33097,17 +33097,32 @@ buildHealthSnapshot(){
 
     const latest = collection => {
 
-        if(
-            !Array.isArray(collection)
-            ||
-            !collection.length
-        ){
-            return null;
-        }
+    if(
+        !Array.isArray(collection)
+        ||
+        !collection.length
+    ){
+        return null;
+    }
 
-        return collection[0];
+    return collection
+        .slice()
+        .sort(
+            (a,b) =>
+                new Date(
+                    b.date ||
+                    b.created ||
+                    0
+                )
+                -
+                new Date(
+                    a.date ||
+                    a.created ||
+                    0
+                )
+        )[0];
 
-    };
+};
 
     const stress =
         latest(
@@ -33141,6 +33156,35 @@ buildHealthSnapshot(){
 
     const latestExercise =
         health?.exerciseEntries?.[0];
+
+    
+
+    const latestBodyBattery =
+
+    (health.exerciseEntries || [])
+    .find(
+        x =>
+            x.bodyBattery !== null &&
+            x.bodyBattery !== undefined
+    );
+
+const latestSleepScore =
+
+    (health.exerciseEntries || [])
+    .find(
+        x =>
+            x.sleepScore !== null &&
+            x.sleepScore !== undefined
+    );
+
+const latestRecovery =
+
+    (health.exerciseEntries || [])
+    .find(
+        x =>
+            x.recoveryHours !== null &&
+            x.recoveryHours !== undefined
+    );
 
     const weekAgo = new Date();
     weekAgo.setDate(
@@ -33317,16 +33361,19 @@ bloodRate :
             latestExercise
             ?.distance || 0,
 
-        exerciseRecoveryHours :
-    latestExercise
+       exerciseRecoveryHours :
+
+    latestRecovery
     ?.recoveryHours ?? null,
 
         bodyBattery :
-    latestExercise
+
+    latestBodyBattery
     ?.bodyBattery ?? null,
 
        sleepScore :
-    latestExercise
+
+    latestSleepScore
     ?.sleepScore ?? null,
 
     };

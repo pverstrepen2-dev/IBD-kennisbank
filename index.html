@@ -476,7 +476,21 @@ db.healthData.exerciseEntries ||= [];
 db.healthData.nutritionEntries ||= [];
 
 db.healthData.medication ||= [];
+db.healthData.medicationSchedules ||= [];
 
+db.healthData.medicationLogs ||= [];
+
+db.healthData.medicationKnowledge ||= [];
+
+db.healthData.medicationInteractions ||= [];
+
+db.healthData.medicationEffects ||= [];
+
+db.healthData.medicationInsights ||= [];
+
+db.healthData.medicationReminders ||= [];
+
+db.healthData.medicationRiskProfiles ||= [];
     db.healthData.bloodResults ||= [];
     db.healthData.exams ||= [];
 
@@ -8866,6 +8880,29 @@ onclick="renderExerciseTracker()">
             Beheer medicatie
         </div>
 
+<div
+class="card"
+style="cursor:pointer;"
+onclick="renderMedicationDashboard()">
+
+    <h2>
+        🤖 Medicatie AI
+    </h2>
+
+    <br>
+
+    Therapietrouw
+
+    <br><br>
+
+    Effecten
+
+    <br><br>
+
+    Interacties
+
+</div>
+        
         <div
         class="card"
         style="cursor:pointer;"
@@ -14462,6 +14499,311 @@ setTimeout(() =>
 },100);
 
 }
+
+function renderMedicationDashboard()
+{
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+    <div class="page-title">
+        💊 Medicatie AI
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="
+        renderHealthDashboard()
+    ">
+        ⬅ Terug
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+        <button
+        class="action-btn"
+        onclick="
+            renderTodayMedication()
+        ">
+            📅 Vandaag
+        </button>
+
+        <br><br>
+
+        <button
+        class="action-btn"
+        onclick="
+            renderMedicationAdherence()
+        ">
+            📈 Therapietrouw
+        </button>
+
+        <br><br>
+
+        <button
+        class="action-btn"
+        onclick="
+            renderMedicationEffects()
+        ">
+            🧠 Medicatie-effecten
+        </button>
+
+        <br><br>
+
+        <button
+        class="action-btn"
+        onclick="
+            renderMedicationInteractions()
+        ">
+            🚨 Interacties
+        </button>
+
+        <br><br>
+
+        <button
+        class="action-btn"
+        onclick="
+            renderMedicationIBDImpact()
+        ">
+            🔥 IBD Impact
+        </button>
+
+    </div>
+    `;
+}
+
+function renderTodayMedication()
+{
+    const tasks =
+        HealthAIEngine
+        .generateMedicationTasks();
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+    <div class="page-title">
+        📅 Medicatie Vandaag
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="
+        renderMedicationDashboard()
+    ">
+        ⬅ Terug
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+        ${
+            tasks.length
+
+            ?
+
+            tasks.map(task => `
+
+                <div>
+
+                    💊 ${task.medication}
+
+                    <br>
+
+                    ${task.dose}
+
+                    <br>
+
+                    ${task.time}
+
+                </div>
+
+                <hr>
+
+            `).join("")
+
+            :
+
+            "Geen medicatie gepland."
+
+        }
+
+    </div>
+    `;
+}
+
+function renderMedicationAdherence()
+{
+    const adherence =
+        HealthAIEngine
+        .calculateMedicationAdherence();
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+    <div class="page-title">
+        📈 Therapietrouw
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="
+        renderMedicationDashboard()
+    ">
+        ⬅ Terug
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+        <h3>
+            Therapietrouw
+        </h3>
+
+        <b>
+            ${adherence.percentage}%
+        </b>
+
+    </div>
+    `;
+}
+
+function renderMedicationEffects()
+{
+    const mental =
+        HealthAIEngine
+        .analyzeMedicationMentalImpact();
+
+    const physical =
+        HealthAIEngine
+        .analyzeMedicationPhysicalImpact();
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+    <div class="page-title">
+        🧠 Medicatie-effecten
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="
+        renderMedicationDashboard()
+    ">
+        ⬅ Terug
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+        <h3>Mentale impact</h3>
+
+        ${mental.join("<br>")}
+
+        <hr>
+
+        <h3>Fysieke impact</h3>
+
+        ${physical.join("<br>")}
+
+    </div>
+    `;
+}
+
+function renderMedicationInteractions()
+{
+    const interactions =
+        HealthAIEngine
+        .analyzeMedicationInteractions();
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+    <div class="page-title">
+        🚨 Medicatie-interacties
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="
+        renderMedicationDashboard()
+    ">
+        ⬅ Terug
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+        ${
+            interactions.length
+
+            ?
+
+            interactions.map(x => `
+
+                ⚠ ${x.medicationA}
+                + ${x.medicationB}
+
+                <br>
+
+                ${x.description}
+
+                <hr>
+
+            `).join("")
+
+            :
+
+            "Geen interacties gevonden"
+
+        }
+
+    </div>
+    `;
+}
+
+function renderMedicationIBDImpact()
+{
+    const findings =
+        HealthAIEngine
+        .analyzeMedicationIBDImpact();
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+    <div class="page-title">
+        🔥 Invloed op IBD
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="
+        renderMedicationDashboard()
+    ">
+        ⬅ Terug
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+        ${findings.join("<br>")}
+
+    </div>
+    `;
+}
+
+
 
 /* =====================================================
    HEALTH TIMELINE ENGINE
@@ -34994,6 +35336,258 @@ buildPersonalIBDModel(){
     b.strength -
     a.strength
 );
+
+}
+,
+
+generateMedicationTasks(){
+
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const schedules =
+        health.medicationSchedules || [];
+
+    const today =
+        new Date()
+        .toISOString()
+        .split("T")[0];
+
+    return schedules
+    .filter(x => x.active)
+    .flatMap(schedule =>
+
+        (schedule.times || [])
+        .map(time => ({
+
+            date :
+                today,
+
+            time,
+
+            medication :
+                schedule.medication,
+
+            dose :
+                schedule.dose,
+
+            scheduleId :
+                schedule.id,
+
+            status :
+                "planned"
+
+        }))
+    );
+
+}
+,
+
+calculateMedicationAdherence(){
+
+    const logs =
+        DatabaseService.cache
+        ?.healthData
+        ?.medicationLogs || [];
+
+    const taken =
+        logs.filter(
+            x => x.status === "taken"
+        ).length;
+
+    const total =
+        logs.length;
+
+    return {
+
+        total,
+
+        taken,
+
+        percentage :
+
+            total
+
+            ?
+
+            Math.round(
+                (
+                    taken /
+                    total
+                ) * 100
+            )
+
+            :
+
+            0
+
+    };
+
+}
+,
+
+analyzeMedicationMentalImpact(){
+
+    const snapshot =
+        this.buildHealthSnapshot();
+
+    const findings = [];
+
+    if(snapshot.stress >= 6){
+
+        findings.push(
+            "😟 Verhoogde stress waargenomen"
+        );
+
+    }
+
+    if(snapshot.sleep <= 5){
+
+        findings.push(
+            "😴 Verminderde slaapkwaliteit"
+        );
+
+    }
+
+    return findings;
+
+}
+,
+
+analyzeMedicationPhysicalImpact(){
+
+    const snapshot =
+        this.buildHealthSnapshot();
+
+    const findings = [];
+
+    if(snapshot.energy <= 3){
+
+        findings.push(
+            "⚡ Lage energie"
+        );
+
+    }
+
+    if(snapshot.bodyBattery !== null
+       &&
+       snapshot.bodyBattery < 25){
+
+        findings.push(
+            "🔋 Lage Body Battery"
+        );
+
+    }
+
+    return findings;
+
+}
+,
+
+analyzeMedicationIBDImpact(){
+
+    const snapshot =
+        this.buildHealthSnapshot();
+
+    const findings = [];
+
+    if(snapshot.abdominalPain <= 3){
+
+        findings.push(
+            "✅ Minder buikpijn"
+        );
+
+    }
+
+    if(snapshot.stool >= 8){
+
+        findings.push(
+            "⚠ Verhoogde stoelgangfrequentie"
+        );
+
+    }
+
+    return findings;
+
+}
+,
+
+analyzeMedicationInteractions(){
+
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const schedules =
+        health.medicationSchedules || [];
+
+    const interactions =
+        health.medicationInteractions || [];
+
+    return interactions.filter(
+
+        interaction =>
+
+            schedules.some(
+                s =>
+                s.medication ===
+                interaction.medicationA
+            )
+
+            &&
+
+            schedules.some(
+                s =>
+                s.medication ===
+                interaction.medicationB
+            )
+
+    );
+
+}
+,
+
+calculateMedicationAdjustedFlareRisk(){
+
+    const flare =
+        this.calculateFlarePrediction();
+
+    const adherence =
+        this.calculateMedicationAdherence();
+
+    let score =
+        flare.score;
+
+    if(
+        adherence.percentage >= 90
+    ){
+        score -= 10;
+    }
+
+    if(
+        adherence.percentage < 70
+    ){
+        score += 10;
+    }
+
+    score =
+        Math.max(
+            0,
+            Math.min(
+                100,
+                score
+            )
+        );
+
+    return {
+
+        score,
+
+        adherence :
+            adherence.percentage
+
+    };
 
 }
 

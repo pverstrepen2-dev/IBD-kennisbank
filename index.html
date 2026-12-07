@@ -9704,6 +9704,148 @@ function drawStoolTrendChart(){
 
 }
 
+function drawJointPainChart()
+{
+    const canvas =
+        document.getElementById(
+            "jointPainChart"
+        );
+
+    if(!canvas){
+        return;
+    }
+
+    const entries =
+        (
+            DatabaseService.cache
+            ?.healthData
+            ?.jointPainEntries
+            || []
+        )
+        .slice()
+        .sort(
+            (a,b)=>
+                new Date(a.date)
+                -
+                new Date(b.date)
+        );
+
+    if(!entries.length){
+        return;
+    }
+
+    const labels =
+        entries.map(
+            item =>
+                new Date(item.date)
+                .toLocaleDateString(
+                    "nl-BE"
+                )
+        );
+
+    const values =
+        entries.map(
+            item =>
+                item.level || 0
+        );
+
+    HealthCharts =
+        HealthCharts || {};
+
+    if(
+        HealthCharts.jointPainChart
+    ){
+        HealthCharts
+        .jointPainChart
+        .destroy();
+    }
+
+    HealthCharts.jointPainChart =
+        new Chart(
+            canvas,
+            {
+                type : "line",
+
+                data : {
+
+                    labels,
+
+                   datasets : [
+
+    {
+
+        label :
+            "Gewrichtspijn",
+
+        data :
+            values,
+
+        borderColor :
+            "#f59e0b",
+
+        backgroundColor :
+            "#f59e0b33",
+
+        borderWidth : 3,
+
+        tension : 0.3
+
+    },
+
+    {
+
+        label :
+            "Buikpijn",
+
+        data :
+            (
+                DatabaseService.cache
+                ?.healthData
+                ?.abdominalPainEntries
+                || []
+            ).map(
+                x => x.level || 0
+            ),
+
+        borderColor :
+            "#dc2626",
+
+        backgroundColor :
+            "#dc262633",
+
+        borderWidth : 3,
+
+        tension : 0.3
+
+    }
+                    ]
+
+                },
+
+                options : {
+
+                    responsive : true,
+
+                    maintainAspectRatio : false,
+
+                    scales : {
+
+                        y : {
+
+                            min : 0,
+
+                            max : 10
+
+                        }
+
+                    }
+
+                }
+
+            }
+        );
+}
+
 function drawEnergyTrendChart(){
 
     const data =
@@ -10545,6 +10687,23 @@ saveJointPainEntry()
 
 </div>
 
+<div class="card">
+
+<h2>
+📈 Gewrichtspijn Trend
+</h2>
+
+<br>
+
+<canvas
+id="jointPainChart"
+height="100"
+></canvas>
+
+</div>
+
+<br><br>
+
 <br>
 
 <div class="card">
@@ -10579,6 +10738,10 @@ ${item.level}/10
 </div>
 
 `;
+setTimeout(
+    drawJointPainChart,
+    100
+);
 }
 
 function buildMentalHealthHistory()

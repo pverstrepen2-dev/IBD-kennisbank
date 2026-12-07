@@ -33985,274 +33985,260 @@ buildCorrelationMatrix(){
     const matrix = [];
 
     matrix.push({
-
         source : "Stress",
-
         target : "Stoelgang",
-
         delay : 2,
-
         value :
-
             this.calculateDelayedCorrelation(
-
                 health.stressEntries || [],
-
                 health.stoolEntries || [],
-
                 2,
-
                 "level",
-
                 "frequency",
-
                 7,
-
                 4
-
             )
-
     });
 
     matrix.push({
-
         source : "Stress",
-
         target : "Buikpijn",
-
         delay : 3,
-
         value :
-
             this.calculateDelayedCorrelation(
-
                 health.stressEntries || [],
-
                 health.abdominalPainEntries || [],
-
                 3,
-
                 "level",
-
                 "level",
-
                 7,
-
                 5
-
             )
-
     });
 
     matrix.push({
-
         source : "Slaap",
-
         target : "Energie",
-
         delay : 1,
-
         value :
-
             this.calculateDelayedCorrelation(
-
                 health.sleepEntries || [],
-
                 health.energyEntries || [],
-
                 1,
-
                 "hours",
-
                 "level",
-
-                5,
-
-                3
-
+                7,
+                6
             )
-
     });
 
     matrix.push({
-
-    source : "Sportbelasting",
-
-    target : "Energie",
-
-    delay : 1,
-
-    value :
-
-        this.calculateDelayedCorrelation(
-
-            health.exerciseEntries || [],
-
-            health.energyEntries || [],
-
-            1,
-
-            "intensity",
-
-            "level",
-
-            7,
-
-            3
-
-        )
-
-});
-
-matrix.push({
-
-    source : "Sportbelasting",
-
-    target : "Buikpijn",
-
-    delay : 2,
-
-    value :
-
-        this.calculateDelayedCorrelation(
-
-            health.exerciseEntries || [],
-
-            health.abdominalPainEntries || [],
-
-            2,
-
-            "intensity",
-
-            "level",
-
-            7,
-
-            5
-
-        )
-
-});
-
-matrix.push({
-
-    source : "Sportbelasting",
-
-    target : "Stoelgang",
-
-    delay : 2,
-
-    value :
-
-        this.calculateDelayedCorrelation(
-
-            health.exerciseEntries || [],
-
-            health.stoolEntries || [],
-
-            2,
-
-            "intensity",
-
-            "frequency",
-
-            7,
-
-            4
-
-        )
-
-});
-
-matrix.push({
-
-    source : "Voeding",
-
-    target : "Stoelgang",
-
-    delay : 1,
-
-    value :
-
-        this.calculateDelayedCorrelation(
-
-            health.meals || [],
-
-            health.stoolEntries || [],
-
-            1,
-
-            "nutritionRisk",
-
-            "frequency",
-
-            6,
-
-            4
-
-        )
-
-});
-
-matrix.push({
-
-    source : "Voeding",
-
-    target : "Buikpijn",
-
-    delay : 2,
-
-    value :
-
-        this.calculateDelayedCorrelation(
-
-            health.meals || [],
-
-            health.abdominalPainEntries || [],
-
-            2,
-
-            "nutritionRisk",
-
-            "level",
-
-            6,
-
-            5
-
-        )
-
-});
-
-matrix.push({
-
-    source : "BodyBattery",
-
-    target : "Energie",
-
-    delay : 1,
-
-    value :
-
-        this.calculateDelayedCorrelation(
-
-            health.exerciseEntries || [],
-
-            health.energyEntries || [],
-
-            1,
-
-            "bodyBattery",
-
-            "level",
-
-            20,
-
-            3
-
-        )
-
-});
+        source : "Sportbelasting",
+        target : "Energie",
+        delay : 1,
+        value :
+            this.calculateDelayedCorrelation(
+                health.exerciseEntries || [],
+                health.energyEntries || [],
+                1,
+                "trainingLoad",
+                "level",
+                300,
+                6
+            )
+    });
+
+    matrix.push({
+        source : "Sportbelasting",
+        target : "Buikpijn",
+        delay : 2,
+        value :
+            this.calculateDelayedCorrelation(
+                health.exerciseEntries || [],
+                health.abdominalPainEntries || [],
+                2,
+                "trainingLoad",
+                "level",
+                300,
+                5
+            )
+    });
+
+    matrix.push({
+        source : "Sportbelasting",
+        target : "Stoelgang",
+        delay : 2,
+        value :
+            this.calculateDelayedCorrelation(
+                health.exerciseEntries || [],
+                health.stoolEntries || [],
+                2,
+                "trainingLoad",
+                "frequency",
+                300,
+                4
+            )
+    });
+
+    matrix.push({
+        source : "Voeding",
+        target : "Stoelgang",
+        delay : 1,
+        value :
+            this.calculateDelayedCorrelation(
+                health.meals || [],
+                health.stoolEntries || [],
+                1,
+                "nutritionRisk",
+                "frequency",
+                60,
+                4
+            )
+    });
+
+    matrix.push({
+        source : "Voeding",
+        target : "Buikpijn",
+        delay : 2,
+        value :
+            this.calculateDelayedCorrelation(
+                health.meals || [],
+                health.abdominalPainEntries || [],
+                2,
+                "nutritionRisk",
+                "level",
+                60,
+                5
+            )
+    });
+
+    matrix.push({
+        source : "BodyBattery",
+        target : "Energie",
+        delay : 1,
+        value :
+            this.calculateDelayedCorrelation(
+                health.exerciseEntries || [],
+                health.energyEntries || [],
+                1,
+                "bodyBattery",
+                "level",
+                40,
+                6
+            )
+    });
+
+    matrix.push({
+        source : "Lage BodyBattery",
+        target : "Lage Energie",
+        delay : 1,
+        value :
+            this.calculateInverseDelayedCorrelation(
+                health.exerciseEntries || [],
+                health.energyEntries || [],
+                1,
+                "bodyBattery",
+                "level",
+                20,
+                3
+            )
+    });
+
+    matrix.push({
+        source : "Lage BodyBattery",
+        target : "Buikpijn",
+        delay : 1,
+        value :
+            this.calculateInverseDelayedCorrelation(
+                health.exerciseEntries || [],
+                health.abdominalPainEntries || [],
+                1,
+                "bodyBattery",
+                "level",
+                20,
+                5
+            )
+    });
+
+    matrix.push({
+        source : "Slaapscore",
+        target : "Energie",
+        delay : 1,
+        value :
+            this.calculateDelayedCorrelation(
+                health.exerciseEntries || [],
+                health.energyEntries || [],
+                1,
+                "sleepScore",
+                "level",
+                70,
+                6
+            )
+    });
+
+    matrix.push({
+        source : "Lage Slaapscore",
+        target : "Stress",
+        delay : 1,
+        value :
+            this.calculateInverseDelayedCorrelation(
+                health.exerciseEntries || [],
+                health.stressEntries || [],
+                1,
+                "sleepScore",
+                "level",
+                50,
+                7
+            )
+    });
+
+    matrix.push({
+        source : "Lage Slaapscore",
+        target : "Lage Energie",
+        delay : 1,
+        value :
+            this.calculateInverseDelayedCorrelation(
+                health.exerciseEntries || [],
+                health.energyEntries || [],
+                1,
+                "sleepScore",
+                "level",
+                50,
+                3
+            )
+    });
+
+    matrix.push({
+        source : "Hersteluren",
+        target : "Buikpijn",
+        delay : 1,
+        value :
+            this.calculateDelayedCorrelation(
+                health.exerciseEntries || [],
+                health.abdominalPainEntries || [],
+                1,
+                "recoveryHours",
+                "level",
+                24,
+                5
+            )
+    });
+
+    matrix.push({
+        source : "Hersteluren",
+        target : "Vermoeidheid",
+        delay : 1,
+        value :
+            this.calculateDelayedCorrelation(
+                health.exerciseEntries || [],
+                health.energyEntries || [],
+                1,
+                "recoveryHours",
+                "level",
+                24,
+                3
+            )
+    });
 
     return matrix;
 
@@ -34464,6 +34450,20 @@ if(
         || 0;
 
 }
+else if(
+    sourceField ===
+    "trainingLoad"
+){
+
+    sourceValue =
+
+        (source.duration || 0)
+
+        *
+
+        (source.intensity || 1);
+
+}
 else{
 
     sourceValue =
@@ -34515,6 +34515,116 @@ else{
 
 }
 
+,
+
+calculateInverseDelayedCorrelation(
+    sourceEntries,
+    targetEntries,
+    delayDays,
+    sourceField,
+    targetField,
+    sourceThreshold,
+    targetThreshold
+){
+
+    let matches = 0;
+    let samples = 0;
+
+    sourceEntries.forEach(source => {
+
+        if(!source.date){
+            return;
+        }
+
+        const targetDate =
+            new Date(source.date);
+
+        targetDate.setDate(
+            targetDate.getDate() +
+            delayDays
+        );
+
+        const target =
+            targetEntries.find(item => {
+
+                if(!item.date){
+                    return false;
+                }
+
+                return (
+                    new Date(item.date)
+                    .toDateString()
+                    ===
+                    targetDate
+                    .toDateString()
+                );
+
+            });
+
+        if(!target){
+            return;
+        }
+
+        samples++;
+
+        let sourceValue = 0;
+
+        if(sourceField === "nutritionRisk"){
+
+            sourceValue =
+                source.analysis?.score || 0;
+
+        }
+        else if(sourceField === "trainingLoad"){
+
+            sourceValue =
+                (source.duration || 0)
+                *
+                (source.intensity || 1);
+
+        }
+        else{
+
+            sourceValue =
+                source[sourceField] || 0;
+
+        }
+
+        const targetValue =
+            target[targetField] || 0;
+
+        if(
+            sourceValue <= sourceThreshold
+            &&
+            targetValue >= targetThreshold
+        ){
+            matches++;
+        }
+
+    });
+
+    return {
+
+        strength :
+
+            samples
+            ?
+            Math.round(
+                (matches / samples) * 100
+            )
+            :
+            0,
+
+        samples,
+
+        confidence :
+            this.calculateConfidence(
+                samples
+            )
+
+    };
+
+}
 ,
 
 analyzeDelayedEffects(){

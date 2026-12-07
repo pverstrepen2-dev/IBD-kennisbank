@@ -8472,6 +8472,8 @@ let mentalCount = 0;
 
         if (healthData)
         {
+            HealthAIEngine
+.generateMedicationTasks();
             stoolCount =
                 healthData.stoolEntries?.length || 0;
 
@@ -14709,6 +14711,10 @@ setTimeout(() =>
 
 function renderMedicationDashboard()
 {
+    const summary =
+    HealthAIEngine
+    .buildMedicationSummary();
+
     document.getElementById(
         "ccvContent"
     ).innerHTML = `
@@ -14778,6 +14784,28 @@ function renderMedicationDashboard()
         </button>
 
     </div>
+<div class="card">
+
+Actieve medicatie:
+
+<br><br>
+
+<b>
+${summary.active}
+</b>
+
+<br><br>
+
+Therapietrouw:
+
+<br><br>
+
+<b>
+${summary.adherence}%
+</b>
+
+</div>
+
     `;
 }
 
@@ -35748,25 +35776,35 @@ calculateMedicationAdherence(){
             x => x.status === "taken"
         ).length;
 
-    const total =
-        logs.length;
+    const expected =
+        logs.filter(
+            x =>
+            x.status === "taken"
+            ||
+            x.status === "missed"
+            ||
+            x.status === "planned"
+            ||
+            x.status === "postponed"
+        ).length;
 
     return {
 
-        total,
+        total :
+            expected,
 
         taken,
 
         percentage :
 
-            total
+            expected
 
             ?
 
             Math.round(
                 (
                     taken /
-                    total
+                    expected
                 ) * 100
             )
 
@@ -36034,6 +36072,39 @@ generateMedicationTasks(){
         x =>
             x.date === today
     );
+
+}
+,
+
+buildMedicationSummary(){
+
+    const schedules =
+        DatabaseService.cache
+        ?.healthData
+        ?.medicationSchedules || [];
+
+    const adherence =
+        this.calculateMedicationAdherence();
+
+    return {
+
+        active :
+
+            schedules.filter(
+                x => x.active
+            ).length,
+
+        adherence :
+
+            adherence.percentage,
+
+        medications :
+
+            schedules.map(
+                x => x.medication
+            )
+
+    };
 
 }
 

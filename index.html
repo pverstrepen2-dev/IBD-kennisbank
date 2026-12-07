@@ -13287,328 +13287,197 @@ window.open(
 `;
 }
 
-function renderExerciseTracker()
+async function saveExercise()
 {
-    const entries =
-        DatabaseService.cache
-        ?.healthData
-        ?.exerciseEntries || [];
+    HealthService.ensureStructure();
+
+    const exerciseDate =
+        document.getElementById(
+            "exerciseDate"
+        )?.value;
+
+    const exerciseTime =
+        document.getElementById(
+            "exerciseTime"
+        )?.value || "00:00";
+
+    if(!exerciseDate){
+
+        alert(
+            "Selecteer een datum."
+        );
+
+        return;
+    }
+
+    const bodyBatteryValue =
+        document.getElementById(
+            "exerciseBodyBattery"
+        )?.value;
+
+    const sleepScoreValue =
+        document.getElementById(
+            "exerciseSleepScore"
+        )?.value;
 
-    document.getElementById(
-        "ccvContent"
-    ).innerHTML = `
+    const recoveryHoursValue =
+        document.getElementById(
+            "exerciseRecoveryHours"
+        )?.value;
 
-    <div class="page-title">
-        🏃 Activiteiten
-    </div>
+    DatabaseService.cache
+        .healthData
+        .exerciseEntries
+        .unshift({
 
-    <button
-    class="action-btn"
-    onclick="renderHealthDashboard()">
+            id :
+                Date.now(),
 
-    ⬅ Terug
+            date :
+                exerciseDate,
 
-    </button>
+            time :
+                exerciseTime,
 
-    <br><br>
+            sport :
+                document.getElementById(
+                    "exerciseSport"
+                ).value,
 
-    <div class="card">
+            duration :
+                Number(
+                    document.getElementById(
+                        "exerciseDuration"
+                    ).value || 0
+                ),
 
-<label>Datum</label>
+            distance :
+                Number(
+                    document.getElementById(
+                        "exerciseDistance"
+                    ).value || 0
+                ),
 
-<input
-    type="date"
-    id="exerciseDate"
-    value=""
->
+            averageHeartRate :
+                Number(
+                    document.getElementById(
+                        "exerciseHeartRate"
+                    ).value || 0
+                ),
 
-<br><br>
+            maxHeartRate :
+                Number(
+                    document.getElementById(
+                        "exerciseMaxHeartRate"
+                    ).value || 0
+                ),
 
-<label>Tijd</label>
+            restingHeartRate :
+                Number(
+                    document.getElementById(
+                        "exerciseRestingHeartRate"
+                    ).value || 0
+                ),
 
-<input
-    type="time"
-    id="exerciseTime"
-    value=""
->
+            garminTrainingLoad :
+                Math.max(
+                    0,
+                    Number(
+                        document.getElementById(
+                            "exerciseTrainingLoad"
+                        ).value || 0
+                    )
+                ),
 
-<br><br>
+            recoveryHours :
 
-    <label>Sport</label>
+                recoveryHoursValue !== ""
 
-    <select id="exerciseSport">
+                ?
 
-        <option>Wandelen</option>
-        <option>Hardlopen</option>
-        <option>Trailrun</option>
-        <option>Fietsen</option>
-        <option>Mountainbike</option>
-        <option>Padel</option>
-        <option>Zwemmen</option>
-        <option>Triatlon</option>
+                Number(
+                    recoveryHoursValue
+                )
 
-    </select>
+                :
 
-    <br><br>
+                null,
 
-    <label>Duur (min)</label>
+            sleepScore :
 
-    <input
-    id="exerciseDuration"
-    type="number">
+                sleepScoreValue !== ""
 
-    <br><br>
+                ?
 
-    <label>Afstand (km)</label>
+                Number(
+                    sleepScoreValue
+                )
 
-    <input
-    id="exerciseDistance"
-    type="number">
+                :
 
-    <br><br>
+                null,
 
-    <label>Gemiddelde Hartslag</label>
+            bodyBattery :
 
-    <input
-    id="exerciseHeartRate"
-    type="number">
+                bodyBatteryValue !== ""
 
-    <br><br>
+                ?
 
-    <label>Calorieën</label>
+                Number(
+                    bodyBatteryValue
+                )
 
-    <input
-    id="exerciseCalories"
-    type="number">
+                :
 
-<br><br>
+                null,
 
-<label>
-❤️ Gemiddelde Hartslag
-</label>
+            calories :
+                Number(
+                    document.getElementById(
+                        "exerciseCalories"
+                    ).value || 0
+                ),
 
-<input
-id="exerciseHeartRate"
-type="number">
+            intensity :
+                Number(
+                    document.getElementById(
+                        "exerciseIntensity"
+                    ).value || 0
+                ),
 
-<br><br>
+            notes :
+                document.getElementById(
+                    "exerciseNotes"
+                ).value || "",
 
-<label>
-❤️ Maximale Hartslag
-</label>
+            created :
+                new Date()
+                .toISOString()
 
-<input
-id="exerciseMaxHeartRate"
-type="number">
+        });
 
-<br><br>
+    DatabaseService.cache
+        .healthData
+        .exerciseEntries
+        .sort((a,b) => {
 
-<label>
-🫀 Rusthartslag
-</label>
+            const dateA =
+                new Date(
+                    `${a.date} ${a.time || "00:00"}`
+                );
 
-<input
-id="exerciseRestingHeartRate"
-type="number">
+            const dateB =
+                new Date(
+                    `${b.date} ${b.time || "00:00"}`
+                );
 
-<br><br>
+            return dateB - dateA;
 
-<label>
-📈 Garmin Training Load
-</label>
+        });
 
-<input
-id="exerciseTrainingLoad"
-type="number">
+    await DatabaseService.save();
 
-<br><br>
-
-<label>
-⏳ Hersteltijd (uren)
-</label>
-
-<input
-id="exerciseRecoveryHours"
-type="number">
-
-<br><br>
-
-<label>
-⭐ Trainingsscore (1-10)
-</label>
-
-<input
-id="exerciseIntensity"
-type="number"
-min="1"
-max="10">
-
-<br><br>
-
-<label>
-😴 Slaapscore Garmin
-</label>
-
-<input
-id="exerciseSleepScore"
-type="number"
-min="0"
-max="100">
-
-<br><br>
-
-<label>
-🔋 Body Battery
-</label>
-
-<input
-id="exerciseBodyBattery"
-type="number"
-min="0"
-max="100">
-
-    <br><br>
-
-    <label>Intensiteit (1-10)</label>
-
-    <input
-    id="exerciseIntensity"
-    type="number"
-    min="1"
-    max="10">
-
-    <br><br>
-
-    <textarea
-    id="exerciseNotes"></textarea>
-
-    <br><br>
-
-    <button
-    class="action-btn"
-    onclick="saveExercise()">
-
-        💾 Opslaan
-
-    </button>
-
-    </div>
-
-    <br><br>
-
-<div class="card">
-
-<h2>
-🏃 Laatste activiteiten
-</h2>
-
-${entries.map(item => `
-
-<div
-style="
-padding:10px;
-border-bottom:1px solid #ddd;
-">
-
-📅 ${
-new Date(item.date)
-.toLocaleDateString("nl-BE")
-}
-
-<br><br>
-
-🏃 ${item.sport}
-
-<br>
-
-⏱ ${item.duration} min
-
-<br>
-
-📏 ${item.distance} km
-
-<br>
-
-❤️ ${item.averageHeartRate} bpm
-
-<br>
-
-🔥 ${item.calories} kcal
-
-</div>
-
-`).join("")}
-
-</div>
-
-<br><br>
-
-<div class="card">
-
-    <h2>
-    🏃 Activiteitenoverzicht
-    </h2>
-
-    <br>
-
-    <table
-    style="
-    width:100%;
-    border-collapse:collapse;
-    ">
-
-        <tr>
-
-            <th>Datum</th>
-            <th>Sport</th>
-            <th>Km</th>
-            <th>Min</th>
-            <th>HR</th>
-            <th>Kcal</th>
-
-        </tr>
-
-        ${entries.map(item => `
-
-        <tr>
-
-            <td>
-            ${
-            new Date(item.date)
-            .toLocaleDateString("nl-BE")
-            }
-            </td>
-
-            <td>
-            ${item.sport}
-            </td>
-
-            <td>
-            ${item.distance || 0}
-            </td>
-
-            <td>
-            ${item.duration || 0}
-            </td>
-
-            <td>
-            ${item.averageHeartRate || 0}
-            </td>
-
-            <td>
-            ${item.calories || 0}
-            </td>
-
-        </tr>
-
-        `).join("")}
-
-    </table>
-
-</div>
-
-    `;
-
+    renderExerciseTracker();
 }
 
 async function saveExercise()
@@ -33449,16 +33318,16 @@ bloodRate :
             ?.distance || 0,
 
         exerciseRecoveryHours :
-            latestExercise
-            ?.recoveryHours || 0,
+    latestExercise
+    ?.recoveryHours ?? null,
 
         bodyBattery :
-            latestExercise
-            ?.bodyBattery || 0,
+    latestExercise
+    ?.bodyBattery ?? null,
 
-        sleepScore :
-            latestExercise
-            ?.sleepScore || 0,
+       sleepScore :
+    latestExercise
+    ?.sleepScore ?? null,
 
     };
 
@@ -35455,66 +35324,147 @@ const StoolDashboardEngine = {
 
 };
 
-function analyzeAllHealthNotes(days = 30)
+function analyzeHealthPatterns(days = 30)
 {
     const health =
         DatabaseService.cache
         ?.healthData || {};
 
-    const cutoff =
-        Date.now()
-        - (days * 24 * 60 * 60 * 1000);
+    const scores = {
 
-    const categories = [
+        stress :
+            Math.round(
 
-        "stoolEntries",
-        "sleepEntries",
-        "stressEntries",
-        "energyEntries",
-        "abdominalPainEntries",
-        "jointPainEntries",
-        "meals",
-        "medication"
+                (health.stressEntries || [])
+                .reduce(
+                    (sum,x)=>
+                        sum + (x.level || 0),
+                    0
+                )
 
-    ];
+                /
 
-    const notes = [];
+                Math.max(
+                    1,
+                    (health.stressEntries || []).length
+                )
 
-    categories.forEach(category => {
+            ),
 
-        (health[category] || [])
-        .forEach(item => {
+        sleep :
+            Math.round(
 
-            const date =
-                new Date(
-                    item.date ||
-                    item.created ||
-                    Date.now()
-                );
+                (health.sleepEntries || [])
+                .reduce(
+                    (sum,x)=>
+                        sum + (x.hours || 0),
+                    0
+                )
 
-            if(
-                date.getTime() >= cutoff
-            ){
+                /
 
-                if(item.notes){
+                Math.max(
+                    1,
+                    (health.sleepEntries || []).length
+                )
 
-                    notes.push({
-                        category,
-                        date,
-                        text :
-                            item.notes
-                            .toLowerCase()
-                    });
+            ),
 
-                }
+        fatigue :
 
-            }
+            10 -
 
-        });
+            Math.round(
 
-    });
+                (health.energyEntries || [])
+                .reduce(
+                    (sum,x)=>
+                        sum + (x.level || 0),
+                    0
+                )
 
-    return notes;
+                /
+
+                Math.max(
+                    1,
+                    (health.energyEntries || []).length
+                )
+
+            ),
+
+        pain :
+
+            Math.round(
+
+                (
+
+                    (
+                        health.abdominalPainEntries?.[0]
+                        ?.level || 0
+                    )
+
+                    +
+
+                    (
+                        health.jointPainEntries?.[0]
+                        ?.level || 0
+                    )
+
+                ) / 2
+
+            ),
+
+        food :
+            (health.meals || []).length
+
+    };
+
+    const patterns = [];
+
+    if(scores.stress >= 6){
+
+        patterns.push(
+            "😟 Stressniveau is verhoogd."
+        );
+
+    }
+
+    if(scores.fatigue >= 6){
+
+        patterns.push(
+            "⚡ Energie blijft laag."
+        );
+
+    }
+
+    if(scores.sleep <= 6){
+
+        patterns.push(
+            "😴 Slaap verdient aandacht."
+        );
+
+    }
+
+    if(scores.pain >= 5){
+
+        patterns.push(
+            "🤕 Pijnklachten zijn aanwezig."
+        );
+
+    }
+
+    if(scores.food >= 5){
+
+        patterns.push(
+            "🥗 Voldoende voedingsregistraties beschikbaar."
+        );
+
+    }
+
+    scores.patterns =
+        patterns;
+
+    return scores;
 }
 
 function analyzeHealthPatterns(days = 30)
@@ -35562,73 +35512,110 @@ function analyzeHealthPatterns(days = 30)
 
     };
 
-    const scores = {};
+    const health =
+    DatabaseService.cache
+    ?.healthData || {};
 
-    Object.keys(dictionary)
-    .forEach(key => {
+const scores = {
 
-        scores[key] = 0;
+    stress :
+        Math.round(
 
-    });
+            (health.stressEntries || [])
+            .reduce(
+                (sum,x)=>
+                sum + (x.level || 0),
+                0
+            )
 
-    notes.forEach(note => {
+            /
 
-        Object.entries(dictionary)
-        .forEach(([group, words]) => {
+            Math.max(
+                1,
+                (health.stressEntries || []).length
+            )
 
-            words.forEach(word => {
+        ),
 
-                if(
-                    note.text.includes(word)
+    sleep :
+        Math.round(
+
+            (health.sleepEntries || [])
+            .reduce(
+                (sum,x)=>
+                sum + (x.hours || 0),
+                0
+            )
+
+            /
+
+            Math.max(
+                1,
+                (health.sleepEntries || []).length
+            )
+
+        ),
+
+    fatigue :
+
+        10 -
+
+        Math.round(
+
+            (health.energyEntries || [])
+            .reduce(
+                (sum,x)=>
+                sum + (x.level || 0),
+                0
+            )
+
+            /
+
+            Math.max(
+                1,
+                (health.energyEntries || []).length
+            )
+
+        ),
+
+    pain :
+
+        Math.round(
+
+            (
+
+                (health.abdominalPainEntries || [])
+                .reduce(
+                    (sum,x)=>
+                    sum + (x.level || 0),
+                    0
                 )
-                {
-                    scores[group]++;
-                }
 
-            });
+                +
 
-        });
+                (health.jointPainEntries || [])
+                .reduce(
+                    (sum,x)=>
+                    sum + (x.level || 0),
+                    0
+                )
 
-    });
+            )
 
-    const patterns = [];
+            /
 
-if(
-    scores.stress > 5
-){
-    patterns.push(
-        "Stress komt frequent voor."
-    );
-}
+            Math.max(
+                2,
+                (health.abdominalPainEntries || []).length +
+                (health.jointPainEntries || []).length
+            )
 
-if(
-    scores.fatigue > 5
-){
-    patterns.push(
-        "Veel meldingen van vermoeidheid."
-    );
-}
+        ),
 
-if(
-    scores.sleep > 5
-){
-    patterns.push(
-        "Slaapproblemen komen vaak terug."
-    );
-}
+    food :
+        (health.meals || []).length
 
-if(
-    scores.food > 3
-){
-    patterns.push(
-        "Mogelijke voedingsgerelateerde klachten."
-    );
-}
-
-scores.patterns =
-    patterns;
-
-return scores;
+};
 }
 
 function renderAIHealthInsights()

@@ -12827,6 +12827,25 @@ renderHealthDashboard()
 
 <div class="card">
 
+<label>
+📅 Datum voedingsdagboek
+</label>
+
+<input
+type="date"
+id="mealDate"
+value="${
+    new Date()
+    .toISOString()
+    .split("T")[0]
+}"
+style="
+width:100%;
+padding:10px;
+margin-bottom:15px;
+"
+>
+
 <label>🌅 Ontbijt</label>
 
 <textarea
@@ -13573,58 +13592,20 @@ async function saveMeal()
 {
         HealthService.ensureStructure();
 
-    DatabaseService.cache
-    .healthData
-    .meals
-    .unshift({
+    const mealDate =
+    document.getElementById(
+        "mealDate"
+    )?.value;
 
-        id: Date.now(),
+if(!mealDate){
 
-        date:
-            new Date()
-            .toISOString(),
+    alert(
+        "Selecteer een datum."
+    );
 
-        breakfast:
-            document.getElementById(
-                "mealBreakfast"
-            ).value,
-
-        lunch:
-            document.getElementById(
-                "mealLunch"
-            ).value,
-
-        dinner:
-            document.getElementById(
-                "mealDinner"
-            ).value,
-
-        snack:
-            document.getElementById(
-                "mealSnack"
-            ).value,
-
-        eveningSnack:
-            document.getElementById(
-                "mealEveningSnack"
-            ).value,
-
-        water:
-            Number(
-                document.getElementById(
-                    "mealWater"
-                ).value
-            ),
-
-        notes:
-            document.getElementById(
-                "mealNotes"
-            ).value,
-
-analysis : nutritionAnalysis
-
-    });
-
+    return;
+}
+   
 const nutritionAnalysis =
     NutritionEngine.analyse({
 
@@ -13666,7 +13647,7 @@ const nutritionAnalysis =
 
     id : Date.now(),
 
-    date : new Date().toISOString(),
+    date : mealDate,
 
     breakfast :
         document.getElementById("mealBreakfast").value,
@@ -17844,6 +17825,11 @@ margin-bottom:10px;
 <input
 type="date"
 id="examDate"
+value="${
+    new Date()
+    .toISOString()
+    .split('T')[0]
+}"
 style="
 width:100%;
 padding:10px;
@@ -17926,22 +17912,71 @@ async function saveCalprotectineResult()
 
 async function saveExam()
 {
+    const examName =
+        document.getElementById(
+            "examName"
+        ).value.trim();
+
+    const examDate =
+        document.getElementById(
+            "examDate"
+        ).value;
+
+    if(!examName){
+
+        alert(
+            "Geef een onderzoek op."
+        );
+
+        return;
+    }
+
+    if(!examDate){
+
+        alert(
+            "Selecteer een datum."
+        );
+
+        return;
+    }
+
+    const existingEntry =
+
+        DatabaseService.cache
+        .healthData
+        .exams
+        ?.find(
+
+            x =>
+                x.date === examDate
+                &&
+                x.name === examName
+
+        );
+
+    if(existingEntry){
+
+        alert(
+            "Dit onderzoek bestaat reeds op deze datum."
+        );
+
+        return;
+    }
+
     DatabaseService.cache
     .healthData
     .exams
     .unshift({
 
-        id: Date.now(),
+        id : Date.now(),
 
-        name:
-            document.getElementById(
-                "examName"
-            ).value,
+        name : examName,
 
-        date:
-            document.getElementById(
-                "examDate"
-            ).value
+        date : examDate,
+
+        created :
+            new Date()
+            .toISOString()
 
     });
 

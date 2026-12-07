@@ -36754,6 +36754,39 @@ const sleepAfter =
         "hours"
     );
 
+const sampleSize = {
+
+    sleep :
+        health.sleepEntries?.length || 0,
+
+    stress :
+        health.stressEntries?.length || 0,
+
+    energy :
+        health.energyEntries?.length || 0,
+
+    pain :
+        health.abdominalPainEntries?.length || 0,
+
+    stool :
+        health.stoolEntries?.length || 0
+
+};
+
+const totalSamples =
+
+    sampleSize.sleep +
+    sampleSize.stress +
+    sampleSize.energy +
+    sampleSize.pain +
+    sampleSize.stool;
+
+const reliability =
+    Math.min(
+        100,
+        totalSamples
+    );
+
         findings.push({
 
             medication :

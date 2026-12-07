@@ -36718,6 +36718,42 @@ analyzeMedicationEffects(){
                 "level"
             );
 
+        const energyBefore =
+    avgBefore(
+        health.energyEntries || [],
+        "level"
+    );
+
+const energyAfter =
+    avgAfter(
+        health.energyEntries || [],
+        "level"
+    );
+
+const stressBefore =
+    avgBefore(
+        health.stressEntries || [],
+        "level"
+    );
+
+const stressAfter =
+    avgAfter(
+        health.stressEntries || [],
+        "level"
+    );
+
+const sleepBefore =
+    avgBefore(
+        health.sleepEntries || [],
+        "hours"
+    );
+
+const sleepAfter =
+    avgAfter(
+        health.sleepEntries || [],
+        "hours"
+    );
+
         findings.push({
 
             medication :
@@ -36785,7 +36821,84 @@ analyzeMedicationEffects(){
 
             ].filter(Boolean),
 
-            negative : []
+            negative : [
+
+    energyBefore &&
+    energyAfter < energyBefore
+
+    ?
+
+    {
+        factor : "energie",
+        effect :
+            Math.round(
+                (
+                    (
+                        energyBefore -
+                        energyAfter
+                    )
+                    /
+                    energyBefore
+                ) * 100
+            ),
+        confidence : 70
+    }
+
+    :
+
+    null,
+
+    stressBefore &&
+    stressAfter > stressBefore
+
+    ?
+
+    {
+        factor : "stress",
+        effect :
+            Math.round(
+                (
+                    (
+                        stressAfter -
+                        stressBefore
+                    )
+                    /
+                    stressBefore
+                ) * 100
+            ),
+        confidence : 70
+    }
+
+    :
+
+    null,
+
+    sleepBefore &&
+    sleepAfter < sleepBefore
+
+    ?
+
+    {
+        factor : "slaap",
+        effect :
+            Math.round(
+                (
+                    (
+                        sleepBefore -
+                        sleepAfter
+                    )
+                    /
+                    sleepBefore
+                ) * 100
+            ),
+        confidence : 70
+    }
+
+    :
+
+    null
+
+].filter(Boolean)
 
         });
 

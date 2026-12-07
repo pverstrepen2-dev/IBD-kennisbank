@@ -8678,6 +8678,35 @@ een arts of hulpverlener.
         class="card"
         style="cursor:pointer;"
         onclick="renderBloodTracker()">
+
+<div style="
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:10px;
+">
+
+    <button
+        onclick="history.back()"
+        style="
+            padding:8px 12px;
+            border:none;
+            border-radius:6px;
+            background:#1976d2;
+            color:white;
+            cursor:pointer;
+            font-weight:bold;
+        "
+    >
+        ← Terug
+    </button>
+
+    <h2 style="margin:0;">
+        🩸 Bloedwaarden
+    </h2>
+
+</div>
+
             <h2>
                 🩸 Bloedwaarden
             </h2>
@@ -11045,6 +11074,33 @@ renderHealthDashboard()
 
 <div class="card">
 
+<label>
+📅 Datum beoordeling
+</label>
+
+<br><br>
+
+<input
+type="date"
+id="mentalHealthDate"
+value="${
+    new Date()
+    .toISOString()
+    .split('T')[0]
+}"
+style="
+width:100%;
+padding:10px;
+margin-bottom:15px;
+"
+>
+
+</div>
+
+<br><br>
+
+<div class="card">
+
 <h2>
 WHO-5 Welzijnsvragen
 </h2>
@@ -12017,6 +12073,96 @@ health.jointPainEntries.unshift({
 
 async function saveWHO5Assessment()
 {
+
+    const selectedDate =
+        document.getElementById(
+            "mentalHealthDate"
+        )?.value;
+
+    if(!selectedDate){
+
+        alert(
+            "Selecteer een datum."
+        );
+
+        return;
+    }
+
+    const assessmentDate =
+        new Date(selectedDate);
+
+    if(
+        isNaN(
+            assessmentDate.getTime()
+        )
+    ){
+
+        alert(
+            "Ongeldige datum."
+        );
+
+        return;
+    }
+
+    const today =
+        new Date();
+
+    today.setHours(
+        23,59,59,999
+    );
+
+    if(
+        assessmentDate > today
+    ){
+
+        alert(
+            "Een toekomstige datum is niet toegestaan."
+        );
+
+        return;
+    }
+
+    const oldestAllowed =
+        new Date();
+
+    oldestAllowed.setFullYear(
+        oldestAllowed.getFullYear() - 10
+    );
+
+    if(
+        assessmentDate < oldestAllowed
+    ){
+
+        alert(
+            "Datum ligt buiten het toegestane bereik."
+        );
+
+        return;
+    }
+
+    const existingEntry =
+
+        DatabaseService.cache
+        .healthData
+        .mentalHealthAssessments
+        ?.find(
+            x =>
+            x.date === selectedDate
+        );
+
+    if(existingEntry){
+
+        const overwrite =
+            confirm(
+                "Er bestaat al een mentale beoordeling voor deze datum."
+            );
+
+        if(!overwrite){
+            return;
+        }
+
+    }
+
     const who5Score =
         (
             Number(document.getElementById("who1").value)
@@ -12114,30 +12260,35 @@ if(
     .mentalHealthAssessments = [];
 }
 
-    DatabaseService.cache
-        .healthData
-        .mentalHealthAssessments
-        .unshift({
+   /* reeds gevalideerd bovenaan */
 
-            id :
-                Date.now(),
+DatabaseService.cache
+    .healthData
+    .mentalHealthAssessments
+    .unshift({
 
-            date :
-                new Date()
-                .toISOString(),
+        id :
+            Date.now(),
 
-            year :
-                new Date()
-                .getFullYear(),
+        date :
+            selectedDate,
 
-            month :
-                new Date()
-                .getMonth() + 1,
+        created :
+            new Date()
+            .toISOString(),
 
-            week :
-                getWeekNumber(
-                    new Date()
-                ),
+        year :
+            assessmentDate
+            .getFullYear(),
+
+        month :
+            assessmentDate
+            .getMonth() + 1,
+
+        week :
+            getWeekNumber(
+                assessmentDate
+            ),
 
             who5 :
                 who5Score,
@@ -16324,6 +16475,71 @@ function buildHealthDashboard()
 
     });
 
+    const selectedDate =
+    document.getElementById(
+        "mentalHealthDate"
+    )?.value;
+
+if(!selectedDate){
+
+    alert(
+        "Selecteer een datum."
+    );
+
+    return;
+}
+
+const assessmentDate =
+    new Date(selectedDate);
+
+if(
+    isNaN(
+        assessmentDate.getTime()
+    )
+){
+
+    alert(
+        "Ongeldige datum."
+    );
+
+    return;
+}
+
+const today =
+    new Date();
+
+today.setHours(
+    23,59,59,999
+);
+
+if(
+    assessmentDate > today
+){
+
+    alert(
+        "Een toekomstige datum is niet toegestaan."
+    );
+
+    return;
+}
+
+const oldestAllowed =
+    new Date();
+
+oldestAllowed.setFullYear(
+    oldestAllowed.getFullYear() - 10
+);
+
+if(
+    assessmentDate < oldestAllowed
+){
+
+    alert(
+        "Datum ligt buiten het toegestane bereik."
+    );
+
+    return;
+}
 
     const mental =
         MentalHealthIndex.calculate({

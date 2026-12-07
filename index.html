@@ -15233,11 +15233,34 @@ function renderMedicationIBDImpact()
 
     <br><br>
 
-    <div class="card">
+    ${
+        findings.map(item => `
 
-        ${findings.join("<br>")}
+            <div class="card">
 
-    </div>
+                <h3>
+                    💊 ${item.medication}
+                </h3>
+
+                <br>
+
+                Positieve score:
+
+                <b>
+                    ${item.positiveScore}
+                </b>
+
+                <br><br>
+
+                ${item.factors.join("<br>")}
+
+            </div>
+
+            <br>
+
+        `).join("")
+    }
+
     `;
 }
 
@@ -36586,6 +36609,390 @@ calculateMedicationAdherence(){
 
         ninetyDays :
             calculate(90)
+
+    };
+
+}
+,
+analyzeMedicationEffects(){
+
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const schedules =
+        health.medicationSchedules || [];
+
+    const findings = [];
+
+    schedules.forEach(schedule => {
+
+        if(!schedule.startDate){
+            return;
+        }
+
+        const start =
+            new Date(
+                schedule.startDate
+            );
+
+        const avgBefore = (
+            collection,
+            field
+        ) => {
+
+            const values =
+                collection.filter(x =>
+
+                    x.date &&
+
+                    new Date(x.date) < start
+
+                );
+
+            if(!values.length){
+                return null;
+            }
+
+            return values.reduce(
+
+                (t,x) =>
+                    t + (x[field] || 0),
+
+                0
+
+            ) / values.length;
+
+        };
+
+        const avgAfter = (
+            collection,
+            field
+        ) => {
+
+            const values =
+                collection.filter(x =>
+
+                    x.date &&
+
+                    new Date(x.date) >= start
+
+                );
+
+            if(!values.length){
+                return null;
+            }
+
+            return values.reduce(
+
+                (t,x) =>
+                    t + (x[field] || 0),
+
+                0
+
+            ) / values.length;
+
+        };
+
+        const stoolBefore =
+            avgBefore(
+                health.stoolEntries || [],
+                "count"
+            );
+
+        const stoolAfter =
+            avgAfter(
+                health.stoolEntries || [],
+                "count"
+            );
+
+        const painBefore =
+            avgBefore(
+                health.abdominalPainEntries || [],
+                "level"
+            );
+
+        const painAfter =
+            avgAfter(
+                health.abdominalPainEntries || [],
+                "level"
+            );
+
+        findings.push({
+
+            medication :
+                schedule.medication,
+
+            positive : [
+
+                stoolBefore !== null &&
+                stoolAfter !== null &&
+                stoolBefore > 0 &&
+                stoolAfter < stoolBefore
+
+                ?
+
+                {
+                    factor : "stoelgang",
+
+                    effect :
+                        Math.round(
+                            (
+                                (
+                                    stoolBefore -
+                                    stoolAfter
+                                )
+                                /
+                                stoolBefore
+                            ) * 100
+                        ),
+
+                    confidence : 75
+                }
+
+                :
+
+                null,
+
+                painBefore !== null &&
+                painAfter !== null &&
+                painBefore > 0 &&
+                painAfter < painBefore
+
+                ?
+
+                {
+                    factor : "buikpijn",
+
+                    effect :
+                        Math.round(
+                            (
+                                (
+                                    painBefore -
+                                    painAfter
+                                )
+                                /
+                                painBefore
+                            ) * 100
+                        ),
+
+                    confidence : 75
+                }
+
+                :
+
+                null
+
+            ].filter(Boolean),
+
+            negative : []
+
+        });
+
+    });
+
+    return findings;
+
+}
+,
+analyzeMedicationIBDImpact(){
+
+    const effects =
+        this.analyzeMedicationEffects();
+
+    return effects.map(effect => ({
+
+        medication :
+            effect.medication,
+
+        positiveScore :
+            effect.positive.length * 25,
+
+        factors :
+            effect.positive.map(
+                x => x.factor
+            )
+
+    }));
+
+}
+,
+buildMedicationReport(){
+
+    const adherence =
+        this.calculateMedicationAdherence();
+
+    const effects =
+        this.analyzeMedicationEffects();
+
+    const ibdImpact =
+        this.analyzeMedicationIBDImpact();
+
+    const interactions =
+        this.analyzeMedicationInteractions();
+
+    const activeMedication =
+        DatabaseService.cache
+        ?.healthData
+        ?.medicationSchedules
+        ?.filter(
+            x => x.active
+        ) || [];
+
+    let strongestPositive =
+        null;
+
+    let biggestConcern =
+        null;
+
+    effects.forEach(effect => {
+
+        (effect.positive || [])
+        .forEach(item => {
+
+            if(
+
+                !strongestPositive ||
+
+                item.effect >
+                strongestPositive.effect
+
+            ){
+
+                strongestPositive = {
+
+                    medication :
+                        effect.medication,
+
+                    factor :
+                        item.factor,
+
+                    effect :
+                        item.effect,
+
+                    confidence :
+                        item.confidence || 0
+
+                };
+
+            }
+
+        });
+
+        (effect.negative || [])
+        .forEach(item => {
+
+            if(
+
+                !biggestConcern ||
+
+                item.effect >
+                biggestConcern.effect
+
+            ){
+
+                biggestConcern = {
+
+                    medication :
+                        effect.medication,
+
+                    factor :
+                        item.factor,
+
+                    effect :
+                        item.effect,
+
+                    confidence :
+                        item.confidence || 0
+
+                };
+
+            }
+
+        });
+
+    });
+
+    const bestIBDImpact =
+
+        ibdImpact.length
+
+        ?
+
+        [...ibdImpact]
+        .sort(
+            (a,b) =>
+                b.positiveScore -
+                a.positiveScore
+        )[0]
+
+        :
+
+        null;
+
+    let interactionRisk =
+        "Laag";
+
+    if(
+        interactions.some(
+            x => x.severity === "high"
+        )
+    ){
+        interactionRisk =
+            "Hoog";
+    }
+    else if(
+        interactions.length
+    ){
+        interactionRisk =
+            "Matig";
+    }
+
+    let flareRisk =
+        "Onbekend";
+
+    if(
+        typeof this.calculateFlareRisk
+        === "function"
+    ){
+        flareRisk =
+            this.calculateFlareRisk();
+    }
+
+    return {
+
+        generated :
+            new Date()
+            .toISOString(),
+
+        activeMedication :
+            activeMedication.length,
+
+        medications :
+            activeMedication.map(
+                x => x.medication
+            ),
+
+        adherence,
+
+        flareRisk,
+
+        strongestPositive,
+
+        biggestConcern,
+
+        bestIBDImpact,
+
+        interactionRisk,
+
+        interactionsFound :
+            interactions.length,
+
+        summary :
+
+            "Mogelijke patronen waargenomen. " +
+            "Deze analyse is informatief " +
+            "en vervangt geen medische evaluatie."
 
     };
 

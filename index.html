@@ -14238,11 +14238,22 @@ function renderBloodTracker()
         "ccvContent"
     ).innerHTML = `
 
+<button
+class="action-btn"
+onclick="
+renderHealthDashboard()
+"
+>
+⬅ Terug
+</button>
+
+<br><br>
+
 <div class="page-title">
-
 🩸 Bloedwaarden
-
 </div>
+
+<br>
 
 ${generateBloodSummary()}
 
@@ -14263,17 +14274,6 @@ id="bloodTrendChart"
 </div>
 
 <br>
-
-<button
-class="action-btn"
-onclick="
-renderHealthDashboard()
-"
->
-⬅ Terug
-</button>
-
-<br><br>
 
 <div class="card">
 

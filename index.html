@@ -171,6 +171,48 @@ body{
 
 }
 
+@media print {
+
+    button,
+    .action-btn,
+    nav,
+    .menu,
+    .sidebar {
+
+        display:none !important;
+
+    }
+
+    body {
+
+        background:white !important;
+
+        color:black !important;
+
+    }
+
+    .page-title {
+
+        color:black !important;
+
+    }
+
+    .card {
+
+        margin-bottom:15px !important;
+
+        border:1px solid #ccc !important;
+
+        box-shadow:none !important;
+
+        break-inside:avoid;
+
+        page-break-inside:avoid;
+
+    }
+
+}
+
 </style>
 
 </head>
@@ -7435,6 +7477,136 @@ function renderResults(results){
         .join("");
 }
 
+function renderPatientReport()
+{
+    const report =
+        HealthAIEngine
+        .buildPatientReport();
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+    <div class="page-title">
+        ${report.title}
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="
+        renderMedicalSummary()
+    ">
+        ⬅ Terug
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+        <h3>
+            🧠 Samenvatting
+        </h3>
+
+        <br>
+
+        ${report.introduction}
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            ✅ Positieve evoluties
+        </h3>
+
+        <br>
+
+        ${
+            report.positives.length
+
+            ?
+
+            report.positives
+            .join("<br><br>")
+
+            :
+
+            "Nog onvoldoende gegevens."
+        }
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            ⚠ Aandachtspunten
+        </h3>
+
+        <br>
+
+        ${
+            report.attention.length
+
+            ?
+
+            report.attention
+            .join("<br><br>")
+
+            :
+
+            "Geen belangrijke aandachtspunten vastgesteld."
+        }
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            💊 Medicatie
+        </h3>
+
+        <br>
+
+        ${report.medication}
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            🔥 Flare
+        </h3>
+
+        <br>
+
+        ${report.flare}
+
+    </div>
+
+    <br>
+
+    <div
+    class="card"
+    style="
+    background:#eff6ff;
+    border-left:6px solid #2563eb;
+    ">
+
+        ${report.disclaimer}
+
+    </div>
+
+    `;
+}
+
 async function openSearchResult(
     source,
     id
@@ -8906,29 +9078,6 @@ Interacties
 Medicatie-effecten
 
 </div>
-
-<div
-class="card"
-style="cursor:pointer;"
-onclick="renderMedicationDashboard()">
-
-    <h2>
-        🤖 Medicatie AI
-    </h2>
-
-    <br>
-
-    Therapietrouw
-
-    <br><br>
-
-    Effecten
-
-    <br><br>
-
-    Interacties
-
-</div>
         
         <div
         class="card"
@@ -9366,6 +9515,398 @@ renderStoolDashboard();
 
 }
 
+function renderConsultationReport()
+{
+    const report =
+        HealthAIEngine
+        .buildMedicalSummary();
+
+    const snapshot =
+        HealthAIEngine
+        .buildHealthSnapshot
+        ? HealthAIEngine.buildHealthSnapshot()
+        : {};
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+    <div class="page-title">
+        🏥 Consultatieverslag
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="
+        renderMedicalSummary()
+    ">
+        ⬅ Terug
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+        <h3>
+            💊 Huidige medicatie
+        </h3>
+
+        <br>
+
+        ${
+            report.overview.medications
+            ?.length
+
+            ?
+
+            report.overview
+            .medications
+            .join("<br>")
+
+            :
+
+            "Geen actieve medicatie"
+        }
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            🔥 Huidige ziekteactiviteit
+        </h3>
+
+        <br>
+
+        Flare-risico:
+
+        <b>
+        ${report.overview.flareRisk}
+        </b>
+
+        <br><br>
+
+        Stoelgang:
+        ${snapshot.stool ?? "-"}
+
+        <br>
+
+        Buikpijn:
+        ${snapshot.abdominalPain ?? "-"}
+
+        <br>
+
+        Energie:
+        ${snapshot.energy ?? "-"}
+
+        <br>
+
+        Stress:
+        ${snapshot.stress ?? "-"}
+
+        <br>
+
+        Slaap:
+        ${snapshot.sleep ?? "-"}
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            📈 Therapietrouw
+        </h3>
+
+        <br>
+
+        7 dagen:
+        ${report.overview.adherence?.sevenDays || 0}%
+
+        <br>
+
+        30 dagen:
+        ${report.overview.adherence?.thirtyDays || 0}%
+
+        <br>
+
+        90 dagen:
+        ${report.overview.adherence?.ninetyDays || 0}%
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            ✅ Waargenomen verbeteringen
+        </h3>
+
+        <br>
+
+        ${
+            report.medication
+            ?.strongestMedication
+
+            ?
+
+            report.medication
+            .strongestMedication
+            .positive
+            ?.map(
+                x =>
+                `• ${x.factor}
+                (${x.effect}%)`
+            )
+            .join("<br>")
+
+            ||
+
+            "Geen duidelijke verbeteringen gevonden"
+
+            :
+
+            "Nog onvoldoende gegevens"
+        }
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            ⚠ Mogelijke aandachtspunten
+        </h3>
+
+        <br>
+
+        ${
+            report.medication
+            ?.concerns
+            ?.length
+
+            ?
+
+            report.medication
+            .concerns
+            .map(
+                x =>
+
+                `• ${x.factor}
+                (${x.effect}%)
+                bij
+                ${x.medication}`
+            )
+            .join("<br><br>")
+
+            :
+
+            "Geen belangrijke aandachtspunten"
+
+        }
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            🧠 AI Samenvatting
+        </h3>
+
+        <br>
+
+        ${
+            report.aiSummary
+            .map(
+                x =>
+                `• ${x}`
+            )
+            .join("<br><br>")
+        }
+
+    </div>
+
+    <br>
+
+    <div
+    class="card"
+    style="
+    background:#eff6ff;
+    border-left:6px solid #2563eb;
+    ">
+
+        <h3>
+            📋 Bespreekpunten arts
+        </h3>
+
+        <br>
+
+        • Evolutie van symptomen
+
+        <br><br>
+
+        • Evaluatie medicatie-effect
+
+        <br><br>
+
+        • Mogelijke nevenwerkingen
+
+        <br><br>
+
+        • Therapietrouw
+
+        <br><br>
+
+        • Noodzaak bijkomende onderzoeken
+
+    </div>
+
+    <br>
+
+    <div
+    class="card"
+    style="
+    background:#fff7ed;
+    border-left:6px solid orange;
+    ">
+
+        ⚕️ Dit verslag geeft mogelijke
+        patronen weer en vervangt geen
+        medische beoordeling.
+
+    </div>
+    <br><br>
+
+<button
+class="action-btn"
+onclick="
+    printConsultationReport()
+">
+    🖨 Afdrukken
+</button>
+
+&nbsp;
+
+<button
+class="action-btn"
+onclick="
+    exportConsultationReportHTML()
+">
+    📄 Exporteer HTML
+</button>
+
+    `;
+}
+
+function renderYearReport()
+{
+    const report =
+        HealthAIEngine
+        .buildYearSummary();
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+    <div class="page-title">
+        📊 Jaarrapport
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="
+        renderMedicalSummary()
+    ">
+        ⬅ Terug
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+        <h3>
+            📈 Registraties
+        </h3>
+
+        <br>
+
+        Stoelgang:
+        ${report.stoolEntries}
+
+        <br>
+
+        Slaap:
+        ${report.sleepEntries}
+
+        <br>
+
+        Stress:
+        ${report.stressEntries}
+
+        <br>
+
+        Energie:
+        ${report.energyEntries}
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            💊 Medicatie
+        </h3>
+
+        <br>
+
+        Actieve schema's:
+
+        ${report.activeMedication}
+
+        <br><br>
+
+        Logboekitems:
+
+        ${report.medicationEntries}
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            📈 Therapietrouw
+        </h3>
+
+        <br>
+
+        7 dagen:
+        ${report.adherence?.sevenDays || 0}%
+
+        <br>
+
+        30 dagen:
+        ${report.adherence?.thirtyDays || 0}%
+
+        <br>
+
+        90 dagen:
+        ${report.adherence?.ninetyDays || 0}%
+
+    </div>
+
+    `;
+}
+
 async function saveStoolEntry()
 {
     if(
@@ -9738,6 +10279,872 @@ function drawStoolTrendChart(){
             }
         );
 
+}
+
+function renderMedicalSummary()
+{
+    const report =
+        HealthAIEngine
+        .buildMedicalSummary();
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+    <div class="page-title">
+        🏥 Medisch Overzicht
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="
+        renderHealthDashboard()
+    ">
+        ⬅ Terug
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+        <h3>
+            📋 Overzicht
+        </h3>
+
+        <br>
+
+        💊 Actieve medicatie:
+        ${report.overview.activeMedication}
+
+        <br><br>
+
+        🔥 Flare-risico:
+        <b>
+        ${report.overview.flareRisk}
+        </b>
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            💊 Actieve medicatie
+        </h3>
+
+        <br>
+
+        ${
+            report.overview.medications
+            ?.length
+
+            ?
+
+            report.overview
+            .medications
+            .join("<br>")
+
+            :
+
+            "Geen actieve medicatie"
+        }
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            📈 Therapietrouw
+        </h3>
+
+        <br>
+
+        7 dagen:
+        <b>
+        ${report.overview.adherence?.sevenDays || 0}%
+        </b>
+
+        <br><br>
+
+        30 dagen:
+        <b>
+        ${report.overview.adherence?.thirtyDays || 0}%
+        </b>
+
+        <br><br>
+
+        90 dagen:
+        <b>
+        ${report.overview.adherence?.ninetyDays || 0}%
+        </b>
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            🏆 Sterkste positieve associatie
+        </h3>
+
+        <br>
+
+        ${
+            report.medication
+            ?.strongestMedication
+
+            ?
+
+            `
+
+            💊
+            ${report.medication.strongestMedication.medication}
+
+            <br><br>
+
+            Score:
+            ${report.medication.strongestMedication.overallScore}
+
+            <br><br>
+
+            Betrouwbaarheid:
+            ${report.medication.strongestMedication.reliability}%
+
+            `
+
+            :
+
+            "Nog onvoldoende gegevens"
+
+        }
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            🔥 Beste IBD-impact
+        </h3>
+
+        <br>
+
+        ${
+            report.medication
+            ?.strongestIBDImpact
+
+            ?
+
+            `
+
+            💊
+            ${report.medication.strongestIBDImpact.medication}
+
+            <br><br>
+
+            Positieve score:
+            ${report.medication.strongestIBDImpact.positiveScore}
+
+            <br><br>
+
+            ${
+                report.medication
+                .strongestIBDImpact
+                .factors
+                .join("<br>")
+            }
+
+            `
+
+            :
+
+            "Nog onvoldoende gegevens"
+
+        }
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            ⚠ Belangrijkste aandachtspunten
+        </h3>
+
+        <br>
+
+        ${
+            report.medication
+            ?.concerns
+            ?.length
+
+            ?
+
+            report.medication
+            .concerns
+            .map(item => `
+
+                💊 ${item.medication}
+
+                <br>
+
+                ${item.factor}
+
+                (${item.effect}%)
+
+                <br><br>
+
+            `)
+            .join("")
+
+            :
+
+            "Geen aandachtspunten gevonden"
+
+        }
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            🧠 AI Observaties
+        </h3>
+
+        <br>
+
+        ${
+            report.aiSummary
+            .map(item => `
+
+                • ${item}
+
+                <br><br>
+
+            `)
+            .join("")
+        }
+
+    </div>
+
+    <br>
+
+    <div
+    class="card"
+    style="
+    background:#eff6ff;
+    border-left:6px solid #2563eb;
+    ">
+
+        <h3>
+            ⚕️ Medische veiligheidsmelding
+        </h3>
+
+        <br>
+
+        ${report.disclaimer}
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h3>
+            📅 Rapport gegenereerd
+        </h3>
+
+        <br>
+
+        ${new Date(
+            report.generated
+        ).toLocaleString("nl-BE")}
+
+    </div>
+    <br>
+
+<button
+class="action-btn"
+onclick="
+    exportMedicalSummaryPDF()
+">
+    📄 Exporteer Rapport
+</button>
+<br><br>
+
+<button
+class="action-btn"
+onclick="
+    exportMedicalSummaryHTML()
+">
+    🌐 HTML Rapport
+</button>
+<br><br>
+
+<button
+class="action-btn"
+onclick="
+    printMedicalSummary()
+">
+    🖨 Afdrukken
+</button>
+<br><br>
+
+<button
+class="action-btn"
+onclick="
+    renderConsultationReport()
+">
+    🏥 Consultatieverslag
+</button>
+<br><br>
+
+<button
+class="action-btn"
+onclick="
+    renderYearReport()
+">
+    📊 Jaarrapport
+</button>
+<br><br>
+
+<button
+class="action-btn"
+onclick="
+    renderPatientReport()
+">
+    🤖 AI Patiëntrapport
+</button>
+
+    `;
+}
+
+function exportMedicalSummaryHTML()
+{
+    const report =
+        HealthAIEngine
+        .buildMedicalSummary();
+
+    const html = `
+
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8">
+
+<title>
+IBD Medisch Rapport
+</title>
+
+<style>
+
+body{
+
+    font-family:
+        Arial,
+        sans-serif;
+
+    padding:30px;
+
+    line-height:1.6;
+
+}
+
+h1{
+
+    color:#2563eb;
+
+}
+
+.card{
+
+    border:1px solid #ddd;
+
+    padding:15px;
+
+    margin-bottom:15px;
+
+    border-radius:10px;
+
+}
+
+.warning{
+
+    background:#fff7ed;
+
+}
+
+.info{
+
+    background:#eff6ff;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>
+🏥 Medisch Overzicht
+</h1>
+
+<p>
+
+Gegenereerd:
+
+${new Date(
+    report.generated
+).toLocaleString("nl-BE")}
+
+</p>
+
+<div class="card">
+
+<h2>
+💊 Actieve medicatie
+</h2>
+
+${report.overview.medications.join("<br>")}
+
+</div>
+
+<div class="card">
+
+<h2>
+📈 Therapietrouw
+</h2>
+
+7 dagen:
+${report.overview.adherence?.sevenDays || 0}%
+
+<br>
+
+30 dagen:
+${report.overview.adherence?.thirtyDays || 0}%
+
+<br>
+
+90 dagen:
+${report.overview.adherence?.ninetyDays || 0}%
+
+</div>
+
+<div class="card">
+
+<h2>
+🔥 Flare-risico
+</h2>
+
+${report.overview.flareRisk}
+
+</div>
+
+<div class="card">
+
+<h2>
+🏆 Beste medicatie
+</h2>
+
+${
+    report.medication
+    ?.strongestMedication
+
+    ?
+
+    report.medication
+    .strongestMedication
+    .medication
+
+    :
+
+    "Onvoldoende gegevens"
+}
+
+</div>
+
+<div class="card warning">
+
+<h2>
+⚠ Aandachtspunten
+</h2>
+
+${
+    report.medication
+    ?.concerns
+    ?.length
+
+    ?
+
+    report.medication
+    .concerns
+    .map(
+        x =>
+
+        `${x.medication}
+        - ${x.factor}
+        (${x.effect}%)`
+    )
+    .join("<br><br>")
+
+    :
+
+    "Geen"
+}
+
+</div>
+
+<div class="card info">
+
+<h2>
+🧠 AI Observaties
+</h2>
+
+${
+    report.aiSummary
+    .map(
+        x => `• ${x}`
+    )
+    .join("<br><br>")
+}
+
+</div>
+
+<div class="card">
+
+<h2>
+⚕️ Disclaimer
+</h2>
+
+${report.disclaimer}
+
+</div>
+
+</body>
+
+</html>
+
+`;
+
+    const blob =
+        new Blob(
+            [html],
+            {
+                type :
+                    "text/html"
+            }
+        );
+
+    const url =
+        URL.createObjectURL(
+            blob
+        );
+
+    const link =
+        document.createElement(
+            "a"
+        );
+
+    link.href =
+        url;
+
+    link.download =
+        "IBD_Medisch_Rapport.html";
+
+    link.click();
+
+    URL.revokeObjectURL(
+        url
+    );
+}
+
+function printMedicalSummary()
+{
+    window.print();
+}
+
+async function exportMedicalSummaryPDF()
+{
+    const report =
+        HealthAIEngine
+        .buildMedicalSummary();
+
+    const content = `
+
+MEDISCH OVERZICHT
+
+Datum:
+${new Date(
+    report.generated
+).toLocaleString("nl-BE")}
+
+--------------------------------
+
+ACTIEVE MEDICATIE
+
+${report.overview.medications.join("\n")}
+
+--------------------------------
+
+THERAPIETROUW
+
+7 dagen:
+${report.overview.adherence?.sevenDays || 0} %
+
+30 dagen:
+${report.overview.adherence?.thirtyDays || 0} %
+
+90 dagen:
+${report.overview.adherence?.ninetyDays || 0} %
+
+--------------------------------
+
+FLARE RISICO
+
+${report.overview.flareRisk}
+
+--------------------------------
+
+AI OBSERVATIES
+
+${report.aiSummary.join("\n\n")}
+
+--------------------------------
+
+VEILIGHEIDSMELDING
+
+${report.disclaimer}
+
+`;
+
+    const blob =
+        new Blob(
+            [content],
+            {
+                type:
+                    "text/plain"
+            }
+        );
+
+    const url =
+        URL.createObjectURL(
+            blob
+        );
+
+    const link =
+        document.createElement(
+            "a"
+        );
+
+    link.href =
+        url;
+
+    link.download =
+        "IBD_Medisch_Overzicht.txt";
+
+    link.click();
+
+    URL.revokeObjectURL(
+        url
+    );
+}
+
+function printConsultationReport()
+{
+    window.print();
+}
+
+function exportConsultationReportHTML()
+{
+    const report =
+        HealthAIEngine
+        .buildMedicalSummary();
+
+    const snapshot =
+        HealthAIEngine.buildHealthSnapshot
+        ? HealthAIEngine.buildHealthSnapshot()
+        : {};
+
+    const html = `
+
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8">
+
+<title>
+Consultatieverslag
+</title>
+
+<style>
+
+body{
+    font-family:Arial,sans-serif;
+    padding:30px;
+    line-height:1.6;
+}
+
+h1{
+    color:#2563eb;
+}
+
+.card{
+    border:1px solid #ccc;
+    border-radius:10px;
+    padding:15px;
+    margin-bottom:15px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>
+🏥 Consultatieverslag
+</h1>
+
+<p>
+
+Datum:
+
+${new Date()
+.toLocaleString("nl-BE")}
+
+</p>
+
+<div class="card">
+
+<h2>
+💊 Actieve medicatie
+</h2>
+
+${report.overview.medications.join("<br>")}
+
+</div>
+
+<div class="card">
+
+<h2>
+📈 Therapietrouw
+</h2>
+
+7 dagen:
+${report.overview.adherence?.sevenDays || 0}%
+
+<br>
+
+30 dagen:
+${report.overview.adherence?.thirtyDays || 0}%
+
+<br>
+
+90 dagen:
+${report.overview.adherence?.ninetyDays || 0}%
+
+</div>
+
+<div class="card">
+
+<h2>
+🔥 Flare-risico
+</h2>
+
+${report.overview.flareRisk}
+
+</div>
+
+<div class="card">
+
+<h2>
+📊 Huidige toestand
+</h2>
+
+Stoelgang:
+${snapshot.stool ?? "-"}
+
+<br>
+
+Energie:
+${snapshot.energy ?? "-"}
+
+<br>
+
+Stress:
+${snapshot.stress ?? "-"}
+
+<br>
+
+Slaap:
+${snapshot.sleep ?? "-"}
+
+</div>
+
+<div class="card">
+
+<h2>
+🧠 AI Observaties
+</h2>
+
+${report.aiSummary.join("<br><br>")}
+
+</div>
+
+<div class="card">
+
+<h2>
+⚕️ Disclaimer
+</h2>
+
+${report.disclaimer}
+
+</div>
+
+</body>
+
+</html>
+
+`;
+
+    const blob =
+        new Blob(
+            [html],
+            {
+                type : "text/html"
+            }
+        );
+
+    const url =
+        URL.createObjectURL(blob);
+
+    const link =
+        document.createElement("a");
+
+    link.href =
+        url;
+
+    link.download =
+        "Consultatieverslag.html";
+
+    link.click();
+
+    URL.revokeObjectURL(url);
 }
 
 function drawJointPainChart()
@@ -14859,6 +16266,16 @@ function renderMedicationDashboard()
         ">
             🔥 IBD Impact
         </button>
+
+<br><br>
+
+<button
+class="action-btn"
+onclick="
+    renderMedicalSummary()
+">
+    🏥 Medisch Overzicht
+</button>
 
     </div>
 <div class="card">
@@ -36623,321 +38040,403 @@ analyzeMedicationEffects(){
     const schedules =
         health.medicationSchedules || [];
 
-    const findings = [];
+    const average = (
+        collection,
+        start,
+        field,
+        before = true
+    ) => {
 
-    schedules.forEach(schedule => {
+        const values =
+            collection.filter(x =>
 
-        if(!schedule.startDate){
-            return;
+                x.date &&
+
+                (
+                    before
+                    ?
+                    new Date(x.date) < start
+                    :
+                    new Date(x.date) >= start
+                )
+
+            );
+
+        if(!values.length){
+            return null;
         }
+
+        return values.reduce(
+            (sum,x) =>
+                sum + Number(x[field] || 0),
+            0
+        ) / values.length;
+
+    };
+
+    const sampleSize = {
+
+        sleep :
+            health.sleepEntries?.length || 0,
+
+        stress :
+            health.stressEntries?.length || 0,
+
+        energy :
+            health.energyEntries?.length || 0,
+
+        pain :
+            health.abdominalPainEntries?.length || 0,
+
+        stool :
+            health.stoolEntries?.length || 0
+
+    };
+
+    const reliability =
+        Math.min(
+            100,
+
+            sampleSize.sleep +
+            sampleSize.stress +
+            sampleSize.energy +
+            sampleSize.pain +
+            sampleSize.stool
+        );
+
+    return schedules
+    .filter(x => x.startDate)
+    .map(schedule => {
 
         const start =
             new Date(
                 schedule.startDate
             );
 
-        const avgBefore = (
-            collection,
-            field
-        ) => {
-
-            const values =
-                collection.filter(x =>
-
-                    x.date &&
-
-                    new Date(x.date) < start
-
-                );
-
-            if(!values.length){
-                return null;
-            }
-
-            return values.reduce(
-
-                (t,x) =>
-                    t + (x[field] || 0),
-
-                0
-
-            ) / values.length;
-
-        };
-
-        const avgAfter = (
-            collection,
-            field
-        ) => {
-
-            const values =
-                collection.filter(x =>
-
-                    x.date &&
-
-                    new Date(x.date) >= start
-
-                );
-
-            if(!values.length){
-                return null;
-            }
-
-            return values.reduce(
-
-                (t,x) =>
-                    t + (x[field] || 0),
-
-                0
-
-            ) / values.length;
-
-        };
-
         const stoolBefore =
-            avgBefore(
+            average(
                 health.stoolEntries || [],
+                start,
                 "count"
             );
 
         const stoolAfter =
-            avgAfter(
+            average(
                 health.stoolEntries || [],
-                "count"
+                start,
+                "count",
+                false
             );
 
         const painBefore =
-            avgBefore(
+            average(
                 health.abdominalPainEntries || [],
+                start,
                 "level"
             );
 
         const painAfter =
-            avgAfter(
+            average(
                 health.abdominalPainEntries || [],
-                "level"
+                start,
+                "level",
+                false
             );
 
         const energyBefore =
-    avgBefore(
-        health.energyEntries || [],
-        "level"
-    );
+            average(
+                health.energyEntries || [],
+                start,
+                "level"
+            );
 
-const energyAfter =
-    avgAfter(
-        health.energyEntries || [],
-        "level"
-    );
+        const energyAfter =
+            average(
+                health.energyEntries || [],
+                start,
+                "level",
+                false
+            );
 
-const stressBefore =
-    avgBefore(
-        health.stressEntries || [],
-        "level"
-    );
+        const stressBefore =
+            average(
+                health.stressEntries || [],
+                start,
+                "level"
+            );
 
-const stressAfter =
-    avgAfter(
-        health.stressEntries || [],
-        "level"
-    );
+        const stressAfter =
+            average(
+                health.stressEntries || [],
+                start,
+                "level",
+                false
+            );
 
-const sleepBefore =
-    avgBefore(
-        health.sleepEntries || [],
-        "hours"
-    );
+        const sleepBefore =
+            average(
+                health.sleepEntries || [],
+                start,
+                "hours"
+            );
 
-const sleepAfter =
-    avgAfter(
-        health.sleepEntries || [],
-        "hours"
-    );
+        const sleepAfter =
+            average(
+                health.sleepEntries || [],
+                start,
+                "hours",
+                false
+            );
 
-const sampleSize = {
+        const positive = [];
+        const negative = [];
 
-    sleep :
-        health.sleepEntries?.length || 0,
+        if(
+            stoolBefore &&
+            stoolAfter < stoolBefore
+        ){
+            positive.push({
 
-    stress :
-        health.stressEntries?.length || 0,
+                factor :
+                    "stoelgang",
 
-    energy :
-        health.energyEntries?.length || 0,
+                effect :
+                    Math.round(
+                        (
+                            (
+                                stoolBefore -
+                                stoolAfter
+                            )
+                            /
+                            stoolBefore
+                        ) * 100
+                    ),
 
-    pain :
-        health.abdominalPainEntries?.length || 0,
+                confidence : 75
 
-    stool :
-        health.stoolEntries?.length || 0
+            });
+        }
 
-};
+        if(
+            painBefore &&
+            painAfter < painBefore
+        ){
+            positive.push({
 
-const totalSamples =
+                factor :
+                    "buikpijn",
 
-    sampleSize.sleep +
-    sampleSize.stress +
-    sampleSize.energy +
-    sampleSize.pain +
-    sampleSize.stool;
+                effect :
+                    Math.round(
+                        (
+                            (
+                                painBefore -
+                                painAfter
+                            )
+                            /
+                            painBefore
+                        ) * 100
+                    ),
 
-const reliability =
-    Math.min(
-        100,
-        totalSamples
-    );
+                confidence : 75
 
-        findings.push({
+            });
+        }
+
+        if(
+            energyBefore &&
+            energyAfter > energyBefore
+        ){
+            positive.push({
+
+                factor :
+                    "energie",
+
+                effect :
+                    Math.round(
+                        (
+                            (
+                                energyAfter -
+                                energyBefore
+                            )
+                            /
+                            energyBefore
+                        ) * 100
+                    ),
+
+                confidence : 70
+
+            });
+        }
+
+        if(
+            energyBefore &&
+            energyAfter < energyBefore
+        ){
+            negative.push({
+
+                factor :
+                    "energie",
+
+                effect :
+                    Math.round(
+                        (
+                            (
+                                energyBefore -
+                                energyAfter
+                            )
+                            /
+                            energyBefore
+                        ) * 100
+                    ),
+
+                confidence : 70
+
+            });
+        }
+
+        if(
+            stressBefore &&
+            stressAfter < stressBefore
+        ){
+            positive.push({
+
+                factor :
+                    "stress",
+
+                effect :
+                    Math.round(
+                        (
+                            (
+                                stressBefore -
+                                stressAfter
+                            )
+                            /
+                            stressBefore
+                        ) * 100
+                    ),
+
+                confidence : 70
+
+            });
+        }
+
+        if(
+            stressBefore &&
+            stressAfter > stressBefore
+        ){
+            negative.push({
+
+                factor :
+                    "stress",
+
+                effect :
+                    Math.round(
+                        (
+                            (
+                                stressAfter -
+                                stressBefore
+                            )
+                            /
+                            stressBefore
+                        ) * 100
+                    ),
+
+                confidence : 70
+
+            });
+        }
+
+        if(
+            sleepBefore &&
+            sleepAfter > sleepBefore
+        ){
+            positive.push({
+
+                factor :
+                    "slaap",
+
+                effect :
+                    Math.round(
+                        (
+                            (
+                                sleepAfter -
+                                sleepBefore
+                            )
+                            /
+                            sleepBefore
+                        ) * 100
+                    ),
+
+                confidence : 70
+
+            });
+        }
+
+        if(
+            sleepBefore &&
+            sleepAfter < sleepBefore
+        ){
+            negative.push({
+
+                factor :
+                    "slaap",
+
+                effect :
+                    Math.round(
+                        (
+                            (
+                                sleepBefore -
+                                sleepAfter
+                            )
+                            /
+                            sleepBefore
+                        ) * 100
+                    ),
+
+                confidence : 70
+
+            });
+        }
+
+        const positiveScore =
+            positive.reduce(
+                (sum,x) =>
+                    sum + (x.effect || 0),
+                0
+            );
+
+        const negativeScore =
+            negative.reduce(
+                (sum,x) =>
+                    sum + (x.effect || 0),
+                0
+            );
+
+        return {
 
             medication :
                 schedule.medication,
 
-            positive : [
+            positive,
 
-                stoolBefore !== null &&
-                stoolAfter !== null &&
-                stoolBefore > 0 &&
-                stoolAfter < stoolBefore
+            negative,
 
-                ?
+            positiveScore,
 
-                {
-                    factor : "stoelgang",
+            negativeScore,
 
-                    effect :
-                        Math.round(
-                            (
-                                (
-                                    stoolBefore -
-                                    stoolAfter
-                                )
-                                /
-                                stoolBefore
-                            ) * 100
-                        ),
+            overallScore :
+                positiveScore -
+                negativeScore,
 
-                    confidence : 75
-                }
+            reliability,
 
-                :
+            sampleSize
 
-                null,
-
-                painBefore !== null &&
-                painAfter !== null &&
-                painBefore > 0 &&
-                painAfter < painBefore
-
-                ?
-
-                {
-                    factor : "buikpijn",
-
-                    effect :
-                        Math.round(
-                            (
-                                (
-                                    painBefore -
-                                    painAfter
-                                )
-                                /
-                                painBefore
-                            ) * 100
-                        ),
-
-                    confidence : 75
-                }
-
-                :
-
-                null
-
-            ].filter(Boolean),
-
-            negative : [
-
-    energyBefore &&
-    energyAfter < energyBefore
-
-    ?
-
-    {
-        factor : "energie",
-        effect :
-            Math.round(
-                (
-                    (
-                        energyBefore -
-                        energyAfter
-                    )
-                    /
-                    energyBefore
-                ) * 100
-            ),
-        confidence : 70
-    }
-
-    :
-
-    null,
-
-    stressBefore &&
-    stressAfter > stressBefore
-
-    ?
-
-    {
-        factor : "stress",
-        effect :
-            Math.round(
-                (
-                    (
-                        stressAfter -
-                        stressBefore
-                    )
-                    /
-                    stressBefore
-                ) * 100
-            ),
-        confidence : 70
-    }
-
-    :
-
-    null,
-
-    sleepBefore &&
-    sleepAfter < sleepBefore
-
-    ?
-
-    {
-        factor : "slaap",
-        effect :
-            Math.round(
-                (
-                    (
-                        sleepBefore -
-                        sleepAfter
-                    )
-                    /
-                    sleepBefore
-                ) * 100
-            ),
-        confidence : 70
-    }
-
-    :
-
-    null
-
-].filter(Boolean)
-
-        });
+        };
 
     });
-
-    return findings;
 
 }
 ,
@@ -37139,6 +38638,385 @@ buildMedicationReport(){
             "Mogelijke patronen waargenomen. " +
             "Deze analyse is informatief " +
             "en vervangt geen medische evaluatie."
+
+    };
+}
+,
+buildMedicalSummary(){
+
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const medicationReport =
+        this.buildMedicationReport();
+
+    const medicationEffects =
+        this.analyzeMedicationEffects();
+
+    const ibdImpact =
+        this.analyzeMedicationIBDImpact();
+
+    const adherence =
+        this.calculateMedicationAdherence();
+
+    const snapshot =
+        this.buildHealthSnapshot
+        ? this.buildHealthSnapshot()
+        : {};
+
+    const flareRisk =
+        this.calculateFlareRisk
+        ? this.calculateFlareRisk()
+        : "onbekend";
+
+    const activeMedication =
+        (health.medicationSchedules || [])
+        .filter(x => x.active);
+
+    const bestMedication =
+
+        medicationEffects.length
+
+        ?
+
+        [...medicationEffects]
+        .sort(
+            (a,b) =>
+                b.overallScore -
+                a.overallScore
+        )[0]
+
+        :
+
+        null;
+
+    const bestIBDImpact =
+
+        ibdImpact.length
+
+        ?
+
+        [...ibdImpact]
+        .sort(
+            (a,b) =>
+                b.positiveScore -
+                a.positiveScore
+        )[0]
+
+        :
+
+        null;
+
+    const concerns =
+        medicationEffects
+        .flatMap(x =>
+
+            (x.negative || [])
+            .map(effect => ({
+
+                medication :
+                    x.medication,
+
+                ...effect
+
+            }))
+
+        )
+        .sort(
+            (a,b) =>
+                b.effect - a.effect
+        );
+
+    const activeNames =
+        activeMedication
+        .map(
+            x => x.medication
+        );
+
+    return {
+
+        generated :
+            new Date()
+            .toISOString(),
+
+        //------------------------------------------------
+        // Patiëntoverzicht
+        //------------------------------------------------
+
+        overview : {
+
+            activeMedication :
+                activeMedication.length,
+
+            medications :
+                activeNames,
+
+            flareRisk,
+
+            adherence
+
+        },
+
+        //------------------------------------------------
+        // Medicatie
+        //------------------------------------------------
+
+        medication : {
+
+            report :
+                medicationReport,
+
+            strongestMedication :
+                bestMedication,
+
+            strongestIBDImpact :
+                bestIBDImpact,
+
+            concerns :
+                concerns.slice(0,3)
+
+        },
+
+        //------------------------------------------------
+        // Gezondheid
+        //------------------------------------------------
+
+        health : {
+
+            stool :
+                snapshot.stool,
+
+            stress :
+                snapshot.stress,
+
+            sleep :
+                snapshot.sleep,
+
+            energy :
+                snapshot.energy,
+
+            bodyBattery :
+                snapshot.bodyBattery,
+
+            diseaseActivity :
+                snapshot.diseaseActivity
+
+        },
+
+        //------------------------------------------------
+        // AI observaties
+        //------------------------------------------------
+
+        aiSummary : [
+
+            bestMedication
+
+            ?
+
+            `Mogelijke positieve associatie tussen ${bestMedication.medication} en gezondheidsverbetering (score ${bestMedication.overallScore}).`
+
+            :
+
+            "Nog onvoldoende gegevens voor medicatieanalyse.",
+
+            bestIBDImpact
+
+            ?
+
+            `Sterkste waargenomen IBD-impact bij ${bestIBDImpact.medication}.`
+
+            :
+
+            "Nog onvoldoende IBD-data beschikbaar.",
+
+            concerns.length
+
+            ?
+
+            `Mogelijk aandachtspunt: ${concerns[0].factor} bij ${concerns[0].medication}.`
+
+            :
+
+            "Geen belangrijke aandachtspunten gedetecteerd."
+
+        ],
+
+        //------------------------------------------------
+        // Veiligheidslaag
+        //------------------------------------------------
+
+        disclaimer :
+
+            "Deze analyse toont mogelijke associaties en patronen. " +
+            "De resultaten vormen geen medisch advies en vervangen " +
+            "geen beoordeling door arts of IBD-verpleegkundige."
+
+    };
+
+}
+,
+buildYearSummary(){
+
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const medication =
+        this.buildMedicationReport();
+
+    const adherence =
+        this.calculateMedicationAdherence();
+
+    return {
+
+        stoolEntries :
+            health.stoolEntries?.length || 0,
+
+        sleepEntries :
+            health.sleepEntries?.length || 0,
+
+        stressEntries :
+            health.stressEntries?.length || 0,
+
+        energyEntries :
+            health.energyEntries?.length || 0,
+
+        medicationEntries :
+            health.medicationLogs?.length || 0,
+
+        activeMedication :
+
+            (health.medicationSchedules || [])
+            .filter(x => x.active)
+            .length,
+
+        adherence,
+
+        medication
+
+    };
+
+}
+,
+buildPatientReport(){
+
+    const summary =
+        this.buildMedicalSummary();
+
+    const strongest =
+        summary.medication
+        ?.strongestMedication;
+
+    const concerns =
+        summary.medication
+        ?.concerns || [];
+
+    const positives = [];
+
+    if(strongest?.positive){
+
+        strongest.positive
+        .forEach(item => {
+
+            if(
+                item.factor === "buikpijn"
+            ){
+                positives.push(
+                    "✅ Minder buikpijn"
+                );
+            }
+
+            if(
+                item.factor === "stoelgang"
+            ){
+                positives.push(
+                    "✅ Minder stoelgangen"
+                );
+            }
+
+            if(
+                item.factor === "energie"
+            ){
+                positives.push(
+                    "✅ Meer energie"
+                );
+            }
+
+            if(
+                item.factor === "slaap"
+            ){
+                positives.push(
+                    "✅ Betere slaap"
+                );
+            }
+
+        });
+
+    }
+
+    const attention = [];
+
+    concerns.forEach(item => {
+
+        if(
+            item.factor === "slaap"
+        ){
+            attention.push(
+                "⚠ Slaapkwaliteit licht verminderd"
+            );
+        }
+
+        if(
+            item.factor === "energie"
+        ){
+            attention.push(
+                "⚠ Energie blijft wisselend"
+            );
+        }
+
+        if(
+            item.factor === "stress"
+        ){
+            attention.push(
+                "⚠ Stressniveau verhoogd"
+            );
+        }
+
+    });
+
+    return {
+
+        title :
+            "🤖 AI Patiëntrapport",
+
+        introduction :
+
+            "De huidige gegevens laten toe om enkele mogelijke patronen en trends te herkennen.",
+
+        positives,
+
+        attention,
+
+        medication :
+
+            strongest
+
+            ?
+
+            `💊 ${strongest.medication} toont momenteel de sterkste positieve associatie.`
+
+            :
+
+            "Nog onvoldoende gegevens om medicatie-effecten betrouwbaar te beoordelen.",
+
+        flare :
+
+            `🔥 Huidig flare-risico: ${summary.overview.flareRisk}`,
+
+        disclaimer :
+
+            "Deze inzichten tonen mogelijke associaties. Bespreek wijzigingen steeds met uw behandelend arts of IBD-verpleegkundige."
 
     };
 

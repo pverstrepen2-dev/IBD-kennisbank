@@ -16474,73 +16474,7 @@ function buildHealthDashboard()
                 : 0
 
     });
-
-    const selectedDate =
-    document.getElementById(
-        "mentalHealthDate"
-    )?.value;
-
-if(!selectedDate){
-
-    alert(
-        "Selecteer een datum."
-    );
-
-    return;
-}
-
-const assessmentDate =
-    new Date(selectedDate);
-
-if(
-    isNaN(
-        assessmentDate.getTime()
-    )
-){
-
-    alert(
-        "Ongeldige datum."
-    );
-
-    return;
-}
-
-const today =
-    new Date();
-
-today.setHours(
-    23,59,59,999
-);
-
-if(
-    assessmentDate > today
-){
-
-    alert(
-        "Een toekomstige datum is niet toegestaan."
-    );
-
-    return;
-}
-
-const oldestAllowed =
-    new Date();
-
-oldestAllowed.setFullYear(
-    oldestAllowed.getFullYear() - 10
-);
-
-if(
-    assessmentDate < oldestAllowed
-){
-
-    alert(
-        "Datum ligt buiten het toegestane bereik."
-    );
-
-    return;
-}
-
+   
     const mental =
         MentalHealthIndex.calculate({
             phq9:

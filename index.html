@@ -8775,9 +8775,7 @@ class="card"
 style="
 background:#f8fafc;
 border:2px solid #dbeafe;
-cursor:pointer;
-"
-onclick="renderHealthInsights()">
+">
 
 <h2>
 ❤️ Gezondheidskaart
@@ -9039,7 +9037,7 @@ onclick="renderStressTracker()">
 <div
 class="card"
 style="cursor:pointer;"
-onclick="renderIBDInsights()"
+onclick="renderIBDInsights()">
 
     <h2>
         🏃 Activiteiten
@@ -9166,95 +9164,52 @@ renderIBDInsights()
     ${aiMaturity.score}%
 
     <hr
-    style="
-    margin:12px 0;
-    border:none;
-    border-top:1px solid #ddd;
-    ">
-
-    <h3>
-        🧠 Inzichten
-    </h3>
-
-    ${
-        insights.length
-        ?
-        insights
-        .slice(0,5)
-        .map(item => `
-
-            <div
-            style="
-                background:white;
-                padding:8px;
-                margin-top:8px;
-                border-radius:8px;
-                border-left:4px solid #2563eb;
-                font-size:13px;
-            "
-            >
-
-                ${item.text}
-
-            </div>
-
-        `)
-        .join("")
-        :
-        `
-        <div
-        style="
-            margin-top:10px;
-            color:#666;
-        "
-        >
-            Nog onvoldoende gegevens
-        </div>
-        `
-    }
-
-</div>
-<div
-class="card"
 style="
-background:#f8fafc;
-border:2px solid #dbeafe;
+margin:12px 0;
+border:none;
+border-top:1px solid #ddd;
 ">
 
-<h2>
-🧠 AI Gezondheidsinzichten
-</h2>
-
-<br>
+<h3>
+🧠 Inzichten
+</h3>
 
 ${
     insights.length
     ?
-    insights.map(item => `
+    insights
+    .slice(0,5)
+    .map(item => `
 
-        <div style="
-            padding:10px;
-            margin-bottom:8px;
-            border-radius:8px;
+        <div
+        style="
             background:white;
+            padding:8px;
+            margin-top:8px;
+            border-radius:8px;
             border-left:4px solid #2563eb;
+            font-size:13px;
         ">
 
             ${item.text}
 
         </div>
 
-    `).join("")
+    `)
+    .join("")
     :
     `
-    Geen inzichten beschikbaar
+        <div
+        style="
+            margin-top:10px;
+            color:#666;
+        ">
+            Nog onvoldoende gegevens
+        </div>
     `
 }
 
 </div>
-
-    </div>
-
     `;
 
 }
@@ -20333,6 +20288,13 @@ else if(balanceIndex >= 40){
     🤖 AI Analyse
 </div>
 
+<div
+style="
+display:flex;
+gap:10px;
+margin-bottom:20px;
+">
+
 <button
 class="action-btn"
 onclick="renderHealthDashboard()">
@@ -20340,6 +20302,8 @@ onclick="renderHealthDashboard()">
 ⬅ Terug
 
 </button>
+
+</div>
 
 <br><br>
 

@@ -8743,6 +8743,9 @@ const aiMaturity = {
 const aiReliability =
     maturityScore + "%";
 
+const insights =
+    HealthAIEngine.buildHealthInsights();
+
     console.log(
     "HTML dashboard:",
     dashboard
@@ -9155,6 +9158,44 @@ renderIBDInsights()
     <br><br>
 
     ${aiMaturity.score}%
+
+</div>
+<div
+class="card"
+style="
+background:#f8fafc;
+border:2px solid #dbeafe;
+">
+
+<h2>
+🧠 AI Gezondheidsinzichten
+</h2>
+
+<br>
+
+${
+    insights.length
+    ?
+    insights.map(item => `
+
+        <div style="
+            padding:10px;
+            margin-bottom:8px;
+            border-radius:8px;
+            background:white;
+            border-left:4px solid #2563eb;
+        ">
+
+            ${item.text}
+
+        </div>
+
+    `).join("")
+    :
+    `
+    Geen inzichten beschikbaar
+    `
+}
 
 </div>
 
@@ -35744,6 +35785,95 @@ getTrainingLoad(){
             0
 
         );
+
+}
+,
+buildHealthInsights(){
+
+    const insights = [];
+
+    const trends = this.buildTrendInsights
+        ? this.buildTrendInsights()
+        : [];
+
+    trends.forEach(trend => {
+
+        if(trend.direction === "up"){
+
+            insights.push({
+                type : "trend",
+                priority : 2,
+                text : `📈 ${trend.label} stijgt de laatste periode`
+            });
+
+        }
+
+        if(trend.direction === "down"){
+
+            insights.push({
+                type : "trend",
+                priority : 1,
+                text : `📉 ${trend.label} daalt`
+            });
+
+        }
+
+    });
+
+    const correlations = this.buildPersonalIBDModel
+        ? this.buildPersonalIBDModel()
+        : [];
+
+    correlations.forEach(item => {
+
+        if(
+            item.strength > 40 &&
+            item.observations >= 5
+        ){
+
+            insights.push({
+                type : "correlation",
+                priority : 3,
+                text :
+                    `🔗 Mogelijk verband: ${item.factor} (${item.strength}%)`
+            });
+
+        }
+
+    });
+
+    const flareRisk =
+        this.calculateFlareRisk
+            ? this.calculateFlareRisk()
+            : "laag";
+
+    if(flareRisk === "hoog"){
+
+        insights.push({
+            type : "risk",
+            priority : 5,
+            text :
+                "🚨 Verhoogd risico op een opstoot"
+        });
+
+    }
+
+    if(flareRisk === "matig"){
+
+        insights.push({
+            type : "risk",
+            priority : 4,
+            text :
+                "⚠ Mogelijk verhoogd risico op klachten"
+        });
+
+    }
+
+    return insights
+        .sort(
+            (a,b) => b.priority - a.priority
+        )
+        .slice(0,10);
 
 }
 ,

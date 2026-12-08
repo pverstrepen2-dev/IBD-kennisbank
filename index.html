@@ -9037,7 +9037,7 @@ onclick="renderStressTracker()">
 <div
 class="card"
 style="cursor:pointer;"
-onclick="renderIBDInsights()">
+onclick="renderExerciseTracker()">
 
     <h2>
         🏃 Activiteiten
@@ -15225,7 +15225,7 @@ async function saveExercise()
 
     await DatabaseService.save();
 
-    renderIBDInsights();
+renderExerciseTracker();
 }
 
 async function saveMeal()
@@ -18859,6 +18859,140 @@ async function renderHealthTimeline(){
 
     <br><br>
 
+    <div class="card">
+
+<h2>
+➕ Activiteit registreren
+</h2>
+
+<br>
+
+<input
+type="date"
+id="exerciseDate">
+
+<br><br>
+
+<input
+type="time"
+id="exerciseTime">
+
+<br><br>
+
+<select id="exerciseSport">
+
+    <option>Wandelen</option>
+    <option>Lopen</option>
+    <option>Fietsen</option>
+    <option>Padel</option>
+    <option>Tennis</option>
+    <option>Zwemmen</option>
+    <option>Fitness</option>
+    <option>Krachttraining</option>
+    <option>Yoga</option>
+    <option>Pilates</option>
+    <option>Andere</option>
+
+</select>
+
+<br><br>
+
+<input
+id="exerciseDuration"
+type="number"
+placeholder="Duur (minuten)">
+
+<br><br>
+
+<input
+id="exerciseDistance"
+type="number"
+placeholder="Afstand (km)">
+
+<br><br>
+
+<input
+id="exerciseHeartRate"
+type="number"
+placeholder="Gem. hartslag">
+
+<br><br>
+
+<input
+id="exerciseMaxHeartRate"
+type="number"
+placeholder="Max hartslag">
+
+<br><br>
+
+<input
+id="exerciseRestingHeartRate"
+type="number"
+placeholder="Rusthartslag">
+
+<br><br>
+
+<input
+id="exerciseTrainingLoad"
+type="number"
+placeholder="Garmin Training Load">
+
+<br><br>
+
+<input
+id="exerciseBodyBattery"
+type="number"
+placeholder="Body Battery">
+
+<br><br>
+
+<input
+id="exerciseSleepScore"
+type="number"
+placeholder="Sleep Score">
+
+<br><br>
+
+<input
+id="exerciseRecoveryHours"
+type="number"
+placeholder="Hersteluren">
+
+<br><br>
+
+<input
+id="exerciseCalories"
+type="number"
+placeholder="Calorieën">
+
+<br><br>
+
+<input
+id="exerciseIntensity"
+type="number"
+placeholder="Intensiteit 1-10">
+
+<br><br>
+
+<textarea
+id="exerciseNotes"
+placeholder="Notities">
+</textarea>
+
+<br><br>
+
+<button
+class="action-btn"
+onclick="saveExercise()">
+
+💾 Opslaan
+
+</button>
+
+</div>
+
+<br><br>
+
     <div id="timelineSummary"></div>
 
     <br>
@@ -21205,6 +21339,9 @@ function renderExerciseTracker()
     const activityTrend =
         HealthAIEngine.analyzeActivityTrends();
 
+    const sports =
+    HealthAIEngine.getExerciseSports();
+
     const recoveryStatus =
         HealthAIEngine.calculateRecoveryStatus();
 
@@ -21223,6 +21360,185 @@ function renderExerciseTracker()
     </button>
 
     <br><br>
+
+    <div class="card">
+
+    <h2>
+        ➕ Activiteit Registreren
+    </h2>
+
+    <br>
+
+    Datum
+
+    <br>
+
+    <input
+    type="date"
+    id="exerciseDate">
+
+    <br><br>
+
+    Tijd
+
+    <br>
+
+    <input
+    type="time"
+    id="exerciseTime">
+
+    <br><br>
+
+    Sport
+
+    <br>
+
+    <select id="exerciseSport">
+
+        <option>Wandelen</option>
+        <option>Fietsen</option>
+        <option>Lopen</option>
+        <option>Zwemmen</option>
+        <option>Fitness</option>
+        <option>Yoga</option>
+
+    </select>
+
+    <br><br>
+
+    Duur (min)
+
+    <br>
+
+    <input
+    type="number"
+    id="exerciseDuration">
+
+    <br><br>
+
+    Afstand (km)
+
+    <br>
+
+    <input
+    type="number"
+    id="exerciseDistance">
+
+    <br><br>
+
+    Gem. hartslag
+
+    <br>
+
+    <input
+    type="number"
+    id="exerciseHeartRate">
+
+    <br><br>
+
+    Max hartslag
+
+    <br>
+
+    <input
+    type="number"
+    id="exerciseMaxHeartRate">
+
+    <br><br>
+
+    Rusthartslag
+
+    <br>
+
+    <input
+    type="number"
+    id="exerciseRestingHeartRate">
+
+    <br><br>
+
+    Garmin Training Load
+
+    <br>
+
+    <input
+    type="number"
+    id="exerciseTrainingLoad">
+
+    <br><br>
+
+    Body Battery
+
+    <br>
+
+    <input
+    type="number"
+    id="exerciseBodyBattery">
+
+    <br><br>
+
+    Sleep Score
+
+    <br>
+
+    <input
+    type="number"
+    id="exerciseSleepScore">
+
+    <br><br>
+
+    Hersteluren
+
+    <br>
+
+    <input
+    type="number"
+    id="exerciseRecoveryHours">
+
+    <br><br>
+
+    Calorieën
+
+    <br>
+
+    <input
+    type="number"
+    id="exerciseCalories">
+
+    <br><br>
+
+    Intensiteit (1-10)
+
+    <br>
+
+    <input
+    type="number"
+    id="exerciseIntensity"
+    min="1"
+    max="10">
+
+    <br><br>
+
+    Notities
+
+    <br>
+
+    <textarea
+    id="exerciseNotes">
+    </textarea>
+
+    <br><br>
+
+    <button
+    class="action-btn"
+    onclick="saveExercise()">
+
+        💾 Opslaan
+
+    </button>
+
+</div>
+
+<br><br>
 
     <div class="card">
 
@@ -21326,6 +21642,61 @@ function renderExerciseTracker()
     </div>
 
     <br><br>
+<div class="card">
+
+    <h2>
+        🏅 Sportprofielen
+    </h2>
+
+    <br>
+
+    ${
+        sports.length
+        ?
+        sports.map(sport => {
+
+            const data =
+                HealthAIEngine
+                .analyzeSportByType(
+                    sport
+                );
+
+            return `
+
+                <b>${sport}</b>
+
+                <br><br>
+
+                Sessies:
+                ${data.sessions}
+
+                <br><br>
+
+                Gem. duur:
+                ${data.avgDuration} min
+
+                <br><br>
+
+                Gem. afstand:
+                ${data.avgDistance} km
+
+                <br><br>
+
+                Gem. hartslag:
+                ${data.avgHeartRate}
+
+                <hr>
+
+            `;
+
+        }).join("")
+        :
+        "Nog geen sportgegevens"
+    }
+
+</div>
+
+<br><br>
 
     <div class="card">
 
@@ -35447,7 +35818,64 @@ const HealthAIEngine = {
         return result;
 
     },
+analyzeSportByType(sportType)
+{
+    const health =
+        DatabaseService.cache?.healthData || {};
 
+    const exercises =
+        (health.exerciseEntries || [])
+        .filter(x => x.sport === sportType);
+
+    if(!exercises.length)
+    {
+        return null;
+    }
+
+    return {
+        sport : sportType,
+        sessions : exercises.length,
+        avgDuration :
+            Math.round(
+                exercises.reduce(
+                    (a,b) =>
+                    a + (b.duration || 0),
+                    0
+                ) / exercises.length
+            ),
+        avgDistance :
+            (
+                exercises.reduce(
+                    (a,b) =>
+                    a + (b.distance || 0),
+                    0
+                ) / exercises.length
+            ).toFixed(1),
+        avgHeartRate :
+            Math.round(
+                exercises.reduce(
+                    (a,b) =>
+                    a + (b.averageHeartRate || 0),
+                    0
+                ) / exercises.length
+            )
+    };
+},
+getExerciseSports()
+{
+    const exercises =
+        DatabaseService.cache
+        ?.healthData
+        ?.exerciseEntries || [];
+
+    return [
+        ...new Set(
+            exercises.map(
+                x => x.sport
+            )
+        )
+    ].sort();
+},
     buildPatientProfile(){
 
         const symptoms =

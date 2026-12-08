@@ -8743,6 +8743,8 @@ const aiMaturity = {
 const aiReliability =
     maturityScore + "%";
 
+
+    
 const insights =
     typeof HealthAIEngine.buildHealthInsights === "function"
         ? HealthAIEngine.buildHealthInsights()
@@ -8773,7 +8775,9 @@ class="card"
 style="
 background:#f8fafc;
 border:2px solid #dbeafe;
-">
+cursor:pointer;
+"
+onclick="renderHealthInsights()">
 
 <h2>
 ❤️ Gezondheidskaart
@@ -9035,7 +9039,7 @@ onclick="renderStressTracker()">
 <div
 class="card"
 style="cursor:pointer;"
-onclick="renderExerciseTracker()">
+onclick="renderIBDInsights()"
 
     <h2>
         🏃 Activiteiten
@@ -15266,147 +15270,7 @@ async function saveExercise()
 
     await DatabaseService.save();
 
-    renderExerciseTracker();
-}
-
-async function saveExercise()
-{
-    HealthService.ensureStructure();
-
-    DatabaseService.cache
-        .healthData
-        .exerciseEntries
-        .unshift({
-
-            id : Date.now(),
-
-            date :
-    document.getElementById(
-        "exerciseDate"
-    )?.value
-    ||
-    new Date()
-    .toISOString()
-    .split("T")[0],
-
-    time :
-    document.getElementById(
-        "exerciseTime"
-    )?.value
-    ||
-    "00:00",
-
-            sport :
-                document.getElementById(
-                    "exerciseSport"
-                ).value,
-
-            duration :
-                Number(
-                    document.getElementById(
-                        "exerciseDuration"
-                    ).value
-                ),
-
-            distance :
-                Number(
-                    document.getElementById(
-                        "exerciseDistance"
-                    ).value
-                ),
-
-            averageHeartRate :
-                Number(
-                    document.getElementById(
-                        "exerciseHeartRate"
-                    ).value
-                ),
-
-            maxHeartRate :
-    Number(
-        document.getElementById(
-            "exerciseMaxHeartRate"
-        ).value
-    ),
-
-restingHeartRate :
-    Number(
-        document.getElementById(
-            "exerciseRestingHeartRate"
-        ).value
-    ),
-
-garminTrainingLoad :
-    Number(
-        document.getElementById(
-            "exerciseTrainingLoad"
-        ).value
-    ),
-
-recoveryHours :
-    Number(
-        document.getElementById(
-            "exerciseRecoveryHours"
-        ).value
-    ),
-
-sleepScore :
-    Number(
-        document.getElementById(
-            "exerciseSleepScore"
-        ).value
-    ),
-
-bodyBattery :
-    Number(
-        document.getElementById(
-            "exerciseBodyBattery"
-        ).value
-    ),
-
-            calories :
-                Number(
-                    document.getElementById(
-                        "exerciseCalories"
-                    ).value
-                ),
-
-            intensity :
-                Number(
-                    document.getElementById(
-                        "exerciseIntensity"
-                    ).value
-                ),
-
-            notes :
-                document.getElementById(
-                    "exerciseNotes"
-                ).value
-
-        });
-
-        DatabaseService.cache
-.healthData
-.exerciseEntries
-.sort((a,b) => {
-
-    const dateA =
-        new Date(
-            `${a.date || ""} ${a.time || "00:00"}`
-        );
-
-    const dateB =
-        new Date(
-            `${b.date || ""} ${b.time || "00:00"}`
-        );
-
-    return dateB - dateA;
-
-});
-
-    await DatabaseService.save();
-
-    renderExerciseTracker();
+    renderIBDInsights();
 }
 
 async function saveMeal()
@@ -21361,6 +21225,235 @@ drawTrainingLoadChart();
 
 drawRecoveryChart();
 
+}
+
+function renderExerciseTracker()
+{
+    const snapshot =
+        HealthAIEngine.buildHealthSnapshot();
+
+    const activityStats =
+        HealthAIEngine.analyzeActivities();
+
+    const sportCorrelation =
+        HealthAIEngine.analyzeSportVsSymptoms();
+
+    const activityTrend =
+        HealthAIEngine.analyzeActivityTrends();
+
+    const recoveryStatus =
+        HealthAIEngine.calculateRecoveryStatus();
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+    <div class="page-title">
+        🏃 Activiteiten & Herstel
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="renderHealthDashboard()">
+        ⬅ Terug
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+        <h2>❤️ Herstelstatus</h2>
+
+        <br>
+
+        ${recoveryStatus}
+
+        <br><br>
+
+        🔋 Body Battery:
+        <b>${snapshot.bodyBattery ?? "-"}</b>
+
+        <br><br>
+
+        😴 Sleep Score:
+        <b>${snapshot.sleepScore ?? "-"}</b>
+
+        <br><br>
+
+        ⏳ Hersteluren:
+        <b>${snapshot.exerciseRecoveryHours ?? "-"}</b>
+
+    </div>
+
+    <br><br>
+
+    <div class="card">
+
+        <h2>🏃 Activiteitenanalyse</h2>
+
+        <br>
+
+        Sessies:
+        <b>${activityStats.sessions}</b>
+
+        <br><br>
+
+        Totale afstand:
+        <b>${activityStats.totalDistance} km</b>
+
+        <br><br>
+
+        Totale duur:
+        <b>${activityStats.totalDuration} min</b>
+
+        <br><br>
+
+        Totale calorieën:
+        <b>${activityStats.totalCalories}</b>
+
+        <br><br>
+
+        Gemiddelde hartslag:
+        <b>${activityStats.avgHeartRate} bpm</b>
+
+        <br><br>
+
+        Gemiddelde intensiteit:
+        <b>${activityStats.avgIntensity}/10</b>
+
+    </div>
+
+    <br><br>
+
+    <div class="card">
+
+        <h2>📅 Trainingsvolume</h2>
+
+        <br>
+
+        Laatste 7 dagen:
+        <b>${activityStats.weekDuration} min</b>
+
+        <br><br>
+
+        Afstand:
+        <b>${activityStats.weekDistance} km</b>
+
+        <br><br>
+
+        Calorieën:
+        <b>${activityStats.weekCalories}</b>
+
+        <hr>
+
+        Laatste 30 dagen:
+        <b>${activityStats.monthDuration} min</b>
+
+        <br><br>
+
+        Afstand:
+        <b>${activityStats.monthDistance} km</b>
+
+        <br><br>
+
+        Calorieën:
+        <b>${activityStats.monthCalories}</b>
+
+    </div>
+
+    <br><br>
+
+    <div class="card">
+
+        <h2>📊 Trendanalyse</h2>
+
+        <br>
+
+        <b>${activityTrend.trend}</b>
+
+        <br><br>
+
+        Recente belasting:
+        ${activityTrend.recentLoad}
+
+        <br><br>
+
+        Vorige belasting:
+        ${activityTrend.olderLoad}
+
+        <br><br>
+
+        Sessies laatste week:
+        ${activityTrend.recentSessions}
+
+        <br><br>
+
+        Sessies week ervoor:
+        ${activityTrend.olderSessions}
+
+    </div>
+
+    <br><br>
+
+    <div class="card">
+
+        <h2>🧠 Sport ↔ IBD Analyse</h2>
+
+        <br>
+
+        Trainingsbelasting:
+        ${sportCorrelation.trainingLoad}
+
+        <br><br>
+
+        Energie:
+        ${sportCorrelation.averageEnergy}
+
+        <br><br>
+
+        Buikpijn:
+        ${sportCorrelation.averagePain}
+
+        <br><br>
+
+        Stress:
+        ${sportCorrelation.averageStress}
+
+        <br><br>
+
+        ${sportCorrelation.interpretation}
+
+    </div>
+
+    <br><br>
+
+    <div class="card">
+
+        <h2>📈 Trainingsbelasting</h2>
+
+        <canvas
+        id="trainingLoadChart">
+        </canvas>
+
+    </div>
+
+    <br><br>
+
+    <div class="card">
+
+        <h2>❤️ Herstelgrafiek</h2>
+
+        <canvas
+        id="recoveryChart">
+        </canvas>
+
+    </div>
+
+    `;
+
+    drawTrainingLoadChart();
+
+    drawRecoveryChart();
 }
 
 function populateCountryFilter(
@@ -37478,65 +37571,6 @@ buildPersonalIBDModel(){
 }
 ,
 
-generateMedicationTasks(){
-
-    const health =
-        DatabaseService.cache
-        ?.healthData || {};
-
-    const schedules =
-        health.medicationSchedules || [];
-
-    const today =
-        new Date()
-        .toISOString()
-        .split("T")[0];
-
-    return schedules
-    .filter(
-        schedule => schedule.active
-    )
-    .flatMap(schedule =>
-
-        (schedule.times || [])
-        .map(time => ({
-
-            id :
-                "log_" +
-                Date.now() +
-                "_" +
-                time.replace(":",""),
-
-            scheduleId :
-                schedule.id,
-
-            medication :
-                schedule.medication,
-
-            dose :
-                schedule.dose,
-
-            plannedDate :
-                today,
-
-            plannedTime :
-                time,
-
-            status :
-                "planned",
-
-            actualTime :
-                null,
-
-            notes :
-                ""
-
-        }))
-    );
-
-}
-,
-
 calculateMedicationAdherence(){
 
     const logs =
@@ -38142,72 +38176,6 @@ initializeMedicationInteractions(){
         }
 
     );
-
-}
-,
-calculateMedicationAdherence(){
-
-    const logs =
-        DatabaseService.cache
-        ?.healthData
-        ?.medicationLogs || [];
-
-    const calculate = days => {
-
-        const cutoff =
-            new Date();
-
-        cutoff.setDate(
-            cutoff.getDate() - days
-        );
-
-        const subset =
-            logs.filter(log => {
-
-                const date =
-                    new Date(
-                        log.plannedDate ||
-                        log.date
-                    );
-
-                return date >= cutoff;
-
-            });
-
-        const taken =
-            subset.filter(
-                x => x.status === "taken"
-            ).length;
-
-        return subset.length
-
-            ?
-
-            Math.round(
-                (
-                    taken /
-                    subset.length
-                ) * 100
-            )
-
-            :
-
-            0;
-
-    };
-
-    return {
-
-        sevenDays :
-            calculate(7),
-
-        thirtyDays :
-            calculate(30),
-
-        ninetyDays :
-            calculate(90)
-
-    };
 
 }
 ,

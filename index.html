@@ -8744,7 +8744,9 @@ const aiReliability =
     maturityScore + "%";
 
 const insights =
-    HealthAIEngine.buildHealthInsights();
+    typeof HealthAIEngine.buildHealthInsights === "function"
+        ? HealthAIEngine.buildHealthInsights()
+        : [];
 
     console.log(
     "HTML dashboard:",
@@ -9158,6 +9160,54 @@ renderIBDInsights()
     <br><br>
 
     ${aiMaturity.score}%
+
+    <hr
+    style="
+    margin:12px 0;
+    border:none;
+    border-top:1px solid #ddd;
+    ">
+
+    <h3>
+        🧠 Inzichten
+    </h3>
+
+    ${
+        insights.length
+        ?
+        insights
+        .slice(0,5)
+        .map(item => `
+
+            <div
+            style="
+                background:white;
+                padding:8px;
+                margin-top:8px;
+                border-radius:8px;
+                border-left:4px solid #2563eb;
+                font-size:13px;
+            "
+            >
+
+                ${item.text}
+
+            </div>
+
+        `)
+        .join("")
+        :
+        `
+        <div
+        style="
+            margin-top:10px;
+            color:#666;
+        "
+        >
+            Nog onvoldoende gegevens
+        </div>
+        `
+    }
 
 </div>
 <div

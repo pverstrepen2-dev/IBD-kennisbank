@@ -14144,24 +14144,32 @@ function renderMedicationTracker()
 
     <div class="card">
 
-        <label>Medicatie</label>
-
-        <input
-        id="medName"
-        style="
-        width:100%;
-        padding:10px;
-        margin-bottom:10px;
-        ">
-<label>Werkzame stof</label>
+        <label>
+Medicatie
+</label>
 
 <input
-id="medIngredient"
-style="
-width:100%;
-padding:10px;
-margin-bottom:10px;
-">
+    id="medName"
+    oninput="updateMedicationRouteUI()"
+    style="
+    width:100%;
+    padding:10px;
+    margin-bottom:10px;
+    ">
+
+<label>
+Werkzame stof
+</label>
+
+<input
+    id="medActiveIngredient"
+    readonly
+    placeholder="Werkzame stof"
+    style="
+    width:100%;
+    padding:10px;
+    margin-bottom:10px;
+    ">
 
 <label>Categorie</label>
 
@@ -14329,80 +14337,55 @@ margin-bottom:10px;
             </option>
 
         </select>
+       
+       <div
+    id="injectionSiteContainer"
+    style="display:none;"
+>
 
-        <label>
-            Injectieplaats
-        </label>
+<label>
+💉 Injectieplaats
+</label>
 
-        <select
-        id="medInjectionSite"
-        style="
-        width:100%;
-        padding:10px;
-        margin-bottom:10px;
-        ">
+<select
+    id="medInjectionSite"
+    style="
+    width:100%;
+    padding:10px;
+    margin-bottom:10px;
+    ">
 
-            <option>
-                Linker bovenbeen
-            </option>
+    <option value="">
+        Geen injectieplaats
+    </option>
 
-            <option>
-                Rechter bovenbeen
-            </option>
+    <option value="Linker bovenbeen">
+        Linker bovenbeen
+    </option>
 
-            <option>
-                Linker buik
-            </option>
+    <option value="Rechter bovenbeen">
+        Rechter bovenbeen
+    </option>
 
-            <option>
-                Rechter buik
-            </option>
+    <option value="Linker buik">
+        Linker buik
+    </option>
 
-            <option>
-                Linker arm
-            </option>
+    <option value="Rechter buik">
+        Rechter buik
+    </option>
 
-            <option>
-                Rechter arm
-            </option>
+    <option value="Linker arm">
+        Linker arm
+    </option>
 
-        </select>
+    <option value="Rechter arm">
+        Rechter arm
+    </option>
 
-        <label>
-            Startdatum
-        </label>
+</select>
 
-        <input
-        type="date"
-        id="medStart"
-        style="
-        width:100%;
-        padding:10px;
-        margin-bottom:10px;
-        ">
-
-        <label>
-            Einddatum
-        </label>
-
-        <input
-        type="date"
-        id="medEnd"
-        style="
-        width:100%;
-        padding:10px;
-        margin-bottom:10px;
-        ">
-
-        <button
-        class="action-btn"
-        onclick="
-            saveMedication()
-        ">
-            💾 Opslaan
-        </button>
-
-    </div>
+</div>
 
     <br>
 
@@ -14470,6 +14453,84 @@ margin-bottom:10px;
     `;
 }
 
+function updateMedicationRouteUI()
+{
+    const medication =
+        document.getElementById(
+            "medName"
+        )?.value
+        ?.trim();
+
+    const info =
+        getMedicationInfo(
+            medication
+        ) || {};
+
+    const ingredient =
+        document.getElementById(
+            "medActiveIngredient"
+        );
+
+    if(ingredient)
+    {
+        ingredient.value =
+            info.activeIngredient || "";
+    }
+
+    const category =
+        document.getElementById(
+            "medCategory"
+        );
+
+    if(category)
+    {
+        category.value =
+            info.category || "";
+    }
+
+    const indication =
+        document.getElementById(
+            "medIndication"
+        );
+
+    if(indication)
+    {
+        indication.value =
+            info.indication || "";
+    }
+
+    const container =
+        document.getElementById(
+            "injectionSiteContainer"
+        );
+
+    if(container)
+    {
+        container.style.display =
+            info.route === "injectie"
+                ? "block"
+                : "none";
+    }
+}
+
+function getMedicationInfo(name){
+
+    const key =
+        Object.keys(
+            MedicationKnowledge
+        ).find(
+            med =>
+            med.toLowerCase() ===
+            String(name)
+            .trim()
+            .toLowerCase()
+        );
+
+    return key
+        ? MedicationKnowledge[key]
+        : null;
+}
+
 async function saveMedication()
 {
     HealthService.ensureStructure();
@@ -14484,7 +14545,6 @@ async function saveMedication()
         alert(
             "Geef een medicatienaam in."
         );
-
         return;
     }
 
@@ -14494,7 +14554,7 @@ async function saveMedication()
     const dose =
         document.getElementById(
             "medDose"
-        )?.value || "";
+        )?.value?.trim() || "";
 
     const startDate =
         document.getElementById(
@@ -14529,14 +14589,117 @@ async function saveMedication()
         )?.value || "";
 
     const medicationInfo =
-    getMedicationInfo(
-        medicationName
-    ) || {};
+        getMedicationInfo(
+            medicationName
+        ) || {};
+
+    //--------------------------------------------------
+    // VALIDATIE
+    //--------------------------------------------------
+
+    if(!dose)
+    {
+        alert(
+            "Dosis ontbreekt."
+        );
+        return;
+    }
+
+    if(!startDate)
+    {
+        alert(
+            "Startdatum ontbreekt."
+        );
+        return;
+    }
+
+    if(
+        endDate &&
+        new Date(endDate)
+        <
+        new Date(startDate)
+    )
+    {
+        alert(
+            "Einddatum ligt vóór startdatum."
+        );
+        return;
+    }
+
+    if(
+        dose.length > 50
+    )
+    {
+        alert(
+            "Dosis lijkt ongeldig."
+        );
+        return;
+    }
+
+    if(
+        !medicationInfo.activeIngredient
+    )
+    {
+        const proceed =
+            confirm(
+                "Medicatie niet gevonden in de kennisdatabase. Toch opslaan?"
+            );
+
+        if(!proceed)
+        {
+            return;
+        }
+    }
+
+    const duplicate =
+        DatabaseService.cache
+        .healthData
+        .medicationSchedules
+        ?.find(
+            x =>
+                x.active
+                &&
+                x.medication
+                ?.toLowerCase()
+                ===
+                medicationName
+                .toLowerCase()
+        );
+
+    if(duplicate)
+    {
+        const proceed =
+            confirm(
+                medicationName +
+                " bestaat reeds als actieve medicatie. Toch toevoegen?"
+            );
+
+        if(!proceed)
+        {
+            return;
+        }
+    }
+
+    const route =
+        medicationInfo.route ||
+        administration;
+
+    if(
+        route === "injectie"
+        &&
+        !injectionSite
+    )
+    {
+        alert(
+            "Selecteer een injectieplaats."
+        );
+        return;
+    }
 
     const finalInjectionSite =
-    medicationInfo.route === "injectie"
-        ? injectionSite
-        : "";
+        route === "injectie"
+            ? injectionSite
+            : "";
 
     const times = [
 
@@ -14551,100 +14714,99 @@ async function saveMedication()
     ].filter(Boolean);
 
     //--------------------------------------------------
-    // Oud model
+    // OUD MODEL
     //--------------------------------------------------
 
     DatabaseService.cache
-        .healthData
-        .medication
-        .unshift({
+    .healthData
+    .medication
+    .unshift({
 
-            id,
+        id,
 
-            name :
-                medicationName,
+        name :
+            medicationName,
 
-            dose,
+        dose,
 
-            start :
-                startDate,
+        start :
+            startDate,
 
-            frequency,
+        frequency,
 
-            administrationType :
-                administration,
+        administrationType :
+            route,
 
-            lastInjectionSite :
-                finalInjectionSite,
+        lastInjectionSite :
+            finalInjectionSite,
 
-            active :
-                true
+        active : true
 
-        });
+    });
 
     //--------------------------------------------------
-// Nieuw schema-model
-//--------------------------------------------------
+    // NIEUW MODEL
+    //--------------------------------------------------
 
-DatabaseService.cache
-.healthData
-.medicationSchedules
-.unshift({
+    DatabaseService.cache
+    .healthData
+    .medicationSchedules
+    .unshift({
 
-    id,
+        id,
 
-    medication :
-        medicationName,
+        medication :
+            medicationName,
 
-    ingredient :
-    medicationInfo
-    .activeIngredient || "",
+        activeIngredient :
+            medicationInfo
+            .activeIngredient || "",
 
-category :
-    medicationInfo
-    .category || "",
+        category :
+            medicationInfo
+            .category || "Onbekend",
 
-indication :
-    medicationInfo
-    .indication || "",
+        indication :
+            medicationInfo
+            .indication || "Algemeen",
 
-route :
-    medicationInfo
-    .route || "",
+        route,
 
-    prescribingDoctor :
-        document.getElementById(
-            "medDoctor"
-        )?.value || "",
+        prescribingDoctor :
+            document.getElementById(
+                "medDoctor"
+            )?.value || "",
 
-    dose,
+        dose,
 
-    frequency,
+        frequency,
 
-    scheduleType,
+        scheduleType,
 
-    administration,
+        administration :
+            route,
 
-    injectionSite,
+        injectionSite :
+            finalInjectionSite,
 
-    times,
+        times,
 
-    startDate,
+        startDate,
 
-    endDate,
+        endDate,
 
-    notes :
-        document.getElementById(
-            "medNotes"
-        )?.value || "",
+        notes :
+            document.getElementById(
+                "medNotes"
+            )?.value || "",
 
-    active : true,
+        active : true,
 
-    created :
-        new Date()
-        .toISOString()
+        created :
+            new Date()
+            .toISOString()
 
-});
+    });
 
     await DatabaseService.save();
 
@@ -40213,24 +40375,6 @@ const MedicationKnowledge = {
         effects : []
     }
 };
-
-function getMedicationInfo(name){
-
-    const key =
-        Object.keys(
-            MedicationKnowledge
-        ).find(
-            med =>
-            med.toLowerCase() ===
-            String(name)
-            .trim()
-            .toLowerCase()
-        );
-
-    return key
-        ? MedicationKnowledge[key]
-        : null;
-}
 
 const MedicationObservationEngine = {
 

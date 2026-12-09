@@ -38279,11 +38279,9 @@ calculateMedicationAdjustedFlareRisk(){
 
     };
 
-}
+},
 
-,
-
-static generateMedicationTasks() {
+generateMedicationTasks() {
 
     HealthService.ensureStructure();
 
@@ -38375,7 +38373,7 @@ static generateMedicationTasks() {
 
 },
 
-static getPendingMedicationReminders() {
+getPendingMedicationReminders() {
 
     const tasks =
         this.generateMedicationTasks();

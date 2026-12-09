@@ -14528,6 +14528,16 @@ async function saveMedication()
             "medInjectionSite"
         )?.value || "";
 
+    const medicationInfo =
+    getMedicationInfo(
+        medicationName
+    ) || {};
+
+    const finalInjectionSite =
+    medicationInfo.route === "injectie"
+        ? injectionSite
+        : "";
+
     const times = [
 
         document.getElementById(
@@ -14565,7 +14575,7 @@ async function saveMedication()
                 administration,
 
             lastInjectionSite :
-                injectionSite,
+                finalInjectionSite,
 
             active :
                 true
@@ -14587,19 +14597,20 @@ DatabaseService.cache
         medicationName,
 
     ingredient :
-        document.getElementById(
-            "medIngredient"
-        )?.value || "",
+    medicationInfo
+    .activeIngredient || "",
 
-    category :
-        document.getElementById(
-            "medCategory"
-        )?.value || "",
+category :
+    medicationInfo
+    .category || "",
 
-    indication :
-        document.getElementById(
-            "medIndication"
-        )?.value || "",
+indication :
+    medicationInfo
+    .indication || "",
+
+route :
+    medicationInfo
+    .route || "",
 
     prescribingDoctor :
         document.getElementById(
@@ -39300,7 +39311,7 @@ buildYearSummary(){
 
     const medication =
         this.buildMedicationReport();
-
+   
     const adherence =
         this.calculateMedicationAdherence();
 
@@ -40016,35 +40027,210 @@ const InjectionRotationEngine = {
 
 const MedicationKnowledge = {
 
-    Prednison : {
+    // =====================
+    // IBD
+    // =====================
 
-        effects : [
-
-            "slaapproblemen",
-
-            "stemmingswisselingen",
-
-            "angst",
-
-            "rusteloosheid"
-
-        ]
-
+    "Remsima" : {
+        activeIngredient : "Infliximab",
+        category : "Biological",
+        indication : "IBD",
+        route : "infuus",
+        effects : []
     },
 
-    Budesonide : {
+    "Inflectra" : {
+        activeIngredient : "Infliximab",
+        category : "Biological",
+        indication : "IBD",
+        route : "infuus",
+        effects : []
+    },
+
+    "Humira" : {
+        activeIngredient : "Adalimumab",
+        category : "Biological",
+        indication : "IBD",
+        route : "injectie",
+        effects : []
+    },
+
+    "Hyrimoz" : {
+        activeIngredient : "Adalimumab",
+        category : "Biological",
+        indication : "IBD",
+        route : "injectie",
+        effects : []
+    },
+
+    "Stelara" : {
+        activeIngredient : "Ustekinumab",
+        category : "Biological",
+        indication : "IBD",
+        route : "injectie",
+        effects : []
+    },
+
+    "Skyrizi" : {
+        activeIngredient : "Risankizumab",
+        category : "Biological",
+        indication : "IBD",
+        route : "injectie",
+        effects : []
+    },
+
+    "Entyvio" : {
+        activeIngredient : "Vedolizumab",
+        category : "Biological",
+        indication : "IBD",
+        route : "infuus",
+        effects : []
+    },
+
+    "Mesalazine" : {
+        activeIngredient : "Mesalazine",
+        category : "5-ASA",
+        indication : "IBD",
+        route : "tablet",
+        effects : []
+    },
+
+    "Pentasa" : {
+        activeIngredient : "Mesalazine",
+        category : "5-ASA",
+        indication : "IBD",
+        route : "tablet",
+        effects : []
+    },
+
+    "Azathioprine" : {
+        activeIngredient : "Azathioprine",
+        category : "Immunosuppressivum",
+        indication : "IBD",
+        route : "tablet",
+        effects : [
+            "misselijkheid",
+            "vermoeidheid"
+        ]
+    },
+
+    // =====================
+    // Corticosteroïden
+    // =====================
+
+    "Prednison" : {
+        activeIngredient : "Prednisolon",
+        category : "Corticosteroid",
+        indication : "IBD",
+        route : "tablet",
 
         effects : [
-
             "slaapproblemen",
-
-            "onrust"
-
+            "stemmingswisselingen",
+            "angst",
+            "rusteloosheid"
         ]
+    },
 
+    "Budesonide" : {
+        activeIngredient : "Budesonide",
+        category : "Corticosteroid",
+        indication : "IBD",
+        route : "tablet",
+
+        effects : [
+            "slaapproblemen",
+            "onrust"
+        ]
+    },
+
+    // =====================
+    // Hart
+    // =====================
+
+    "Metoprolol" : {
+        activeIngredient : "Metoprolol",
+        category : "Betablokker",
+        indication : "Hart",
+        route : "tablet",
+
+        effects : [
+            "vermoeidheid",
+            "trage hartslag"
+        ]
+    },
+
+    "Bisoprolol" : {
+        activeIngredient : "Bisoprolol",
+        category : "Betablokker",
+        indication : "Hart",
+        route : "tablet",
+
+        effects : [
+            "vermoeidheid",
+            "koude handen"
+        ]
+    },
+
+    // =====================
+    // Psychisch
+    // =====================
+
+    "Escitalopram" : {
+        activeIngredient : "Escitalopram",
+        category : "SSRI",
+        indication : "Stress",
+        route : "tablet",
+
+        effects : [
+            "slaperigheid",
+            "misselijkheid"
+        ]
+    },
+
+    "Sertraline" : {
+        activeIngredient : "Sertraline",
+        category : "SSRI",
+        indication : "Stress",
+        route : "tablet",
+
+        effects : [
+            "slaapstoornissen",
+            "misselijkheid"
+        ]
+    },
+
+    // =====================
+    // Maag
+    // =====================
+
+    "Pantoprazole" : {
+        activeIngredient : "Pantoprazole",
+        category : "PPI",
+        indication : "Maag",
+        route : "tablet",
+
+        effects : []
     }
-
 };
+
+function getMedicationInfo(name){
+
+    const key =
+        Object.keys(
+            MedicationKnowledge
+        ).find(
+            med =>
+            med.toLowerCase() ===
+            String(name)
+            .trim()
+            .toLowerCase()
+        );
+
+    return key
+        ? MedicationKnowledge[key]
+        : null;
+}
 
 const MedicationObservationEngine = {
 

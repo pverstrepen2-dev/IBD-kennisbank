@@ -14117,6 +14117,22 @@ async function deleteSleepEntry(
     renderSleepTracker();
 }
 
+const FAVORITE_MEDICATIONS = [
+
+    "Tranxene 5mg",
+    "Bisoprolol 10mg",
+    "Sevikar 25mg",
+    "Venlafaxine Retard 37,5mg",
+    "Remsima inj_120mg",
+    "Buscopan",
+    "Imodium",
+    "Pentasa 2g",
+    "Suveren 10mg",
+
+    "Andere..."
+
+];
+
 function renderMedicationTracker()
 {
     const entries =
@@ -14144,18 +14160,34 @@ function renderMedicationTracker()
 
     <div class="card">
 
-        <label>
+<label>
 Medicatie
 </label>
 
-<input
+<select
     id="medName"
-    oninput="updateMedicationRouteUI()"
+    onchange="updateMedicationRouteUI()"
     style="
     width:100%;
     padding:10px;
     margin-bottom:10px;
     ">
+
+    <option value="">
+        Kies medicatie
+    </option>
+
+    ${
+        FAVORITE_MEDICATIONS
+        .map(item => `
+            <option value="${item}">
+                ${item}
+            </option>
+        `)
+        .join("")
+    }
+
+</select>
 
 <label>
 Werkzame stof
@@ -40256,15 +40288,7 @@ const MedicationKnowledge = {
         route : "tablet",
         effects : []
     },
-
-    "Pentasa" : {
-        activeIngredient : "Mesalazine",
-        category : "5-ASA",
-        indication : "IBD",
-        route : "tablet",
-        effects : []
-    },
-
+   
     "Azathioprine" : {
         activeIngredient : "Azathioprine",
         category : "Immunosuppressivum",
@@ -40373,7 +40397,49 @@ const MedicationKnowledge = {
         route : "tablet",
 
         effects : []
-    }
+    },
+  
+"Sevikar" : {
+    activeIngredient : "Olmesartan/Amlodipine",
+    category : "Bloeddruk",
+    indication : "Hart",
+    route : "tablet"
+},
+
+"Venlafaxine" : {
+    activeIngredient : "Venlafaxine",
+    category : "SNRI",
+    indication : "Stress",
+    route : "tablet"
+},
+
+"Buscopan" : {
+    activeIngredient : "Hyoscine butylbromide",
+    category : "Spasmolyticum",
+    indication : "Buikpijn",
+    route : "tablet"
+},
+
+"Imodium" : {
+    activeIngredient : "Loperamide",
+    category : "Antidiarreemiddel",
+    indication : "Diarree",
+    route : "tablet"
+},
+
+"Pentasa" : {
+    activeIngredient : "Mesalazine",
+    category : "5-ASA",
+    indication : "IBD",
+    route : "tablet"
+},
+
+"Suveren" : {
+    activeIngredient : "Rosuvastatine",
+    category : "Statine",
+    indication : "Cholesterol",
+    route : "tablet"
+}
 };
 
 const MedicationObservationEngine = {

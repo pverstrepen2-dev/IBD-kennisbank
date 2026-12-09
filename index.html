@@ -15035,9 +15035,58 @@ window.open(
 `;
 }
 
+
+
 async function saveExercise()
 {
     HealthService.ensureStructure();
+const duration =
+    Number(
+        document.getElementById(
+            "exerciseDuration"
+        ).value || 0
+    );
+
+const avgHeartRate =
+    Number(
+        document.getElementById(
+            "exerciseHeartRate"
+        ).value || 0
+    );
+
+const maxHeartRate =
+    Number(
+        document.getElementById(
+            "exerciseMaxHeartRate"
+        ).value || 0
+    );
+
+const intensity =
+    Number(
+        document.getElementById(
+            "exerciseIntensity"
+        ).value || 0
+    );
+
+    const calculatedRecoveryHours =
+
+    Math.round(
+
+        (duration / 15)
+
+        +
+
+        (intensity * 1.25)
+
+        +
+
+        (avgHeartRate / 40)
+
+        +
+
+        (maxHeartRate / 80)
+
+    );
 
     const exerciseDate =
         document.getElementById(
@@ -15067,12 +15116,7 @@ async function saveExercise()
         document.getElementById(
             "exerciseSleepScore"
         )?.value;
-
-    const recoveryHoursValue =
-        document.getElementById(
-            "exerciseRecoveryHours"
-        )?.value;
-
+   
     DatabaseService.cache
         .healthData
         .exerciseEntries
@@ -15138,18 +15182,7 @@ async function saveExercise()
                 ),
 
             recoveryHours :
-
-                recoveryHoursValue !== ""
-
-                ?
-
-                Number(
-                    recoveryHoursValue
-                )
-
-                :
-
-                null,
+    calculatedRecoveryHours,
 
             sleepScore :
 
@@ -21356,15 +21389,7 @@ function renderExerciseTracker()
     id="exerciseSleepScore">
 
     <br><br>
-
-    Hersteluren
-
-    <br>
-
-    <input
-    type="number"
-    id="exerciseRecoveryHours">
-
+    
     <br><br>
 
     Calorieën

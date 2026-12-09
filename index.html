@@ -20101,6 +20101,15 @@ if(snapshot.stool == null)
         🏥 Gezondheidsdashboard
         </h2>
 
+<button
+class="action-btn"
+onclick="
+renderHealthScoreSettings()
+">
+
+⚙️ Score-instellingen
+</button>
+
         <div
         style="
         display:grid;
@@ -20368,6 +20377,124 @@ ${
 
 drawStoolTrendChart();
 }
+
+function renderHealthScoreSettings()
+{
+    const w =
+        getHealthScoreWeights();
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+    <div class="page-title">
+        ⚙️ Score-instellingen
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="
+        renderHealthDashboard()
+    ">
+        ⬅ Terug
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+        <label>
+            Energie-weging
+        </label>
+
+        <input
+        id="weightEnergy"
+        type="number"
+        step="0.1"
+        value="${w.energy}">
+
+        <label>
+            Slaap-weging
+        </label>
+
+        <input
+        id="weightSleep"
+        type="number"
+        step="0.1"
+        value="${w.sleep}">
+
+        <label>
+            Voeding-weging
+        </label>
+
+        <input
+        id="weightNutrition"
+        type="number"
+        step="0.1"
+        value="${w.nutrition}">
+
+        <label>
+            Stress-weging
+        </label>
+
+        <input
+        id="weightStress"
+        type="number"
+        step="0.1"
+        value="${w.stress}">
+
+        <label>
+            Buikpijn-weging
+        </label>
+
+        <input
+        id="weightAbdominalPain"
+        type="number"
+        step="0.1"
+        value="${w.abdominalPain}">
+
+        <label>
+            Gewrichtspijn-weging
+        </label>
+
+        <input
+        id="weightJointPain"
+        type="number"
+        step="0.1"
+        value="${w.jointPain}">
+
+        <label>
+            Drempel stoelgang
+        </label>
+
+        <input
+        id="weightStoolThreshold"
+        type="number"
+        value="${w.stoolThreshold}">
+
+        <label>
+            Maximale stoelgangstraf
+        </label>
+
+        <input
+        id="weightMaxStoolPenalty"
+        type="number"
+        value="${w.maxStoolPenalty}">
+
+        <br><br>
+
+        <button
+        class="action-btn"
+        onclick="
+            saveHealthScoreWeights()
+        ">
+            💾 Opslaan
+        </button>
+
+    </div>
+    `;
+}
+
 
 async function saveBloodResult()
 {
@@ -36693,6 +36820,32 @@ function calculateIBDBalanceIndex()
     );
 }
 
+function getHealthScoreWeights()
+{
+    const settings =
+        DatabaseService.cache
+        ?.healthData
+        ?.healthScoreWeights;
+
+    return settings || {
+
+        baseScore: 50,
+
+        energy: 3,
+        sleep: 2,
+        nutrition: 0.1,
+
+        stress: 2,
+        abdominalPain: 2,
+        jointPain: 1,
+
+        stoolThreshold: 4,
+        maxStoolPenalty: 8,
+
+        overtrainingBonus: 10
+    };
+}
+
 const HealthAIEngine = {
 
     analyzeNotes(){
@@ -37244,69 +37397,70 @@ calculateBalanceIndex()
     const snapshot =
         this.buildHealthSnapshot();
 
-    const missing = [];
+    const w =
+    getHealthScoreWeights();
 
-    if(snapshot.energy == null)
-        missing.push("Energie");
-
-    if(snapshot.sleep == null)
-        missing.push("Slaap");
-
-    if(snapshot.nutrition == null)
-        missing.push("Voeding");
-
-    if(snapshot.stress == null)
-        missing.push("Stress");
-
-    if(snapshot.abdominalPain == null)
-        missing.push("Buikpijn");
-
-    if(snapshot.jointPain == null)
-        missing.push("Gewrichtspijn");
-
-    if(snapshot.stool == null)
-        missing.push("Stoelgang");
-
-    if(missing.length)
-    {
-        console.warn(
-            "Ontbrekende waarden:",
-            missing
-        );
-    }
-
-    let score = 50;
+    let score =
+        w.baseScore;
 
     score +=
-        Number(snapshot.energy || 0) * 3;
+        Number(snapshot.energy || 0)
+        * w.energy;
 
     score +=
-        Number(snapshot.sleep || 0) * 2;
+        Number(snapshot.sleep || 0)
+        * w.sleep;
 
     score +=
-        Math.floor(
-            Number(snapshot.nutrition || 0) / 10
+        Number(snapshot.nutrition || 0)
+        * w.nutrition;
+
+    score -=
+        Number(snapshot.stress || 0)
+        * w.stress;
+
+    score -=
+        Number(snapshot.abdominalPain || 0)
+        * w.abdominalPain;
+
+    score -=
+        Number(snapshot.jointPain || 0)
+        * w.jointPain;
+
+    const stoolPenalty =
+        Math.min(
+            w.maxStoolPenalty,
+            Math.max(
+                0,
+                Number(snapshot.stool || 0)
+                -
+                w.stoolThreshold
+            )
         );
 
     score -=
-        Number(snapshot.stress || 0) * 3;
-
-    score -=
-        Number(snapshot.abdominalPain || 0) * 4;
-
-    score -=
-        Number(snapshot.jointPain || 0) * 2;
-
-    score -=
-        Number(snapshot.stool || 0);
+        stoolPenalty;
 
     if(
-        Number(snapshot.trainingLoad || 0) > 1000 &&
-        Number(snapshot.energy || 0) <= 3
+        Number(snapshot.trainingLoad || 0)
+        > 1000
+        &&
+        Number(snapshot.energy || 0)
+        <= 3
     )
     {
-        score += 10;
+        score +=
+            w.overtrainingBonus;
     }
+
+    console.log(
+        "Health score:",
+        {
+            score,
+            stoolPenalty,
+            snapshot
+        }
+    );
 
     return Math.max(
         0,
@@ -37315,8 +37469,7 @@ calculateBalanceIndex()
             Math.round(score)
         )
     );
-}
-,
+},
 
 getTrainingLoad(){
 

@@ -38283,7 +38283,7 @@ calculateMedicationAdjustedFlareRisk(){
 
 ,
 
-generateMedicationTasks(){
+static generateMedicationTasks() {
 
     HealthService.ensureStructure();
 
@@ -38373,8 +38373,24 @@ generateMedicationTasks(){
             x.date === today
     );
 
-}
-,
+},
+
+static getPendingMedicationReminders() {
+
+    const tasks =
+        this.generateMedicationTasks();
+
+    const now =
+        new Date();
+
+    const currentTime =
+        now.toTimeString().substring(0, 5);
+
+    return tasks.filter(task =>
+        task.status === "planned" &&
+        task.time <= currentTime
+    );
+},
 
 buildMedicationSummary(){
 

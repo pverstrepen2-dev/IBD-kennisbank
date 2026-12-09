@@ -20039,6 +20039,29 @@ function renderTimelineSummary(){
         HealthAIEngine
         .buildHealthSnapshot();
 
+    const missingFields = [];
+
+if(snapshot.energy == null)
+    missingFields.push("⚡ Energie");
+
+if(snapshot.sleep == null)
+    missingFields.push("😴 Slaap");
+
+if(snapshot.nutrition == null)
+    missingFields.push("🥗 Voeding");
+
+if(snapshot.stress == null)
+    missingFields.push("😟 Stress");
+
+if(snapshot.abdominalPain == null)
+    missingFields.push("🤕 Buikpijn");
+
+if(snapshot.jointPain == null)
+    missingFields.push("🦴 Gewrichtspijn");
+
+if(snapshot.stool == null)
+    missingFields.push("🚽 Stoelgang");
+
     const score =
         HealthAIEngine
         .calculateBalanceIndex();
@@ -20168,13 +20191,45 @@ function renderTimelineSummary(){
 
             </div>
 
-        </div>
+${
+    missingFields.length
+    ?
+    `
+    <div
+    style="
+        margin-top:10px;
+        padding:10px;
+        background:#fff7ed;
+        border-left:4px solid orange;
+        border-radius:6px;
+        color:#92400e;
+    ">
+        ⚠ Ontbrekende gegevens:
+        <br><br>
+        ${missingFields.join("<br>")}
+    </div>
+    `
+    :
+    `
+    <div
+    style="
+        margin-top:10px;
+        padding:10px;
+        background:#ecfdf5;
+        border-left:4px solid #10b981;
+        border-radius:6px;
+        color:#065f46;
+    ">
+        ✅ Alle gegevens voor de gezondheidsscore zijn beschikbaar.
+    </div>
+    `
+}
 
-        <hr>
+<hr>
 
-        <h3>
-        🔥 Flare-risico
-        </h3>
+<h3>
+🔥 Flare-risico
+</h3>
 
         ${flare.risk}
 
@@ -37184,43 +37239,74 @@ bloodRate :
 
 ,
 
-calculateBalanceIndex(){
-
+calculateBalanceIndex()
+{
     const snapshot =
         this.buildHealthSnapshot();
+
+    const missing = [];
+
+    if(snapshot.energy == null)
+        missing.push("Energie");
+
+    if(snapshot.sleep == null)
+        missing.push("Slaap");
+
+    if(snapshot.nutrition == null)
+        missing.push("Voeding");
+
+    if(snapshot.stress == null)
+        missing.push("Stress");
+
+    if(snapshot.abdominalPain == null)
+        missing.push("Buikpijn");
+
+    if(snapshot.jointPain == null)
+        missing.push("Gewrichtspijn");
+
+    if(snapshot.stool == null)
+        missing.push("Stoelgang");
+
+    if(missing.length)
+    {
+        console.warn(
+            "Ontbrekende waarden:",
+            missing
+        );
+    }
 
     let score = 50;
 
     score +=
-        snapshot.energy * 3;
+        Number(snapshot.energy || 0) * 3;
 
     score +=
-        snapshot.sleep * 2;
+        Number(snapshot.sleep || 0) * 2;
 
     score +=
         Math.floor(
-            snapshot.nutrition / 10
+            Number(snapshot.nutrition || 0) / 10
         );
 
     score -=
-        snapshot.stress * 3;
+        Number(snapshot.stress || 0) * 3;
 
     score -=
-        snapshot.abdominalPain * 4;
+        Number(snapshot.abdominalPain || 0) * 4;
 
     score -=
-        snapshot.jointPain * 2;
+        Number(snapshot.jointPain || 0) * 2;
 
     score -=
-        snapshot.stool;
+        Number(snapshot.stool || 0);
 
     if(
-    snapshot.trainingLoad > 1000
-    &&
-    snapshot.energy <= 3
-){
-    score += 10;
-}
+        Number(snapshot.trainingLoad || 0) > 1000 &&
+        Number(snapshot.energy || 0) <= 3
+    )
+    {
+        score += 10;
+    }
 
     return Math.max(
         0,
@@ -37229,9 +37315,7 @@ calculateBalanceIndex(){
             Math.round(score)
         )
     );
-
 }
-
 ,
 
 getTrainingLoad(){

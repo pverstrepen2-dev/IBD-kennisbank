@@ -8788,20 +8788,38 @@ ${
             ⏰ Medicatieherinneringen
         </h2>
 
-        ${
-            reminders
-            .map(item => `
-                <div
-                style="
-                    margin:8px 0;
-                ">
-                    💊 ${item.medication}
-                    (${item.dose})
-                    om ${item.time}
-                </div>
-            `)
-            .join("")
-        }
+        ${reminders.map(item => `
+    <div
+    style="
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        margin:8px 0;
+    ">
+        <span>
+            💊 ${item.medication}
+            (${item.dose})
+            om ${item.time}
+        </span>
+
+        <button
+        onclick="
+            deleteMedicationReminder(
+                '${item.id}'
+            )
+        "
+        style="
+            background:#dc2626;
+            color:white;
+            border:none;
+            border-radius:6px;
+            padding:4px 8px;
+            cursor:pointer;
+        ">
+            🗑
+        </button>
+    </div>
+`).join("")}
     </div>
     `
     :
@@ -9249,6 +9267,39 @@ ${
 </div>
     `;
 
+}
+
+async function deleteMedicationReminder(
+    reminderId
+)
+{
+    const proceed =
+        confirm(
+            "Deze herinnering verwijderen?"
+        );
+
+    if(!proceed)
+    {
+        return;
+    }
+
+    const logs =
+        DatabaseService.cache
+        ?.healthData
+        ?.medicationLogs || [];
+
+    DatabaseService.cache
+    .healthData
+    .medicationLogs =
+        logs.filter(
+            item =>
+                String(item.id) !==
+                String(reminderId)
+        );
+
+    await DatabaseService.save();
+
+    renderHealthDashboard();
 }
 
 function renderStoolTracker()
@@ -14609,6 +14660,22 @@ onclick="saveMedication()">
                         "⚪ Gestopt"
                     }
 
+                <br><br>
+
+<button
+class="action-btn"
+style="
+background:#dc2626;
+color:white;
+"
+onclick="
+deleteMedication(
+    ${item.id}
+)
+">
+🗑 Verwijderen
+</button>
+
                 </div>
 
             `).join("")
@@ -14625,6 +14692,52 @@ setTimeout(() =>
 }, 0);
 }
 
+async function deleteMedication(
+    medicationId
+)
+{
+    const proceed =
+        confirm(
+            "Medicatie verwijderen?"
+        );
+
+    if(!proceed)
+    {
+        return;
+    }
+
+    DatabaseService.cache
+    .healthData
+    .medication =
+        (
+            DatabaseService.cache
+            .healthData
+            .medication || []
+        )
+        .filter(
+            item =>
+                item.id !==
+                medicationId
+        );
+
+    DatabaseService.cache
+    .healthData
+    .medicationSchedules =
+        (
+            DatabaseService.cache
+            .healthData
+            .medicationSchedules || []
+        )
+        .filter(
+            item =>
+                item.id !==
+                medicationId
+        );
+
+    await DatabaseService.save();
+
+    renderMedicationTracker();
+}
 
 function toggleMedicationTimes()
 {
@@ -39050,10 +39163,15 @@ generateMedicationTasks() {
     (schedule.times || []).filter(Boolean);
 
 const dosesPerDay =
-    Number(schedule.timesPerDay || 1);
+    Number(
+        schedule.frequency || 1
+    );
 
 times =
-    times.slice(0, dosesPerDay);
+    times.slice(
+        0,
+        dosesPerDay
+    );
 
         times.forEach(time => {
 

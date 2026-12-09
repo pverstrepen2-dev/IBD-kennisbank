@@ -18837,7 +18837,7 @@ window.ClinicalInsightEngine =
 async function renderHealthTimeline(){
 
     const timeline =
-    HealthTimelineEngine.buildTimeline();
+        HealthTimelineEngine.buildTimeline();
 
     document.getElementById(
         "ccvContent"
@@ -18859,140 +18859,6 @@ async function renderHealthTimeline(){
 
     <br><br>
 
-    <div class="card">
-
-<h2>
-➕ Activiteit registreren
-</h2>
-
-<br>
-
-<input
-type="date"
-id="exerciseDate">
-
-<br><br>
-
-<input
-type="time"
-id="exerciseTime">
-
-<br><br>
-
-<select id="exerciseSport">
-
-    <option>Wandelen</option>
-    <option>Lopen</option>
-    <option>Fietsen</option>
-    <option>Padel</option>
-    <option>Tennis</option>
-    <option>Zwemmen</option>
-    <option>Fitness</option>
-    <option>Krachttraining</option>
-    <option>Yoga</option>
-    <option>Pilates</option>
-    <option>Andere</option>
-
-</select>
-
-<br><br>
-
-<input
-id="exerciseDuration"
-type="number"
-placeholder="Duur (minuten)">
-
-<br><br>
-
-<input
-id="exerciseDistance"
-type="number"
-placeholder="Afstand (km)">
-
-<br><br>
-
-<input
-id="exerciseHeartRate"
-type="number"
-placeholder="Gem. hartslag">
-
-<br><br>
-
-<input
-id="exerciseMaxHeartRate"
-type="number"
-placeholder="Max hartslag">
-
-<br><br>
-
-<input
-id="exerciseRestingHeartRate"
-type="number"
-placeholder="Rusthartslag">
-
-<br><br>
-
-<input
-id="exerciseTrainingLoad"
-type="number"
-placeholder="Garmin Training Load">
-
-<br><br>
-
-<input
-id="exerciseBodyBattery"
-type="number"
-placeholder="Body Battery">
-
-<br><br>
-
-<input
-id="exerciseSleepScore"
-type="number"
-placeholder="Sleep Score">
-
-<br><br>
-
-<input
-id="exerciseRecoveryHours"
-type="number"
-placeholder="Hersteluren">
-
-<br><br>
-
-<input
-id="exerciseCalories"
-type="number"
-placeholder="Calorieën">
-
-<br><br>
-
-<input
-id="exerciseIntensity"
-type="number"
-placeholder="Intensiteit 1-10">
-
-<br><br>
-
-<textarea
-id="exerciseNotes"
-placeholder="Notities">
-</textarea>
-
-<br><br>
-
-<button
-class="action-btn"
-onclick="saveExercise()">
-
-💾 Opslaan
-
-</button>
-
-</div>
-
-<br><br>
-
     <div id="timelineSummary"></div>
 
     <br>
@@ -19001,27 +18867,27 @@ onclick="saveExercise()">
 
     <div class="card">
 
-<h2>
-📈 Trends
-</h2>
+    <h2>
+    📈 Trends
+    </h2>
 
-<canvas
-id="healthEnergyChart">
-</canvas>
+    <canvas
+    id="healthEnergyChart">
+    </canvas>
 
-<br>
+    <br>
 
-<canvas
-id="healthStressChart">
-</canvas>
+    <canvas
+    id="healthStressChart">
+    </canvas>
 
-<br>
+    <br>
 
-<canvas
-id="stoolTrendChart">
-</canvas>
+    <canvas
+    id="stoolTrendChart">
+    </canvas>
 
-</div>
+    </div>
 
     ${
         timeline.map(item =>
@@ -21395,14 +21261,19 @@ function renderExerciseTracker()
 
     <select id="exerciseSport">
 
-        <option>Wandelen</option>
-        <option>Fietsen</option>
-        <option>Lopen</option>
-        <option>Zwemmen</option>
-        <option>Fitness</option>
-        <option>Yoga</option>
+    <option>Wandelen</option>
+    <option>Lopen</option>
+    <option>Fietsen</option>
+    <option>Padel</option>
+    <option>Tennis</option>
+    <option>Zwemmen</option>
+    <option>Fitness</option>
+    <option>Krachttraining</option>
+    <option>Yoga</option>
+    <option>Pilates</option>
+    <option>Andere</option>
 
-    </select>
+</select>
 
     <br><br>
 

@@ -14281,28 +14281,62 @@ margin-bottom:10px;
 ">
         <label>Dosis</label>
 
-        <input
-        id="medDose"
-        style="
-        width:100%;
-        padding:10px;
-        margin-bottom:10px;
-        ">
+<input
+id="medDose"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+">
 
-        <label>
-            Aantal per dag
-        </label>
+<label>
+    Startdatum
+</label>
 
-        <input
-        id="medFrequency"
-        type="number"
-        value="1"
-        style="
-        width:100%;
-        padding:10px;
-        margin-bottom:10px;
-        ">
+<input
+type="date"
+id="medStart"
+value="${
+    new Date()
+    .toISOString()
+    .split("T")[0]
+}"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+">
 
+<label>
+    Einddatum
+</label>
+
+<input
+type="date"
+id="medEnd"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+">
+
+<label>
+    Aantal per dag
+</label>
+
+<input
+id="medFrequency"
+type="number"
+value="1"
+min="1"
+max="8"
+onchange="toggleMedicationTimes()"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+">
+      
         <label>
             Frequentie
         </label>
@@ -14354,20 +14388,26 @@ margin-bottom:10px;
         padding:10px;
         margin-bottom:10px;
         ">
+      
+<div
+id="time2Container"
+style="display:none;">
 
-        <label>
-            Tijdstip 2
-        </label>
+    <label>
+        Tijdstip 2
+    </label>
 
-        <input
-        type="time"
-        id="medTime2"
-        value="20:00"
-        style="
-        width:100%;
-        padding:10px;
-        margin-bottom:10px;
-        ">
+    <input
+    type="time"
+    id="medTime2"
+    value="20:00"
+    style="
+    width:100%;
+    padding:10px;
+    margin-bottom:10px;
+    ">
+
+</div>
 
         <label>
             Toedieningsvorm
@@ -14454,14 +14494,34 @@ margin-bottom:10px;
 
 </select>
 
+<br><br>
+
 </div>
 
-    <br>
+<br><br>
 
-    <div class="card">
+<button
+class="action-btn"
+style="
+    width:100%;
+    background:#16a34a;
+    color:white;
+    font-weight:bold;
+"
+onclick="saveMedication()">
+    💾 Medicatie opslaan
+</button>
 
-        <h2>
-            Historiek
+<br><br>
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+    <h2>
+        Historiek
         </h2>
 
         <br>
@@ -14519,7 +14579,39 @@ margin-bottom:10px;
 
     </div>
 
-    `;
+   `;
+
+setTimeout(() =>
+{
+    toggleMedicationTimes();
+    updateMedicationRouteUI();
+}, 0);
+}
+
+
+function toggleMedicationTimes()
+{
+    const frequency =
+        Number(
+            document.getElementById(
+                "medFrequency"
+            )?.value || 1
+        );
+
+    const container =
+        document.getElementById(
+            "time2Container"
+        );
+
+    if(!container)
+    {
+        return;
+    }
+
+    container.style.display =
+        frequency >= 2
+        ? "block"
+        : "none";
 }
 
 function updateMedicationRouteUI()
@@ -14770,17 +14862,27 @@ async function saveMedication()
             ? injectionSite
             : "";
 
-    const times = [
+    const times = [];
 
-        document.getElementById(
-            "medTime1"
-        )?.value || "08:00",
+const time1 =
+    document.getElementById(
+        "medTime1"
+    )?.value || "08:00";
 
-        document.getElementById(
-            "medTime2"
-        )?.value || "20:00"
+const time2 =
+    document.getElementById(
+        "medTime2"
+    )?.value || "20:00";
 
-    ].filter(Boolean);
+times.push(time1);
+
+if(
+    frequency >= 2 &&
+    time2
+)
+{
+    times.push(time2);
+}
 
     //--------------------------------------------------
     // OUD MODEL
@@ -14881,6 +14983,402 @@ async function saveMedication()
 
     renderMedicationTracker();
 }
+
+function renderFoodTracker()
+{
+    const entries =
+        DatabaseService.cache
+        ?.healthData
+        ?.meals || [];
+
+    const latestMeal =
+        entries[0];
+
+    let analysisHtml = "";
+
+if(
+    latestMeal?.analysis
+){
+
+    analysisHtml = `
+
+        ⭐ Voedingsscore:
+        ${latestMeal.analysis.score}/100
+
+        <br><br>
+
+        ✅ Eiwitten:
+        ${latestMeal.analysis.proteins}
+
+        <br><br>
+
+        🥗 Groenten:
+        ${latestMeal.analysis.vegetables}
+
+        <br><br>
+
+        ☕ Cafeïne:
+        ${latestMeal.analysis.caffeine}
+
+        <br><br>
+
+        💧 Water:
+        ${latestMeal.analysis.water}
+
+    `;
+
+}
+else{
+
+    analysisHtml =
+        "Nog geen voedingsanalyse beschikbaar.";
+
+}
+
+    const foodKnowledge =
+        findRelatedKnowledge(
+            ["voeding","dieet","fodmap"],
+            {
+                Nutrition : true
+            }
+        );
+
+const foodDocuments =
+    findRelatedDocuments(
+        ["voeding","dieet","fodmap"],
+        {
+            Nutrition : true
+        }
+    );
+
+const foodWebsites =
+    findRelatedWebsites(
+        ["voeding","dieet","fodmap"],
+        {
+            Nutrition : true
+        }
+    );
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+<div class="page-title">
+
+🥗 Voeding
+
+</div>
+
+<button
+class="action-btn"
+onclick="
+renderHealthDashboard()
+"
+>
+⬅ Terug
+</button>
+
+<br><br>
+
+<div class="card">
+
+<label>
+📅 Datum voedingsdagboek
+</label>
+
+<input
+type="date"
+id="mealDate"
+value="${
+    new Date()
+    .toISOString()
+    .split("T")[0]
+}"
+style="
+width:100%;
+padding:10px;
+margin-bottom:15px;
+"
+>
+
+<label>🌅 Ontbijt</label>
+
+<textarea
+id="mealBreakfast"
+style="
+width:100%;
+height:60px;
+margin-bottom:10px;
+"
+></textarea>
+
+<label>🍽 Middagmaal</label>
+
+<textarea
+id="mealLunch"
+style="
+width:100%;
+height:60px;
+margin-bottom:10px;
+"
+></textarea>
+
+<label>🌙 Avondmaal</label>
+
+<textarea
+id="mealDinner"
+style="
+width:100%;
+height:60px;
+margin-bottom:10px;
+"
+></textarea>
+
+<label>🍎 Tussendoortje</label>
+
+<textarea
+id="mealSnack"
+style="
+width:100%;
+height:60px;
+margin-bottom:10px;
+"
+></textarea>
+
+<label>🍪 Snack</label>
+
+<textarea
+id="mealEveningSnack"
+style="
+width:100%;
+height:60px;
+margin-bottom:10px;
+"
+></textarea>
+
+<label>💧 Water</label>
+
+<select
+id="mealWater"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+">
+
+<option value="0">0 liter</option>
+<option value="0.5">0,5 liter</option>
+<option value="1">1 liter</option>
+<option value="1.5">1,5 liter</option>
+<option value="2">2 liter</option>
+<option value="2.5">2,5 liter</option>
+<option value="3">3 liter</option>
+<option value="3.5">3,5 liter</option>
+<option value="4">4 liter</option>
+
+</select>
+
+<label>📝 Opmerkingen</label>
+
+<textarea
+id="mealNotes"
+style="
+width:100%;
+height:120px;
+margin-bottom:10px;
+"
+></textarea>
+
+<button
+class="action-btn"
+onclick="
+saveMeal()
+"
+>
+💾 Opslaan
+</button>
+
+</div>
+
+<br>
+
+<div class="card">
+
+<h2>
+🤖 AI Voedingsanalyse
+</h2>
+
+<div id="nutritionAnalysis">
+
+${analysisHtml}
+
+</div>
+
+
+</div>
+
+<br>
+
+
+<div class="card">
+
+${entries.map(item => `
+
+<div
+style="
+padding:10px;
+border-bottom:1px solid #ddd;
+"
+>
+
+📅 ${
+new Date(
+    item.date || Date.now()
+).toLocaleDateString(
+    "nl-BE"
+)
+}
+
+<br><br>
+
+🌅 Ontbijt:
+${item.breakfast || "-"}
+
+<br><br>
+
+🍽 Middagmaal:
+${item.lunch || "-"}
+
+<br><br>
+
+🌙 Avondmaal:
+${item.dinner || "-"}
+
+<br><br>
+
+🍎 Tussendoortje:
+${item.snack || "-"}
+
+<br><br>
+
+🍪 Snack:
+${item.eveningSnack || "-"}
+
+<br><br>
+
+💧 Water:
+${item.water || 0}
+
+<br><br>
+
+📝
+${item.notes || ""}
+
+</div>
+
+`).join("")}
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+<h2>
+📚 Gerelateerde kennis
+</h2>
+
+${foodKnowledge.map(item => `
+
+<div
+style="
+padding:10px;
+border-bottom:1px solid #ddd;
+cursor:pointer;
+"
+onclick="
+openSearchResult(
+'knowledge',
+'${item.id}'
+)
+"
+>
+
+📚 ${item.title}
+
+</div>
+
+`).join("")}
+
+</div>
+
+<br>
+
+<div class="card">
+
+<h2>
+📄 Gerelateerde documenten
+</h2>
+
+${foodDocuments.map(item => `
+
+<div
+style="
+padding:10px;
+border-bottom:1px solid #ddd;
+cursor:pointer;
+"
+onclick="
+openSearchResult(
+'file',
+'${item.id}'
+)
+"
+>
+
+📄 ${item.title}
+
+</div>
+
+`).join("")}
+
+</div>
+
+<br>
+
+<div class="card">
+
+<h2>
+🌐 Relevante websites
+</h2>
+
+${foodWebsites.map(item => `
+
+<div
+style="
+padding:10px;
+border-bottom:1px solid #ddd;
+cursor:pointer;
+"
+onclick="
+window.open(
+'${item.url}',
+'_blank'
+)
+"
+>
+
+🌐 ${item.title || item.titel}
+
+</div>
+
+`).join("")}
+
+</div>
+
+`;
+}
+
 
 function renderFoodTracker()
 {
@@ -38343,8 +38841,14 @@ generateMedicationTasks() {
             return;
         }
 
-        const times =
-            schedule.times || [];
+        let times =
+    (schedule.times || []).filter(Boolean);
+
+const dosesPerDay =
+    Number(schedule.timesPerDay || 1);
+
+times =
+    times.slice(0, dosesPerDay);
 
         times.forEach(time => {
 

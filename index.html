@@ -20495,6 +20495,106 @@ function renderHealthScoreSettings()
     `;
 }
 
+function getHealthScoreWeights()
+{
+    return (
+        DatabaseService.cache
+        ?.healthData
+        ?.healthScoreWeights
+    ) || {
+
+        baseScore: 50,
+
+        energy: 3,
+        sleep: 2,
+        nutrition: 0.1,
+
+        stress: 2,
+        abdominalPain: 2,
+        jointPain: 1,
+
+        stoolThreshold: 4,
+        maxStoolPenalty: 8,
+
+        overtrainingBonus: 10
+    };
+}
+
+async function saveHealthScoreWeights()
+{
+    DatabaseService.cache
+        .healthData
+        .healthScoreWeights =
+    {
+        baseScore: 50,
+
+        energy:
+            Number(
+                document.getElementById(
+                    "weightEnergy"
+                ).value
+            ),
+
+        sleep:
+            Number(
+                document.getElementById(
+                    "weightSleep"
+                ).value
+            ),
+
+        nutrition:
+            Number(
+                document.getElementById(
+                    "weightNutrition"
+                ).value
+            ),
+
+        stress:
+            Number(
+                document.getElementById(
+                    "weightStress"
+                ).value
+            ),
+
+        abdominalPain:
+            Number(
+                document.getElementById(
+                    "weightAbdominalPain"
+                ).value
+            ),
+
+        jointPain:
+            Number(
+                document.getElementById(
+                    "weightJointPain"
+                ).value
+            ),
+
+        stoolThreshold:
+            Number(
+                document.getElementById(
+                    "weightStoolThreshold"
+                ).value
+            ),
+
+        maxStoolPenalty:
+            Number(
+                document.getElementById(
+                    "weightMaxStoolPenalty"
+                ).value
+            ),
+
+        overtrainingBonus: 10
+    };
+
+    await DatabaseService.save();
+
+    alert(
+        "Score-instellingen opgeslagen."
+    );
+
+    renderHealthDashboard();
+}
 
 async function saveBloodResult()
 {

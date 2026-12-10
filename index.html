@@ -5388,8 +5388,10 @@ function renderQuickCaptureFormForAssociation(
             <label>📎 Bijlage</label>
 
             <input
-                type="file"
-                id="captureAttachment"
+    type="file"
+    id="captureAttachment"
+    multiple
+>
                 accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
                 style="
                     width:100%;
@@ -5503,10 +5505,12 @@ async function saveQuickCapture()
             "captureOrganisation"
         ).value;
 
-    const file =
+    const files =
+    Array.from(
         document.getElementById(
             "captureAttachment"
-        ).files?.[0];
+        ).files || []
+    );
 
     if(!title)
     {
@@ -5520,9 +5524,10 @@ async function saveQuickCapture()
         await DatabaseService.load();
 
     const saveCapture =
-        async (
-            attachmentContent = ""
-        ) =>
+    async (
+        attachments = []
+    ) =>
+
     {
         const ai =
             enrichCaptureWithAI(
@@ -5556,14 +5561,19 @@ async function saveQuickCapture()
                 new Date()
                 .toISOString(),
 
-            attachmentName:
-                file?.name || "",
+           attachments,
 
-            attachmentType:
-                file?.type || "",
+attachmentContent :
+    attachments[0]?.content || "",
 
-            attachmentSize:
-                file?.size || 0,
+attachmentName :
+    attachments[0]?.name || "",
+
+attachmentType :
+    attachments[0]?.type || "",
+
+attachmentSize :
+    attachments[0]?.size || 0,
 
             aiCategory:
                 ai.category,
@@ -5656,36 +5666,54 @@ if(duplicate)
         );
     };
 
-    if(file)
+    if(files.length)
+{
+    const attachments = [];
+
+    for(const file of files)
     {
-        const reader =
-            new FileReader();
+        const content =
+            await new Promise(
+                resolve =>
+                {
+                    const reader =
+                        new FileReader();
 
-        reader.onload =
-            async event =>
-            {
-                console.log(
-                    "Bestand geladen"
-                );
+                    reader.onload =
+                        event =>
+                            resolve({
+                                name:
+                                    file.name,
 
-                console.log(
-                    "Base64 lengte:",
-                    event.target.result.length
-                );
+                                type:
+                                    file.type,
 
-                await saveCapture(
-                    event.target.result
-                );
-            };
+                                size:
+                                    file.size,
 
-        reader.readAsDataURL(
-            file
+                                content:
+                                    event.target.result
+                            });
+
+                    reader.readAsDataURL(
+                        file
+                    );
+                }
+            );
+
+        attachments.push(
+            content
         );
     }
-    else
-    {
-        await saveCapture();
-    }
+
+    await saveCapture(
+        attachments
+    );
+}
+else
+{
+    await saveCapture([]);
+}
 }
 
 async function openCaptureAttachment(

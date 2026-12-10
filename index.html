@@ -3306,11 +3306,11 @@ async function renderAssociationPortals()
     cursor:pointer;
     "
     onclick="
-    openAssociationPortal(
-    '${folder.id}',
-    '${folder.name}'
-    )
-    ">
+renderAssociationDocuments(
+'${folder.id}',
+'${folder.name}'
+)
+">
 
         <h2>
 
@@ -6398,9 +6398,22 @@ currentFolderIndex =
         "ccvContent"
     ).innerHTML = `
 
-        <div class="page-title">
-            📚 ${portalName}
-        </div>
+    div class="page-title">
+        📚 ${portalName}
+    </div>
+
+        <div class="card">
+    <h3>📁 ${portalName}</h3>
+
+    <div style="
+        margin-top:10px;
+        color:#666;
+    ">
+        📂 Klik op een map om de inhoud te openen.<br>
+        📄 Klik op een document om het te bekijken.<br>
+        🔍 Gebruik het zoekvak om in alle onderliggende mappen te zoeken.
+    </div>
+</div>
 <div class="card">
 
     <input
@@ -27785,11 +27798,11 @@ async function renderAssociationPortalsold()
         <div
         class="card"
         onclick="
-        openAssociationPortal(
-            '${folder.id}',
-            '${folder.name}'
-        )
-        "
+renderAssociationDocuments(
+'${folder.id}',
+'${folder.name}'
+)
+"
         style="
         cursor:pointer;
         ">

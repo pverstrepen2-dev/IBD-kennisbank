@@ -9318,6 +9318,10 @@ function markMedicationReminderTaken(
     reminderId
 )
 {
+    console.log(
+        "Klik ontvangen:",
+        reminderId
+    );
     const healthData =
         DatabaseService.cache
         ?.healthData;

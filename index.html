@@ -39641,8 +39641,13 @@ getPendingMedicationReminders() {
         now.toTimeString().substring(0, 5);
 
     return tasks.filter(task =>
-        task.status === "planned" &&
+
+        task.status === "planned"
+
+        &&
+
         task.time <= currentTime
+
     );
 },
 

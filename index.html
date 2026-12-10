@@ -8788,13 +8788,24 @@ ${
             ⏰ Medicatieherinneringen
         </h2>
 
-        ${reminders.map(item => `
+       ${reminders.map(item => `
     <div
+    id="reminder-${item.id}"
     style="
         display:flex;
         justify-content:space-between;
         align-items:center;
         margin:8px 0;
+        padding:10px;
+        border-radius:8px;
+        background:white;
+        cursor:pointer;
+        transition:all .3s ease;
+    "
+    onclick="
+        markMedicationReminderTaken(
+            '${item.id}'
+        )
     ">
         <span>
             💊 ${item.medication}
@@ -8804,9 +8815,10 @@ ${
 
         <button
         onclick="
+            event.stopPropagation();
             deleteMedicationReminder(
                 '${item.id}'
-            )
+            );
         "
         style="
             background:#dc2626;
@@ -14690,6 +14702,107 @@ setTimeout(() =>
     toggleMedicationTimes();
     updateMedicationRouteUI();
 }, 0);
+}
+
+function markMedicationReminderTaken(
+    reminderId
+)
+{
+    const db =
+        DatabaseService.cache;
+
+    if(
+        !db ||
+        !db.healthData
+    )
+    {
+        return;
+    }
+
+    const reminder =
+        (
+            db.healthData
+            .medicationReminders || []
+        )
+        .find(
+            r => r.id === reminderId
+        );
+
+    if(!reminder)
+    {
+        return;
+    }
+
+    db.healthData.medicationLogs =
+        db.healthData.medicationLogs || [];
+
+    db.healthData.medicationLogs.push(
+{
+    medication :
+        reminder.medication,
+
+    dose :
+        reminder.dose,
+
+    plannedTime :
+        reminder.time,
+
+    takenAt :
+        new Date().toISOString(),
+
+    source :
+        "reminder-click",
+
+    adherence :
+        true,
+
+    confirmed :
+        true,
+
+    category :
+        "medication"
+});
+
+    DatabaseService.save();
+
+    const row =
+        document.getElementById(
+            `reminder-${reminderId}`
+        );
+
+    if(row)
+    {
+        row.style.background =
+            "#dcfce7";
+
+        row.style.border =
+            "2px solid #16a34a";
+
+        row.innerHTML =
+            `
+            <span>
+                ✅
+                ${reminder.medication}
+                geregistreerd
+            </span>
+            `;
+    }
+
+    setTimeout(
+        () =>
+        {
+            const element =
+                document.getElementById(
+                    `reminder-${reminderId}`
+                );
+
+            if(element)
+            {
+                element.remove();
+            }
+        },
+        5000
+    );
 }
 
 async function deleteMedication(

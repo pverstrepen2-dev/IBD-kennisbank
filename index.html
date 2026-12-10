@@ -14311,6 +14311,11 @@ function renderMedicationTracker()
         ?.healthData
         ?.medication || [];
 
+const medicationLogs =
+    DatabaseService.cache
+    ?.healthData
+    ?.medicationLogs || [];
+
     document.getElementById(
         "ccvContent"
     ).innerHTML = `
@@ -14765,6 +14770,52 @@ deleteMedication(
         }
 
     </div>
+    <div class="card">
+
+<h2>
+📋 Medicatie-innames
+</h2>
+
+${
+    medicationLogs
+        .filter(
+            x => x.status === "taken"
+        )
+        .sort(
+            (a,b) =>
+                new Date(b.takenAt)
+                -
+                new Date(a.takenAt)
+        )
+        .map(log => `
+            <div
+            style="
+                padding:10px;
+                border-bottom:1px solid #ddd;
+            ">
+
+                ✅ ${log.medication}
+
+                <br><br>
+
+                💊 ${log.dose}
+
+                <br><br>
+
+                🕒 ${
+                    new Date(
+                        log.takenAt
+                    ).toLocaleString(
+                        "nl-BE"
+                    )
+                }
+
+            </div>
+        `)
+        .join("")
+}
+
+</div>
 
    `;
 

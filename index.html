@@ -211,6 +211,18 @@ body{
 
     }
 
+.dashboard-impact-container{
+    margin-top:20px;
+    text-align:center;
+}
+
+.dashboard-impact-image{
+    width:100%;
+    max-width:900px;
+    border-radius:12px;
+    box-shadow:0 4px 12px rgba(0,0,0,0.15);
+}
+
 }
 
 </style>
@@ -5387,18 +5399,17 @@ function renderQuickCaptureFormForAssociation(
 
             <label>📎 Bijlage</label>
 
-            <input
+           <input
     type="file"
     id="captureAttachment"
     multiple
+    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+    style="
+        width:100%;
+        padding:10px;
+        margin-bottom:10px;
+    "
 >
-                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
-                style="
-                    width:100%;
-                    padding:10px;
-                    margin-bottom:10px;
-                "
-            >
 
             <div
                 id="captureAttachmentInfo"
@@ -8329,29 +8340,42 @@ console.log(
     "DATABASE KEYS",
     Object.keys(db)
 );
-        document.getElementById(
-            "ccvContent"
-        ).innerHTML = `
+       document.getElementById(
+    "ccvContent"
+).innerHTML = `
 
-            <div class="page-title">
+    <div class="page-title">
+        Dashboard
+    </div>
 
-                Dashboard
+    <div class="card">
+        ✅ Database geladen
+        <br><br>
+        Records:
+        <b>${records}</b>
+    </div>
 
-            </div>
+    <div class="card">
+        <h3>🌍 Multidimensionale impact van IBD</h3>
 
-            <div class="card">
+        <div class="dashboard-impact-container">
+            <a href="Multi_dimen_impact_IBD.jpg" target="_blank">
+                <img
+                    src="Multi_dimen_impact_IBD.jpg"
+                    alt="Multidimensionale impact van IBD"
+                    class="dashboard-impact-image"
+                >
+            </a>
+        </div>
 
-                ✅ Database geladen
+        <p style="margin-top:15px;">
+            Deze illustratie toont de brede impact van IBD op
+            symptomen, behandelingen, werk, mentale gezondheid,
+            relaties, voeding, beweging en levenskwaliteit.
+        </p>
+    </div>
 
-                <br><br>
-
-                Records:
-
-                <b>${records}</b>
-
-            </div>
-
-        `;
+`;
 
     }
     catch(error){

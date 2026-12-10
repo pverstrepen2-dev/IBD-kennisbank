@@ -9319,21 +9319,24 @@ function markMedicationReminderTaken(
 )
 {
     console.log(
-        "Klik ontvangen:",
+        "Reminder aangeklikt:",
         reminderId
     );
+
     const healthData =
         DatabaseService.cache
         ?.healthData;
 
-    if(!healthData)
+    if(
+        !healthData ||
+        !healthData.medicationLogs
+    )
     {
         return;
     }
 
     const log =
-        healthData.medicationLogs
-        ?.find(
+        healthData.medicationLogs.find(
             item =>
                 String(item.id) ===
                 String(reminderId)
@@ -9341,6 +9344,10 @@ function markMedicationReminderTaken(
 
     if(!log)
     {
+        console.warn(
+            "Log niet gevonden:",
+            reminderId
+        );
         return;
     }
 
@@ -9371,15 +9378,16 @@ function markMedicationReminderTaken(
         `;
     }
 
-    setTimeout(
-        () =>
-        {
-            row?.remove();
-        },
-        5000
+    setTimeout(() =>
+    {
+        row?.remove();
+    }, 5000);
+
+    console.log(
+        "Medicatie bevestigd:",
+        log
     );
 }
-
 
 function renderStoolTracker()
 {
@@ -14769,107 +14777,6 @@ setTimeout(() =>
     toggleMedicationTimes();
     updateMedicationRouteUI();
 }, 0);
-}
-
-function markMedicationReminderTaken(
-    reminderId
-)
-{
-    const db =
-        DatabaseService.cache;
-
-    if(
-        !db ||
-        !db.healthData
-    )
-    {
-        return;
-    }
-
-    const reminder =
-        (
-            db.healthData
-            .medicationReminders || []
-        )
-        .find(
-            r => r.id === reminderId
-        );
-
-    if(!reminder)
-    {
-        return;
-    }
-
-    db.healthData.medicationLogs =
-        db.healthData.medicationLogs || [];
-
-    db.healthData.medicationLogs.push(
-{
-    medication :
-        reminder.medication,
-
-    dose :
-        reminder.dose,
-
-    plannedTime :
-        reminder.time,
-
-    takenAt :
-        new Date().toISOString(),
-
-    source :
-        "reminder-click",
-
-    adherence :
-        true,
-
-    confirmed :
-        true,
-
-    category :
-        "medication"
-});
-
-    DatabaseService.save();
-
-    const row =
-        document.getElementById(
-            `reminder-${reminderId}`
-        );
-
-    if(row)
-    {
-        row.style.background =
-            "#dcfce7";
-
-        row.style.border =
-            "2px solid #16a34a";
-
-        row.innerHTML =
-            `
-            <span>
-                ✅
-                ${reminder.medication}
-                geregistreerd
-            </span>
-            `;
-    }
-
-    setTimeout(
-        () =>
-        {
-            const element =
-                document.getElementById(
-                    `reminder-${reminderId}`
-                );
-
-            if(element)
-            {
-                element.remove();
-            }
-        },
-        5000
-    );
 }
 
 async function deleteMedication(

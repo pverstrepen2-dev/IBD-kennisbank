@@ -3229,31 +3229,41 @@ async function getFolderByPath(
 
 }
 
-async function loadAssociationFolders() {
+async function loadAssociationFolders(){
 
-    const token = await getAccessToken();
+    const kennisbankFolder =
+        await getFolderByPath(
+            "Kennisbank"
+        );
 
-    const response = await fetch(
-        "https://graph.microsoft.com/v1.0/me/drive/root/children",
-        {
-            headers:{
-                Authorization:"Bearer " + token
+    if(!kennisbankFolder){
+        console.error(
+            "Kennisbank niet gevonden"
+        );
+        return [];
+    }
+
+    const token =
+        await getAccessToken();
+
+    const response =
+        await fetch(
+            `https://graph.microsoft.com/v1.0/me/drive/items/${kennisbankFolder.id}/children`,
+            {
+                headers:{
+                    Authorization:
+                        "Bearer " + token
+                }
             }
-        }
-    );
+        );
 
-    const data = await response.json();
+    const data =
+        await response.json();
 
     associationPortals =
         (data.value || [])
-        .filter(item => item.folder)
-        .filter(item =>
-
-            item.name !== "Documenten" &&
-            item.name !== "Kennisbank" &&
-            item.name !== "Admin_CCV" &&
-            item.name !== "Kasboek"
-
+        .filter(
+            item => item.folder
         );
 
     return associationPortals;
@@ -3310,7 +3320,8 @@ async function renderAssociationPortals()
 
         <br>
 
-        Open kennisportaal
+       
+    📁 ${folder.childCount || 0} items
 
     </div>
 
@@ -6121,11 +6132,10 @@ async function renderPDFViewer(
     await renderPage(1);
 }
 
-async function renderAssociationDocuments(
+async function buildFolderIndex(
     folderId,
-    portalName
-)
-{
+    path = ""
+){
     const token =
         await getAccessToken();
 
@@ -6135,7 +6145,7 @@ async function renderAssociationDocuments(
             {
                 headers:{
                     Authorization:
-                    "Bearer " + token
+                        "Bearer " + token
                 }
             }
         );
@@ -6143,45 +6153,294 @@ async function renderAssociationDocuments(
     const data =
         await response.json();
 
+    let results = [];
+
+    for(const item of data.value || [])
+    {
+        const fullPath =
+            path
+            ? `${path}/${item.name}`
+            : item.name;
+
+        results.push({
+            id : item.id,
+            name : item.name,
+            path : fullPath,
+            isFolder : !!item.folder,
+            item
+        });
+
+        if(item.folder)
+        {
+            const children =
+                await buildFolderIndex(
+                    item.id,
+                    fullPath
+                );
+
+            results.push(
+                ...children
+            );
+        }
+    }
+
+    return results;
+}
+
+async function renderFolderTree(
+    folderId,
+    folderName,
+    level = 0
+){
+    const token =
+        await getAccessToken();
+
+    const response =
+        await fetch(
+            `https://graph.microsoft.com/v1.0/me/drive/items/${folderId}/children`,
+            {
+                headers:{
+                    Authorization:
+                        "Bearer " + token
+                }
+            }
+        );
+
+    const data =
+        await response.json();
+
+    let html = "";
+
+    for(const item of data.value || [])
+    {
+        const indent =
+            level * 25;
+
+        if(item.folder)
+        {
+            html += `
+                <div
+                    style="
+                        margin-left:${indent}px;
+                        padding:8px;
+                        cursor:pointer;
+                        font-weight:bold;
+                    "
+                    onclick="
+                        toggleFolder('${item.id}')
+                    "
+                >
+                    📁 ${item.name}
+                </div>
+
+                <div
+                    id="folder_${item.id}"
+                    style="
+                        display:none;
+                    "
+                ></div>
+            `;
+        }
+        else
+        {
+            html += `
+                <div
+                    style="
+                        margin-left:${indent}px;
+                        padding:6px;
+                    "
+                >
+                    📄
+                    <span
+                        style="
+                            cursor:pointer;
+                            color:#2563eb;
+                        "
+                        onclick="
+                            openFile('${item.id}')
+                        "
+                    >
+                        ${item.name}
+                    </span>
+                </div>
+            `;
+        }
+    }
+
+    return html;
+}
+
+async function toggleFolder(
+    folderId
+){
+    const container =
+        document.getElementById(
+            `folder_${folderId}`
+        );
+
+    if(!container)
+    {
+        return;
+    }
+
+    if(
+        container.innerHTML.trim()
+    )
+    {
+        container.style.display =
+            container.style.display === "none"
+            ? "block"
+            : "none";
+
+        return;
+    }
+
+    container.innerHTML =
+        await renderFolderTree(
+            folderId,
+            ""
+        );
+
+    container.style.display =
+        "block";
+}
+
+function searchFolderTree(
+    query
+){
+    query =
+        query.toLowerCase().trim();
+
+    const container =
+        document.getElementById(
+            "folderSearchResults"
+        );
+
+    if(!query)
+    {
+        container.style.display =
+            "none";
+
+        return;
+    }
+
+    const results =
+        currentFolderIndex
+        .filter(item =>
+            item.name
+            .toLowerCase()
+            .includes(query)
+            ||
+            item.path
+            .toLowerCase()
+            .includes(query)
+        )
+        .slice(0,100);
+
+    container.style.display =
+        "block";
+
+    container.innerHTML =
+        `
+        <div class="card">
+
+            <h3>
+                🔍 Zoekresultaten
+            </h3>
+
+            ${results.map(item => `
+                <div
+                    style="
+                        padding:8px;
+                        border-bottom:
+                        1px solid #eee;
+                    "
+                >
+                    ${
+                        item.isFolder
+                        ? "📁"
+                        : "📄"
+                    }
+
+                    ${item.name}
+
+                    <br>
+
+                    <small>
+                        ${item.path}
+                    </small>
+
+                </div>
+            `).join("")}
+
+        </div>
+        `;
+}
+
+async function renderAssociationDocuments(
+    folderId,
+    portalName
+)
+{
+
+currentFolderIndex =
+    await buildFolderIndex(
+        folderId
+    );
+
+    const tree =
+        await renderFolderTree(
+            folderId,
+            portalName
+        );
+
     document.getElementById(
         "ccvContent"
     ).innerHTML = `
 
-    <div class="page-title">
+        <div class="page-title">
+            📚 ${portalName}
+        </div>
+<div class="card">
 
-        📄 ${portalName}
+    <input
+        id="folderSearch"
+        placeholder="Zoek in documenten en mappen..."
+        style="
+            width:100%;
+            padding:12px;
+            margin-bottom:10px;
+        "
+        oninput="
+            searchFolderTree(this.value)
+        "
+    >
 
-    </div>
+</div>
+        <button
+            class="action-btn"
+            onclick="
+                openAssociationPortal(
+                    '${folderId}',
+                    '${portalName}'
+                )
+            "
+        >
+            ⬅ Terug
+        </button>
 
-    ${data.value.map(item => `
+        <br><br>
 
         <div
-        class="card"
-        style="
-        margin-bottom:10px;
-        ">
+    id="folderSearchResults"
+    style="display:none;"
+></div>
 
-            ${item.folder
-                ? "📁"
-                : "📄"}
+        <div class="card">
 
-            <span
-style="
-cursor:pointer;
-"
-onclick="
-openFile(
-'${item.id}'
-)
-">
-
-${item.name}
-
-</span>
+            ${tree}
 
         </div>
-
-    `).join("")}
 
     `;
 }

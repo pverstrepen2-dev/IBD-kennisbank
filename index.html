@@ -9314,7 +9314,7 @@ async function deleteMedicationReminder(
     renderHealthDashboard();
 }
 
-function markMedicationReminderTaken(
+async function markMedicationReminderTaken(
     reminderId
 )
 {
@@ -9344,10 +9344,6 @@ function markMedicationReminderTaken(
 
     if(!log)
     {
-        console.warn(
-            "Log niet gevonden:",
-            reminderId
-        );
         return;
     }
 
@@ -9356,37 +9352,9 @@ function markMedicationReminderTaken(
     log.takenAt =
         new Date().toISOString();
 
-    DatabaseService.save();
+    await DatabaseService.save();
 
-    const row =
-        document.getElementById(
-            `reminder-${reminderId}`
-        );
-
-    if(row)
-    {
-        row.style.background =
-            "#dcfce7";
-
-        row.style.border =
-            "2px solid #16a34a";
-
-        row.innerHTML =
-        `
-        ✅ ${log.medication}
-        ingenomen
-        `;
-    }
-
-    setTimeout(() =>
-    {
-        row?.remove();
-    }, 5000);
-
-    console.log(
-        "Medicatie bevestigd:",
-        log
-    );
+    renderHealthDashboard();
 }
 
 function renderStoolTracker()

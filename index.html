@@ -38565,7 +38565,10 @@ const urgencyRate =
     ?
     (
         recentStools.filter(
-            x => x.urgency === "ja"
+            x =>
+                Number(
+                    x.urgency || 0
+                ) >= 3
         ).length
         /
         recentStools.length
@@ -38592,6 +38595,34 @@ const bloodRate =
     (
         recentStools.filter(
             x => x.blood === "ja"
+        ).length
+        /
+        recentStools.length
+    ) * 100
+    :
+    0;
+
+const tenesmusRate =
+    recentStools.length
+    ?
+    (
+        recentStools.filter(
+            x => Number(x.tenesmus || 0) > 0
+        ).length
+        /
+        recentStools.length
+    ) * 100
+    :
+    0;
+
+const accidentRate =
+    recentStools.length
+    ?
+    (
+        recentStools.filter(
+            x =>
+                x.accident &&
+                x.accident !== "none"
         ).length
         /
         recentStools.length
@@ -38640,6 +38671,16 @@ nightRate :
 bloodRate :
     Math.round(
         bloodRate
+    ),
+
+tenesmusRate :
+    Math.round(
+        tenesmusRate
+    ),
+
+accidentRate :
+    Math.round(
+        accidentRate
     ),
 
         abdominalPain :
@@ -38703,9 +38744,7 @@ bloodRate :
 
     };
 
-}
-
-,
+},
 
 calculateBalanceIndex()
 {

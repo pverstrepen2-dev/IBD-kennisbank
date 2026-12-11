@@ -9711,7 +9711,7 @@ een arts of hulpverlener.
         <div
         class="card"
         style="cursor:pointer;"
-        onclick="renderHealthTimeline()">
+        onclick="renderHealthTimelineOverview()"
             <h2>
                 📅 Gezondheidstijdlijn
             </h2>
@@ -21279,6 +21279,422 @@ const ClinicalInsightEngine = {
 
 window.ClinicalInsightEngine =
     ClinicalInsightEngine;
+
+function renderHealthOverview()
+{
+    const snapshot =
+        HealthAIEngine
+        .buildHealthSnapshot();
+
+    const insights =
+        HealthAIEngine
+        .buildHealthInsights();
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+    
+    <div class="page-title">
+        ❤️ Gezondheidsoverzicht
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="
+        renderHealthDashboard()
+    ">
+        ⬅ Terug
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+        <h2>
+        📅 Periode
+        </h2>
+
+        <br>
+
+        <select
+        id="timelinePeriod"
+        onchange="
+            renderHealthOverview()
+        "
+        style="
+            width:100%;
+            padding:10px;
+        ">
+
+            <option value="30">
+                30 dagen
+            </option>
+
+            <option value="90">
+                3 maanden
+            </option>
+
+            <option value="180">
+                6 maanden
+            </option>
+
+            <option value="365">
+                1 jaar
+            </option>
+
+        </select>
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h2>
+            🤖 AI Samenvatting
+        </h2>
+
+        <br>
+
+        ${
+            insights
+            .slice(0,5)
+            .map(i => `
+                <div
+                style="
+                    margin:8px 0;
+                    padding:10px;
+                    background:#f8fafc;
+                    border-left:4px solid #2563eb;
+                ">
+                    ${i.text}
+                </div>
+            `)
+            .join("")
+        }
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h2>
+            🚽 Darmactiviteit
+        </h2>
+
+        <details>
+
+            <summary>
+                Bekijk
+            </summary>
+
+            Bristol:
+            ${snapshot.averageBristol}
+
+            <br>
+
+            Urgentie:
+            ${snapshot.urgencyRate}%
+
+            <br>
+
+            Nacht:
+            ${snapshot.nightRate}%
+
+            <br>
+
+            Bloed:
+            ${snapshot.bloodRate}%
+
+        </details>
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h2>
+            ⚡ Welzijn
+        </h2>
+
+        <details>
+
+            <summary>
+                Bekijk
+            </summary>
+
+            Energie:
+            ${snapshot.energy}
+
+            <br>
+
+            Stress:
+            ${snapshot.stress}
+
+            <br>
+
+            Slaap:
+            ${snapshot.sleep}
+
+        </details>
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h2>
+            🧠 Mentale gezondheid
+        </h2>
+
+        <details>
+
+            <summary>
+                Bekijk
+            </summary>
+
+            Bekijk WHO-5
+            en GAD7 gegevens.
+
+        </details>
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h2>
+            💊 Medicatie
+        </h2>
+
+        <details>
+
+            <summary>
+                Bekijk
+            </summary>
+
+            Therapie-
+            en effectanalyse
+
+        </details>
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h2>
+            📈 Maandelijkse trends
+        </h2>
+
+        <button
+        class="action-btn"
+        onclick="
+            renderTrendAnalysis()
+        ">
+
+            Open trends
+
+        </button>
+
+    </div>
+
+    <br>
+
+    <div class="card">
+
+        <h2>
+            📜 Volledige tijdlijn
+        </h2>
+
+        <button
+        class="action-btn"
+        onclick="
+            renderHealthTimeline()
+        ">
+
+            Open tijdlijn
+
+        </button>
+
+    </div>
+    `;
+}
+
+function renderHealthTimelineOverview()
+{
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const allEvents = [];
+
+    [
+        ...(health.stoolEntries || []),
+        ...(health.sleepEntries || []),
+        ...(health.stressEntries || []),
+        ...(health.energyEntries || []),
+        ...(health.abdominalPainEntries || []),
+        ...(health.mentalHealthAssessments || []),
+        ...(health.bloodResults || []),
+        ...(health.medicationLogs || []),
+        ...(health.exerciseEntries || [])
+    ]
+    .forEach(item =>
+    {
+        allEvents.push(item);
+    });
+
+    const grouped =
+        groupTimelineByMonth(
+            allEvents
+        );
+
+    const months =
+        Object.keys(grouped)
+        .sort()
+        .reverse();
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+    <div class="page-title">
+
+        ❤️ Gezondheidsoverzicht
+
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="
+        renderHealthDashboard()
+    ">
+
+        ⬅ Terug
+
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+        <h2>
+        🤖 AI Samenvatting
+        </h2>
+
+        <br>
+
+        ${
+            HealthAIEngine
+            .buildHealthInsights()
+            .slice(0,10)
+            .map(x =>
+                `<div>${x.text}</div>`
+            )
+            .join("<br>")
+        }
+
+    </div>
+
+    <br>
+
+    <h2>
+        📅 Maandelijkse overzichten
+    </h2>
+
+    <br>
+
+    ${
+        months.map(month =>
+        {
+            const items =
+                grouped[month];
+
+            return `
+            <details
+            style="
+                margin-bottom:15px;
+            ">
+
+                <summary
+                style="
+                    cursor:pointer;
+                    font-weight:bold;
+                ">
+
+                    📅 ${month}
+                    (${items.length}
+                    registraties)
+
+                </summary>
+
+                <br>
+
+                🚽 Stoelgang:
+                ${
+                    items.filter(
+                        x =>
+                            x.bristol !==
+                            undefined
+                    ).length
+                }
+
+                <br>
+
+                😟 Stress:
+                ${
+                    items.filter(
+                        x =>
+                            x.level !==
+                            undefined
+                    ).length
+                }
+
+                <br>
+
+                💊 Medicatie:
+                ${
+                    items.filter(
+                        x =>
+                            x.medication
+                    ).length
+                }
+
+                <br>
+
+                🩸 Bloed:
+                ${
+                    items.filter(
+                        x =>
+                            x.values
+                    ).length
+                }
+
+                <br><br>
+
+                <button
+                class="action-btn"
+                onclick="
+                    renderHealthTimeline()
+                ">
+
+                    📜 Details
+
+                </button>
+
+            </details>
+            `;
+        }).join("")
+    }
+
+    `;
+}
 
 async function renderHealthTimeline(){
 
@@ -42564,6 +42980,40 @@ const StoolDashboardEngine = {
                 x.date.startsWith(today)
             );
 
+function groupTimelineByMonth(entries)
+{
+    const grouped = {};
+
+    entries.forEach(entry =>
+    {
+        const date =
+            entry.date ||
+            entry.created;
+
+        if(!date)
+        {
+            return;
+        }
+
+        const d =
+            new Date(date);
+
+        const key =
+            d.getFullYear()
+            +
+            "-"
+            +
+            String(
+                d.getMonth() + 1
+            ).padStart(2,"0");
+
+        grouped[key] ||= [];
+
+        grouped[key].push(entry);
+    });
+
+    return grouped;
+}
     },
 
     getWeek(){

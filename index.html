@@ -39622,6 +39622,27 @@ buildMonthlySummary(
             x => x.medication
         );
 
+    const sleep =
+    items.filter(
+        x =>
+            x.hours !== undefined
+    );
+
+const energy =
+    items.filter(
+        x =>
+            x.level !== undefined &&
+            x.level <= 10 &&
+            x.hours === undefined &&
+            x.bristol === undefined
+    );
+
+const exercise =
+    items.filter(
+        x =>
+            x.sport !== undefined
+    );
+
     if(stools.length)
     {
         const avgBristol =
@@ -39655,12 +39676,42 @@ buildMonthlySummary(
             ).length;
 
         if(urgent)
-        {
-            summary.push(
-                `🚨 ${urgent} urgente episodes`
-            );
-        }
-    }
+{
+    summary.push(
+        `🚨 ${urgent} urgente episodes`
+    );
+}
+
+const accidents =
+    stools.filter(
+        x =>
+            x.accident &&
+            x.accident !== "none"
+    ).length;
+
+if(accidents)
+{
+    summary.push(
+        `💧 ${accidents} ongevallen`
+    );
+}
+
+const tenesmus =
+    stools.filter(
+        x =>
+            Number(
+                x.tenesmus || 0
+            ) > 0
+    ).length;
+
+if(tenesmus)
+{
+    summary.push(
+        `⚠️ ${tenesmus} episodes valse aandrang`
+    );
+}
+
+}
 
     if(stress.length)
     {
@@ -39683,12 +39734,110 @@ buildMonthlySummary(
         );
     }
 
+    if(sleep.length)
+{
+    const avgSleep =
+        (
+            sleep.reduce(
+                (t,x) =>
+                    t +
+                    Number(
+                        x.hours || 0
+                    ),
+                0
+            )
+            /
+            sleep.length
+        ).toFixed(1);
+
+    summary.push(
+        `😴 Gem. slaap ${avgSleep} uur`
+    );
+}
+if(energy.length)
+{
+    const avgEnergy =
+        (
+            energy.reduce(
+                (t,x) =>
+                    t +
+                    Number(
+                        x.level || 0
+                    ),
+                0
+            )
+            /
+            energy.length
+        ).toFixed(1);
+
+    summary.push(
+        `⚡ Gem. energie ${avgEnergy}`
+    );
+}
+if(exercise.length)
+{
+    const totalDuration =
+        exercise.reduce(
+            (t,x) =>
+                t +
+                Number(
+                    x.duration || 0
+                ),
+            0
+        );
+
+    const totalDistance =
+        exercise.reduce(
+            (t,x) =>
+                t +
+                Number(
+                    x.distance || 0
+                ),
+            0
+        );
+
+    summary.push(
+        `🏃 ${exercise.length} activiteiten`
+    );
+
+    summary.push(
+        `⏱ ${Math.round(totalDuration)} minuten`
+    );
+
+    summary.push(
+        `📏 ${totalDistance.toFixed(1)} km`
+    );
+}
+
     if(medication.length)
+{
+    const taken =
+        medication.filter(
+            x =>
+                x.status === "taken"
+        ).length;
+
+    const missed =
+        medication.filter(
+            x =>
+                x.status === "missed"
+        ).length;
+
+    summary.push(
+        `💊 ${medication.length} medicatiemomenten`
+    );
+
+    summary.push(
+        `✅ ${taken} ingenomen`
+    );
+
+    if(missed > 0)
     {
         summary.push(
-            `💊 ${medication.length} medicatiemomenten`
+            `⚠️ ${missed} gemist`
         );
     }
+}
 
     return summary;
 },

@@ -9619,33 +9619,62 @@ async function deleteMedicationReminder(
     reminderId
 )
 {
-    const proceed =
-        confirm(
+    if(
+        !confirm(
             "Deze herinnering verwijderen?"
-        );
-
-    if(!proceed)
+        )
+    )
     {
         return;
     }
 
-    const logs =
-        DatabaseService.cache
-        ?.healthData
-        ?.medicationLogs || [];
+    const reminders =
+        HealthAIEngine.getPendingMedicationReminders();
 
-    DatabaseService.cache
-    .healthData
-    .medicationLogs =
-        logs.filter(
-            item =>
-                String(item.id) !==
+    const reminder =
+        reminders.find(
+            r =>
+                String(r.id) ===
                 String(reminderId)
         );
 
+    if(!reminder)
+    {
+        alert(
+            "Herinnering niet gevonden"
+        );
+        return;
+    }
+
+    const scheduleId =
+        reminder.scheduleId ||
+        reminder.schedule?.id;
+
+    if(!scheduleId)
+    {
+        console.error(
+            "Geen scheduleId gevonden",
+            reminder
+        );
+        return;
+    }
+
+    DatabaseService.cache
+        .healthData
+        .medicationSchedules =
+            (
+                DatabaseService.cache
+                .healthData
+                .medicationSchedules || []
+            ).filter(
+                item =>
+                    String(item.id) !==
+                    String(scheduleId)
+            );
+
     await DatabaseService.save();
 
-    renderHealthDashboard();
+    await renderHealthDashboard();
 }
 
 async function markMedicationReminderTaken(

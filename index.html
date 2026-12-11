@@ -14608,10 +14608,16 @@ saveStressEntry()
 
 <br>
 
-<canvas
-id="stressChart"
-height="80"
-></canvas>
+<div
+style="
+height:300px;
+position:relative;
+">
+    <canvas
+    id="stressChart">
+    </canvas>
+</div>
+
 
 </div>
 
@@ -14815,36 +14821,61 @@ function drawStressChart()
         return;
     }
 
-    new Chart(
+const sortedEntries =
+    entries
+    .slice()
+    .sort(
+        (a,b) =>
+            new Date(a.date)
+            -
+            new Date(b.date)
+    );
+
+if(window.stressChartInstance)
+{
+    window.stressChartInstance.destroy();
+}
+    window.stressChartInstance =
+new Chart(
         canvas,
         {
             type : "line",
 
             options : {
-                responsive : true,
-                maintainAspectRatio : false
-            },
+    responsive : true,
+
+    maintainAspectRatio : false,
+
+    scales :
+    {
+        y :
+        {
+            min : 1,
+            max : 10,
+            ticks :
+            {
+                stepSize : 1
+            }
+        }
+    }
+},
 
             data : {
                 labels :
-                    entries
-                    .slice()
-                    .reverse()
-                    .map(
-                        x => x.date
-                    ),
+    sortedEntries.map(
+        x => x.date
+    ),
 
                 datasets : [
                     {
                         label : "Stress",
 
                         data :
-                            entries
-                            .slice()
-                            .reverse()
-                            .map(
-                                x => x.level
-                            ),
+    sortedEntries.map(
+        x => Number(
+            x.level || 0
+        )
+    ),
 
                         borderColor : "#ef4444",
                         backgroundColor : "rgba(239,68,68,0.2)",

@@ -171,6 +171,20 @@ body{
 
 }
 
+.chart-container{
+    position:relative;
+    width:100%;
+    height:220px;
+    max-height:220px;
+    margin:10px 0;
+}
+
+.chart-container canvas{
+    width:100% !important;
+    height:100% !important;
+    display:block;
+}
+
 @media print {
 
     button,
@@ -11713,7 +11727,8 @@ function drawJointPainChart()
     if(!canvas){
         return;
     }
-
+canvas.style.height = "180px";
+canvas.style.maxHeight = "180px";
     const entries =
         (
             DatabaseService.cache
@@ -11761,8 +11776,12 @@ function drawJointPainChart()
 
     HealthCharts.jointPainChart =
         new Chart(
-            canvas,
-            {
+    canvas,
+    {
+        options : {
+            responsive : true,
+            maintainAspectRatio : false
+        },
                 type : "line",
 
                 data : {
@@ -11860,7 +11879,8 @@ function drawEnergyTrendChart(){
     if(!canvas){
         return;
     }
-
+canvas.style.height = "180px";
+canvas.style.maxHeight = "180px";
     if(
         HealthCharts.energyChart
     ){
@@ -11868,9 +11888,13 @@ function drawEnergyTrendChart(){
     }
 
     HealthCharts.energyChart =
-        new Chart(
-            canvas,
-            {
+       new Chart(
+    canvas,
+    {
+        options : {
+            responsive : true,
+            maintainAspectRatio : false
+        },
 
                 type:"line",
 
@@ -13923,33 +13947,38 @@ setTimeout(
 function drawStressChart()
 {
     if(typeof Chart === "undefined"){
-
-    console.warn(
-        "Chart.js niet geladen"
-    );
-
-    return;
-
-}
+        console.warn(
+            "Chart.js niet geladen"
+        );
+        return;
+    }
 
     const entries =
         DatabaseService.cache
         ?.healthData
         ?.stressEntries || [];
 
-    new Chart(
-
+    const canvas =
         document.getElementById(
             "stressChart"
-        ),
+        );
 
+    if(!canvas){
+        return;
+    }
+
+    new Chart(
+        canvas,
         {
+            type : "line",
 
-            type:"line",
+            options : {
+                responsive : true,
+                maintainAspectRatio : false
+            },
 
-            data:{
-
-                labels:
+            data : {
+                labels :
                     entries
                     .slice()
                     .reverse()
@@ -13957,25 +13986,25 @@ function drawStressChart()
                         x => x.date
                     ),
 
-                datasets:[{
+                datasets : [
+                    {
+                        label : "Stress",
 
-                    label:
-                        "Stress",
+                        data :
+                            entries
+                            .slice()
+                            .reverse()
+                            .map(
+                                x => x.level
+                            ),
 
-                    data:
-                        entries
-                        .slice()
-                        .reverse()
-                        .map(
-                            x => x.level
-                        )
-
-                }]
-
+                        borderColor : "#ef4444",
+                        backgroundColor : "rgba(239,68,68,0.2)",
+                        fill : true
+                    }
+                ]
             }
-
         }
-
     );
 }
 
@@ -13994,7 +14023,8 @@ function drawTrainingLoadChart()
     if(!canvas){
         return;
     }
-
+canvas.style.height = "180px";
+canvas.style.maxHeight = "180px";
     const labels =
         entries
         .slice(0,20)
@@ -14019,11 +14049,15 @@ function drawTrainingLoadChart()
 
         );
 
-    new Chart(
-        canvas,
-        {
+   new Chart(
+    canvas,
+    {
+        type : "line",
 
-            type : "line",
+        options : {
+            responsive : true,
+            maintainAspectRatio : false
+        },
 
             data : {
 
@@ -14068,7 +14102,8 @@ function drawRecoveryChart()
     if(!canvas){
         return;
     }
-
+canvas.style.height = "180px";
+canvas.style.maxHeight = "180px";
     const labels =
         entries
         .slice(0,20)
@@ -14094,10 +14129,14 @@ function drawRecoveryChart()
         );
 
     new Chart(
-        canvas,
-        {
+    canvas,
+    {
+        type : "bar",
 
-            type : "bar",
+        options : {
+            responsive : true,
+            maintainAspectRatio : false
+        },
 
             data : {
 
@@ -23470,9 +23509,9 @@ function renderExerciseTracker()
 
         <h2>📈 Trainingsbelasting</h2>
 
-        <canvas
-        id="trainingLoadChart">
-        </canvas>
+        <div class="chart-container">
+    <canvas id="trainingLoadChart"></canvas>
+</div>
 
     </div>
 
@@ -23482,9 +23521,9 @@ function renderExerciseTracker()
 
         <h2>❤️ Herstelgrafiek</h2>
 
-        <canvas
-        id="recoveryChart">
-        </canvas>
+        <div class="chart-container">
+    <canvas id="recoveryChart"></canvas>
+</div>
 
     </div>
 

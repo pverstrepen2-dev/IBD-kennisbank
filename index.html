@@ -21655,10 +21655,30 @@ allEvents.forEach(entry =>
                     cursor:pointer;
                     font-weight:bold;
                 ">
+📅 ${
+    new Date(
+        month + "-01"
+    ).toLocaleDateString(
+        "nl-BE",
+        {
+            month : "long",
+            year : "numeric"
+        }
+    )
+    .replace(
+        /^./,
+        c => c.toUpperCase()
+    )
+}
 
-                    📅 ${month}
-                    (${items.length}
-                    registraties)
+<span style="
+color:#666;
+font-weight:normal;
+">
+
+(${items.length} registraties)
+
+</span>
 
                 </summary>
 

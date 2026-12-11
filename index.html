@@ -21550,10 +21550,38 @@ function renderHealthTimelineOverview()
         allEvents.push(item);
     });
 
-    const grouped =
-        groupTimelineByMonth(
-            allEvents
+    const grouped = {};
+
+allEvents.forEach(entry =>
+{
+    const date =
+        entry.date ||
+        entry.created;
+
+    if(!date)
+    {
+        return;
+    }
+
+    const d =
+        new Date(date);
+
+    const key =
+        d.getFullYear()
+        +
+        "-"
+        +
+        String(
+            d.getMonth() + 1
+        ).padStart(
+            2,
+            "0"
         );
+
+    grouped[key] ||= [];
+
+    grouped[key].push(entry);
+});
 
     const months =
         Object.keys(grouped)

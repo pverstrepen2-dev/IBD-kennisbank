@@ -534,7 +534,9 @@ const HealthService = {
 
     db.healthData.abdominalPainEntries ||= [];
     db.healthData.jointPainEntries ||= [];
-
+db.healthData.urgencyEntries ||= [];
+db.healthData.tenesmusEntries ||= [];
+db.healthData.incontinenceEntries ||= [];
     db.healthData.mentalHealthAssessments ||= [];
 
     db.healthData.wellbeingEntries ||= [];
@@ -588,7 +590,9 @@ function ensureHealthData()
 
     health.abdominalPainEntries ??= [];
     health.jointPainEntries ??= [];
-
+health.urgencyEntries ??= [];
+health.tenesmusEntries ??= [];
+health.incontinenceEntries ??= [];
     health.mentalHealthAssessments ??= [];
 
     health.wellbeingEntries ??= [];
@@ -604,6 +608,258 @@ function ensureHealthData()
     health.exams ??= [];
 
     return health;
+}
+
+function calculateToiletFreedom()
+{
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const stools =
+        health.stoolEntries || [];
+
+    let score = 100;
+
+    stools.forEach(
+        entry =>
+        {
+            score -=
+Number(entry.urgency || 0) * 3;
+
+score -=
+Number(entry.tenesmus || 0) * 4;
+
+if(
+    entry.accident &&
+    entry.accident !== "none"
+)
+{
+    score -= 20;
+}
+
+if(
+    Number(
+        entry.accidentAmount || 0
+    ) >= 3
+)
+{
+    score -= 10;
+}
+
+if(
+    entry.night === "ja"
+)
+{
+    score -= 8;
+}
+        }
+    );
+
+    score =
+        Math.max(
+            0,
+            Math.min(100, score)
+        );
+
+    let level = "🟢 Vrij";
+
+    if(score < 75){
+        level = "🟡 Voorzichtig";
+    }
+
+    if(score < 50){
+        level = "🟠 Hoog risico";
+    }
+
+    if(score < 25){
+        level = "🔴 Zeer hoog risico";
+    }
+
+    return {
+        score,
+        level
+    };
+}
+
+function buildToiletFreedomInsights()
+{
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const entries =
+        health.stoolEntries || [];
+
+    const insights = [];
+
+    const urgent =
+        entries.filter(
+            x => Number(x.urgency || 0) >= 3
+        ).length;
+
+    if(urgent >= 10)
+    {
+        insights.push(
+            "Veel ernstige urgenties geregistreerd."
+        );
+    }
+
+    const accidents =
+        entries.filter(
+            x =>
+                x.accident &&
+                x.accident !== "none"
+        ).length;
+
+    if(accidents > 0)
+    {
+        insights.push(
+            "Incontinentie beïnvloedt toiletvrijheid."
+        );
+    }
+
+    const night =
+        entries.filter(
+            x => x.night === "ja"
+        ).length;
+
+    if(night >= 5)
+    {
+        insights.push(
+            "Nachtelijke darmactiviteit blijft hoog."
+        );
+    }
+
+    return insights;
+}
+
+function renderToiletFreedomDashboard()
+{
+    const health =
+        DatabaseService.cache
+        ?.healthData || {};
+
+    const entries =
+        health.stoolEntries || [];
+
+    const freedom =
+        calculateToiletFreedom();
+
+    const urgentEvents =
+        entries.filter(
+            x => Number(x.urgency || 0) >= 3
+        ).length;
+
+    const tenesmusEvents =
+        entries.filter(
+            x => Number(x.tenesmus || 0) > 0
+        ).length;
+
+    const accidentEvents =
+        entries.filter(
+            x =>
+                x.accident &&
+                x.accident !== "none"
+        ).length;
+
+    const nightEvents =
+        entries.filter(
+            x => x.night === "ja"
+        ).length;
+
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+    <div class="page-title">
+
+        🚽 Toiletvrijheidsdashboard
+
+    </div>
+
+    <button
+    class="action-btn"
+    onclick="renderHealthDashboard()">
+
+        ⬅ Terug
+
+    </button>
+
+    <br><br>
+
+    <div class="card">
+
+        <h2>
+        ${freedom.level}
+        </h2>
+
+        <br>
+
+        <div
+        style="
+            font-size:48px;
+            font-weight:bold;
+            color:#2563eb;
+        ">
+            ${freedom.score}%
+        </div>
+
+        Toiletvrijheid
+
+    </div>
+
+    <br>
+
+    <div
+    style="
+        display:grid;
+        grid-template-columns:
+            repeat(auto-fit,minmax(220px,1fr));
+        gap:15px;
+    ">
+
+        <div class="card">
+
+            <h3>🚨 Urgenties</h3>
+
+            <br>
+
+            ${urgentEvents}
+
+        </div>
+
+        <div class="card">
+
+            <h3>⚠️ Valse aandrang</h3>
+
+            <br>
+
+            ${tenesmusEvents}
+
+        </div>
+
+        <div class="card">
+
+            <h3>💧 Ongevallen</h3>
+
+            <br>
+
+            ${accidentEvents}
+
+        </div>
+
+        <div class="card">
+
+            <h3>🌙 Nachtelijke episodes</h3>
+
+            <br>
+
+            ${nightEvents}
+
+        </div>
+
+    </div>
+    `;
 }
 
 const KNOWLEDGE_CATEGORIES = [
@@ -8973,6 +9229,9 @@ let abdominalPainCount = 0;
 let jointPainCount = 0;
 let stressCount = 0;
 let mentalCount = 0;
+let urgencyCount = 0;
+let tenesmusCount = 0;
+let incontinenceCount = 0;
     let bloodCount = 0;
     let calprotectineCount = 0;
     let dashboard = null;
@@ -9017,6 +9276,15 @@ stressCount =
 
             bloodCount =
                 healthData.bloodResults?.length || 0;
+
+            urgencyCount =
+    healthData.urgencyEntries?.length || 0;
+
+tenesmusCount =
+    healthData.tenesmusEntries?.length || 0;
+
+incontinenceCount =
+    healthData.incontinenceEntries?.length || 0;
 
             calprotectineCount =
                 healthData.calprotectineResults?.length || 0;
@@ -9091,7 +9359,8 @@ const aiMaturity = {
 const aiReliability =
     maturityScore + "%";
 
-
+const toiletFreedom =
+    calculateToiletFreedom();
     
 const insights =
     typeof HealthAIEngine.buildHealthInsights === "function"
@@ -9236,6 +9505,38 @@ Vermoeidheid
 ${dashboard.fatigue.status}
 </b>
 
+<br><br>
+
+🚽 Toiletvrijheid
+
+<br>
+
+<b>
+${toiletFreedom.level}
+</b>
+
+<br>
+
+<div
+style="
+font-size:22px;
+font-weight:bold;
+color:#2563eb;
+">
+
+${toiletFreedom.score}%
+
+</div>
+
+<button
+class="action-btn"
+onclick="
+renderToiletFreedomDashboard()
+">
+
+📊 Open dashboard
+
+</button>
 </div>
 
 ${
@@ -9305,7 +9606,7 @@ een arts of hulpverlener.
         <div
         class="card"
         style="cursor:pointer;"
-        onclick="renderStoolTracker()">
+        onclick="renderBowelTracker()">
             <h2>
                 🚽 Stoelgangen
             </h2>
@@ -9447,6 +9748,63 @@ onclick="renderStressTracker()">
     <br><br>
 
     registraties
+
+</div>
+
+<div
+class="card"
+style="cursor:pointer;"
+onclick="renderUrgencyTracker()">
+
+<h2>
+🚨 Urgentie
+</h2>
+
+<br>
+
+${urgencyCount}
+
+<br><br>
+
+registraties
+
+</div>
+
+<div
+class="card"
+style="cursor:pointer;"
+onclick="renderTenesmusTracker()">
+
+<h2>
+⚠️ Valse aandrang
+</h2>
+
+<br>
+
+${tenesmusCount}
+
+<br><br>
+
+registraties
+
+</div>
+
+<div
+class="card"
+style="cursor:pointer;"
+onclick="renderIncontinenceTracker()">
+
+<h2>
+💧 Ongevallen
+</h2>
+
+<br>
+
+${incontinenceCount}
+
+<br><br>
+
+registraties
 
 </div>
 <div
@@ -9904,10 +10262,9 @@ Ja
 </option>
 
 </select>
-
 <label>
 
-⚡ Urgentie
+⚡ Urgentieniveau
 
 </label>
 
@@ -9917,15 +10274,198 @@ style="
 width:100%;
 padding:10px;
 margin-bottom:10px;
-"
->
+">
 
-<option value="nee">
-Nee
+<option value="0">
+0 - Geen
 </option>
 
-<option value="ja">
-Ja
+<option value="1">
+1 - Licht
+</option>
+
+<option value="2">
+2 - Matig
+</option>
+
+<option value="3">
+3 - Sterk
+</option>
+
+<option value="4">
+4 - Onmiddellijk toilet nodig
+</option>
+
+</select>
+
+<label>
+
+🚨 Valse aandrang (tenesmus)
+
+</label>
+
+<select
+id="stoolTenesmus"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+">
+
+<option value="0">
+0 - Niet aanwezig
+</option>
+
+<option value="1">
+1 - Licht
+</option>
+
+<option value="2">
+2 - Matig
+</option>
+
+<option value="3">
+3 - Ernstig
+</option>
+
+</select>
+
+<label>
+
+🎯 Resultaat urgentie
+
+</label>
+
+<select
+id="stoolUrgencyOutcome"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+">
+
+<option value="stool">
+Volledige stoelgang
+</option>
+
+<option value="small">
+Kleine hoeveelheid
+</option>
+
+<option value="mucus">
+Enkel slijm
+</option>
+
+<option value="gas">
+Enkel wind
+</option>
+
+<option value="none">
+Niets
+</option>
+
+</select>
+
+<label>
+
+💧 Ongeval / incontinentie
+
+</label>
+
+<select
+id="stoolAccident"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+">
+
+<option value="none">
+Geen
+</option>
+
+<option value="gas">
+Wind
+</option>
+
+<option value="mucus">
+Slijm
+</option>
+
+<option value="stool">
+Stoelgang
+</option>
+
+<option value="night">
+Nachtelijk verlies
+</option>
+
+</select>
+
+<label>
+
+📏 Hoeveelheid verlies
+
+</label>
+
+<select
+id="stoolAccidentAmount"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+">
+
+<option value="0">
+Geen
+</option>
+
+<option value="1">
+Klein
+</option>
+
+<option value="2">
+Matig
+</option>
+
+<option value="3">
+Groot
+</option>
+
+</select>
+
+<label>
+
+📍 Context
+
+</label>
+
+<select
+id="stoolContext"
+style="
+width:100%;
+padding:10px;
+margin-bottom:10px;
+">
+
+<option value="home">
+Thuis
+</option>
+
+<option value="work">
+Werk
+</option>
+
+<option value="travel">
+Onderweg
+</option>
+
+<option value="sleep">
+Tijdens slaap
+</option>
+
+<option value="sport">
+Sport
 </option>
 
 </select>
@@ -10054,6 +10594,31 @@ ${entry.urgency}
 
 <br>
 
+🚨 Tenesmus:
+${entry.tenesmus || 0}
+
+<br>
+
+🎯 Resultaat:
+${entry.urgencyOutcome || "-"}
+
+<br>
+
+💧 Ongeval:
+${entry.accident || "geen"}
+
+<br>
+
+📏 Hoeveelheid:
+${entry.accidentAmount || "-"}
+
+<br>
+
+📍 Context:
+${entry.context || "-"}
+
+<br>
+
 🌙 Nacht:
 ${entry.night}
 
@@ -10083,6 +10648,124 @@ Nog geen registraties.
 
 renderStoolDashboard();
 
+}
+
+function renderBowelTracker(tab = "stool")
+{
+    renderStoolTracker();
+
+    setTimeout(() =>
+    {
+        const tabs = document.createElement("div");
+
+        tabs.innerHTML = `
+        <div
+        style="
+            display:flex;
+            gap:10px;
+            flex-wrap:wrap;
+            margin-bottom:15px;
+        ">
+            <button
+            class="action-btn"
+            onclick="renderBowelTracker('stool')">
+                🚽 Stoelgang
+            </button>
+
+            <button
+            class="action-btn"
+            onclick="renderBowelTracker('urgency')">
+                🚨 Urgentie
+            </button>
+
+            <button
+            class="action-btn"
+            onclick="renderBowelTracker('tenesmus')">
+                ⚠️ Valse aandrang
+            </button>
+
+            <button
+            class="action-btn"
+            onclick="renderBowelTracker('accident')">
+                💧 Ongevallen
+            </button>
+
+            <button
+            class="action-btn"
+            onclick="renderBowelTracker('freedom')">
+                🟢 Toiletvrijheid
+            </button>
+        </div>
+        `;
+
+        const title =
+            document.querySelector(
+                ".page-title"
+            );
+
+        if(title)
+        {
+            title.insertAdjacentElement(
+                "afterend",
+                tabs
+            );
+        }
+
+        switch(tab)
+        {
+            case "urgency":
+                document
+                    .getElementById(
+                        "stoolUrgency"
+                    )
+                    ?.focus();
+                break;
+
+            case "tenesmus":
+                document
+                    .getElementById(
+                        "stoolTenesmus"
+                    )
+                    ?.focus();
+                break;
+
+            case "accident":
+                document
+                    .getElementById(
+                        "stoolAccident"
+                    )
+                    ?.focus();
+                break;
+
+            case "freedom":
+
+    renderToiletFreedomDashboard();
+
+    return;
+        }
+
+    },100);
+}
+
+function renderUrgencyTracker()
+{
+    renderBowelTracker(
+        "urgency"
+    );
+}
+
+function renderTenesmusTracker()
+{
+    renderBowelTracker(
+        "tenesmus"
+    );
+}
+
+function renderIncontinenceTracker()
+{
+    renderBowelTracker(
+        "accident"
+    );
 }
 
 function renderConsultationReport()
@@ -10539,6 +11222,31 @@ async function saveStoolEntry()
             document.getElementById(
                 "stoolUrgency"
             ).value,
+
+        tenesmus :
+document.getElementById(
+    "stoolTenesmus"
+).value,
+
+urgencyOutcome :
+document.getElementById(
+    "stoolUrgencyOutcome"
+).value,
+
+accident :
+document.getElementById(
+    "stoolAccident"
+).value,
+
+accidentAmount :
+document.getElementById(
+    "stoolAccidentAmount"
+).value,
+
+context :
+document.getElementById(
+    "stoolContext"
+).value,
 
         night:
             document.getElementById(

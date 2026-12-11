@@ -21644,6 +21644,13 @@ allEvents.forEach(entry =>
             const items =
                 grouped[month];
 
+            const monthSummary =
+    HealthAIEngine
+    .buildMonthlySummary(
+        month,
+        items
+    );
+
             return `
             <details
             style="
@@ -21683,6 +21690,35 @@ font-weight:normal;
                 </summary>
 
                 <br>
+
+<div
+style="
+background:#f8fafc;
+padding:10px;
+border-left:4px solid #2563eb;
+margin-bottom:10px;
+">
+
+<b>
+🤖 AI Samenvatting
+</b>
+
+<br><br>
+
+${
+    monthSummary
+    .map(
+        item => `
+        ${item}
+        <br>
+        `
+    )
+    .join("")
+}
+
+</div>
+
+<br>
 
                 🚽 Stoelgang:
                 ${
@@ -39561,6 +39597,101 @@ buildHealthInsights(){
 
 }
 ,
+
+buildMonthlySummary(
+    yearMonth,
+    items
+)
+{
+    const summary = [];
+
+    const stools =
+        items.filter(
+            x => x.bristol !== undefined
+        );
+
+    const stress =
+        items.filter(
+            x =>
+                x.level !== undefined &&
+                x.level <= 10
+        );
+
+    const medication =
+        items.filter(
+            x => x.medication
+        );
+
+    if(stools.length)
+    {
+        const avgBristol =
+            (
+                stools.reduce(
+                    (t,x) =>
+                        t +
+                        Number(
+                            x.bristol || 0
+                        ),
+                    0
+                )
+                /
+                stools.length
+            ).toFixed(1);
+
+        summary.push(
+            `🚽 ${stools.length} stoelgangregistraties`
+        );
+
+        summary.push(
+            `📊 Gem. Bristol ${avgBristol}`
+        );
+
+        const urgent =
+            stools.filter(
+                x =>
+                    Number(
+                        x.urgency || 0
+                    ) >= 3
+            ).length;
+
+        if(urgent)
+        {
+            summary.push(
+                `🚨 ${urgent} urgente episodes`
+            );
+        }
+    }
+
+    if(stress.length)
+    {
+        const avgStress =
+            (
+                stress.reduce(
+                    (t,x)=>
+                        t +
+                        Number(
+                            x.level || 0
+                        ),
+                    0
+                )
+                /
+                stress.length
+            ).toFixed(1);
+
+        summary.push(
+            `😟 Gem. stress ${avgStress}`
+        );
+    }
+
+    if(medication.length)
+    {
+        summary.push(
+            `💊 ${medication.length} medicatiemomenten`
+        );
+    }
+
+    return summary;
+},
 calculateRecoveryStatus(){
 
     const snapshot =

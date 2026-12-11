@@ -607,7 +607,102 @@ health.incontinenceEntries ??= [];
     health.bloodResults ??= [];
     health.exams ??= [];
 
-    return health;
+    migrateLegacyStoolEntries();
+
+return health;
+}
+
+function migrateLegacyStoolEntries()
+{
+    const health =
+        DatabaseService.cache
+        ?.healthData;
+
+    if(
+        !health ||
+        !Array.isArray(
+            health.stoolEntries
+        )
+    )
+    {
+        return 0;
+    }
+
+    let migrated = 0;
+
+    health.stoolEntries.forEach(
+        entry =>
+        {
+            // oude urgentie ja/nee
+
+            if(
+                entry.urgency === "ja"
+            )
+            {
+                entry.urgency = 3;
+                migrated++;
+            }
+
+            if(
+                entry.urgency === "nee"
+            )
+            {
+                entry.urgency = 0;
+                migrated++;
+            }
+
+            // ontbrekende velden
+
+            if(
+                entry.tenesmus ===
+                undefined
+            )
+            {
+                entry.tenesmus = 0;
+            }
+
+            if(
+                entry.accident ===
+                undefined
+            )
+            {
+                entry.accident = "none";
+            }
+
+            if(
+                entry.accidentAmount ===
+                undefined
+            )
+            {
+                entry.accidentAmount = 0;
+            }
+
+            if(
+                entry.urgencyOutcome ===
+                undefined
+            )
+            {
+                entry.urgencyOutcome =
+                    "stool";
+            }
+
+            if(
+                entry.context ===
+                undefined
+            )
+            {
+                entry.context =
+                    "home";
+            }
+        }
+    );
+
+    console.log(
+        "Stoelgangmigratie voltooid:",
+        migrated
+    );
+
+    return migrated;
 }
 
 function calculateToiletFreedom()
@@ -621,63 +716,108 @@ function calculateToiletFreedom()
 
     let score = 100;
 
-    stools.forEach(
-        entry =>
+    stools.forEach(entry =>
+    {
+        let urgency = 0;
+
+        if(entry.urgency === "ja")
         {
-            score -=
-Number(entry.urgency || 0) * 3;
-
-score -=
-Number(entry.tenesmus || 0) * 4;
-
-if(
-    entry.accident &&
-    entry.accident !== "none"
-)
-{
-    score -= 20;
-}
-
-if(
-    Number(
-        entry.accidentAmount || 0
-    ) >= 3
-)
-{
-    score -= 10;
-}
-
-if(
-    entry.night === "ja"
-)
-{
-    score -= 8;
-}
+            urgency = 3;
         }
-    );
+        else if(entry.urgency === "nee")
+        {
+            urgency = 0;
+        }
+        else
+        {
+            urgency =
+                Number(
+                    entry.urgency || 0
+                );
+        }
+
+        const tenesmus =
+            Number(
+                entry.tenesmus || 0
+            );
+
+        const accidentAmount =
+            Number(
+                entry.accidentAmount || 0
+            );
+
+        score -= urgency * 3;
+
+        score -=
+            (
+                isNaN(tenesmus)
+                ? 0
+                : tenesmus
+            ) * 4;
+
+        if(
+            entry.accident &&
+            entry.accident !== "none"
+        )
+        {
+            score -= 20;
+        }
+
+        if(
+            !isNaN(accidentAmount)
+            &&
+            accidentAmount >= 3
+        )
+        {
+            score -= 10;
+        }
+
+        if(
+            entry.night === "ja"
+        )
+        {
+            score -= 8;
+        }
+    });
+
+    if(isNaN(score))
+    {
+        score = 100;
+    }
 
     score =
         Math.max(
             0,
-            Math.min(100, score)
+            Math.min(
+                100,
+                score
+            )
         );
 
-    let level = "🟢 Vrij";
+    let level =
+        "🟢 Vrij";
 
-    if(score < 75){
-        level = "🟡 Voorzichtig";
+    if(score < 75)
+    {
+        level =
+            "🟡 Voorzichtig";
     }
 
-    if(score < 50){
-        level = "🟠 Hoog risico";
+    if(score < 50)
+    {
+        level =
+            "🟠 Hoog risico";
     }
 
-    if(score < 25){
-        level = "🔴 Zeer hoog risico";
+    if(score < 25)
+    {
+        level =
+            "🔴 Zeer hoog risico";
     }
 
     return {
-        score,
+        score :
+            Math.round(score),
         level
     };
 }

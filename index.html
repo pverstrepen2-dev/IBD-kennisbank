@@ -3731,8 +3731,9 @@ renderAssociationDocuments(
         <br>
 
        
-    📁 ${folder.childCount || 0} items
-
+    📁 ${
+    folder.folder?.childCount || 0
+} items
     </div>
 
     `;
@@ -13283,6 +13284,31 @@ saveEnergyEntry()
 <div class="card">
 
 <h2>
+⚡ Energiegrafiek
+</h2>
+
+<br>
+
+<div
+style="
+height:300px;
+position:relative;
+">
+
+<canvas
+id="energyChart">
+</canvas>
+
+</div>
+
+</div>
+
+<br>
+
+
+<div class="card">
+
+<h2>
 📋 Historiek
 </h2>
 
@@ -13314,6 +13340,11 @@ ${item.level}/10
 `).join("")}
 
 </div>
+
+setTimeout(
+    drawEnergyChart,
+    100
+);
 
 `;
 }
@@ -14879,6 +14910,109 @@ new Chart(
 
                         borderColor : "#ef4444",
                         backgroundColor : "rgba(239,68,68,0.2)",
+                        fill : true
+                    }
+                ]
+            }
+        }
+    );
+}
+
+function drawEnergyChart()
+{
+    if(typeof Chart === "undefined")
+    {
+        console.warn(
+            "Chart.js niet geladen"
+        );
+        return;
+    }
+
+    const entries =
+        DatabaseService.cache
+        ?.healthData
+        ?.energyEntries || [];
+
+    const canvas =
+        document.getElementById(
+            "energyChart"
+        );
+
+    if(!canvas)
+    {
+        return;
+    }
+
+    const sortedEntries =
+        entries
+        .slice()
+        .sort(
+            (a,b) =>
+                new Date(a.date)
+                -
+                new Date(b.date)
+        );
+
+    if(window.energyChartInstance)
+    {
+        window.energyChartInstance
+        .destroy();
+    }
+
+    window.energyChartInstance =
+    new Chart(
+        canvas,
+        {
+            type : "line",
+
+            options :
+            {
+                responsive : true,
+
+                maintainAspectRatio : false,
+
+                scales :
+                {
+                    y :
+                    {
+                        min : 1,
+                        max : 10,
+
+                        ticks :
+                        {
+                            stepSize : 1
+                        }
+                    }
+                }
+            },
+
+            data :
+            {
+                labels :
+                    sortedEntries.map(
+                        x => x.date
+                    ),
+
+                datasets :
+                [
+                    {
+                        label :
+                            "Energie",
+
+                        data :
+                            sortedEntries.map(
+                                x =>
+                                    Number(
+                                        x.level || 0
+                                    )
+                            ),
+
+                        borderColor :
+                            "#22c55e",
+
+                        backgroundColor :
+                            "rgba(34,197,94,0.2)",
+
                         fill : true
                     }
                 ]

@@ -23642,6 +23642,9 @@ const clinical =
 const patterns =
     HealthAIEngine.analyzeSymptoms();
 
+const healthPatterns =
+    analyzeHealthPatterns(30);
+
 const balanceIndex =
     HealthAIEngine.calculateBalanceIndex();
 
@@ -24541,33 +24544,34 @@ profileText.join("<br><br>")
 <h2>
 🔍 Gevonden Patronen
 </h2>
-const patterns =
-    HealthAIEngine
-    .analyzePatterns();
+
 <br>
 
-😟 Stress:
-${patterns.stress}
-
-<br><br>
-
-😴 Vermoeidheid:
-${patterns.fatigue}
-
-<br><br>
-
-🌙 Slaap:
-${patterns.sleep}
-
-<br><br>
-
-🤕 Pijn:
-${patterns.pain}
-
-<br><br>
-
-🍕 Voeding:
-${patterns.food}
+${
+    healthPatterns.patterns.length
+    ?
+    healthPatterns.patterns
+        .map(
+            item => `
+            <div
+            style="
+                padding:8px;
+                margin:6px 0;
+                background:#f8fafc;
+                border-left:4px solid #2563eb;
+            ">
+                ${item}
+            </div>
+            `
+        )
+        .join("")
+    :
+    `
+    <div>
+        ✅ Geen opvallende patronen gevonden.
+    </div>
+    `
+}
 
 </div>
 
@@ -43650,7 +43654,10 @@ function analyzeHealthPatterns(days = 30)
             ),
 
         food :
-            (health.meals || []).length
+    Math.min(
+        10,
+        (health.meals || []).length
+    )
     };
 
     const patterns = [];

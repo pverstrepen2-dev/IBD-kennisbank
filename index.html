@@ -17776,15 +17776,17 @@ const intensity =
                 null,
 
             bodyBattery :
-
-                bodyBatteryValue !== ""
-
-                ?
-
-                Number(
-                    bodyBatteryValue
-                )
-
+    bodyBatteryValue !== ""
+    ?
+    Math.max(
+        0,
+        Math.min(
+            100,
+            Number(
+                bodyBatteryValue
+            )
+        )
+    )
                 :
 
                 null,
@@ -24539,7 +24541,9 @@ profileText.join("<br><br>")
 <h2>
 🔍 Gevonden Patronen
 </h2>
-
+const patterns =
+    HealthAIEngine
+    .analyzePatterns();
 <br>
 
 😟 Stress:
@@ -39536,10 +39540,22 @@ accidentRate :
     latestRecovery
     ?.recoveryHours ?? null,
 
-        bodyBattery :
+       bodyBattery :
 
     latestBodyBattery
-    ?.bodyBattery ?? null,
+    ?
+    Math.max(
+        0,
+        Math.min(
+            100,
+            Number(
+                latestBodyBattery
+                .bodyBattery
+            )
+        )
+    )
+    :
+    null,
 
        sleepScore :
 
@@ -43697,29 +43713,37 @@ function renderAIHealthInsights()
 
             <br>
 
-            😟 Stress:
-            ${patterns.stress}
+            <b>
+🔍 Gevonden Patronen
+</b>
 
-            <br><br>
+<br><br>
 
-            😴 Vermoeidheid:
-            ${patterns.fatigue}
-
-            <br><br>
-
-            🌙 Slaap:
-            ${patterns.sleep}
-
-            <br><br>
-
-            🤕 Pijn:
-            ${patterns.pain}
-
-            <br><br>
-
-            🍕 Triggerfoods:
-            ${patterns.food}
-            <br><br>
+${
+    patterns.patterns.length
+    ?
+    patterns.patterns
+        .map(
+            item => `
+            <div
+            style="
+                padding:8px;
+                margin:6px 0;
+                background:#f8fafc;
+                border-left:4px solid #2563eb;
+            ">
+                ${item}
+            </div>
+            `
+        )
+        .join("")
+    :
+    `
+    <div>
+        ✅ Geen opvallende patronen gevonden.
+    </div>
+    `
+}
 
 <b>
 🔍 Patronen

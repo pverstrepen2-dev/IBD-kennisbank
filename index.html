@@ -12051,6 +12051,28 @@ function exportMedicalSummaryHTML()
         HealthAIEngine
         .buildMedicalSummary();
 
+    const snapshot =
+    HealthAIEngine
+    .buildHealthSnapshot();
+
+const flarePrediction =
+    HealthAIEngine
+    .calculateFlarePrediction();
+
+const personalModel =
+    HealthAIEngine
+    .buildPersonalIBDModel();
+
+const triggerProfile =
+    HealthAIEngine
+    .buildTriggerProfile();
+
+const healthPatterns =
+    analyzeHealthPatterns(30);
+
+const profile =
+    MyIBDProfileBuilder.build();
+
     const html = `
 
 <!DOCTYPE html>
@@ -12240,6 +12262,98 @@ ${
 
 </div>
 
+<div class="card info">
+
+<h2>
+🤖 Uitgebreide AI Analyse
+</h2>
+
+<b>🔥 Flare Predictie</b>
+
+<br><br>
+
+Score:
+${flarePrediction.score}/100
+
+<br>
+
+Risico:
+${flarePrediction.risk}
+
+<br><br>
+
+<b>🩺 Gezondheidssnapshot</b>
+
+<br><br>
+
+Stress:
+${snapshot.stress}
+
+<br>
+
+Slaap:
+${snapshot.sleep}
+
+<br>
+
+Energie:
+${snapshot.energy}
+
+<br>
+
+Buikpijn:
+${snapshot.abdominalPain}
+
+<br>
+
+Gewrichtspijn:
+${snapshot.jointPain}
+
+<br>
+
+Body Battery:
+${snapshot.bodyBattery}
+
+<br>
+
+Sleep Score:
+${snapshot.sleepScore}
+
+<br><br>
+
+<b>🔍 Gevonden Patronen</b>
+
+<br><br>
+
+${healthPatterns.patterns.join("<br>")}
+
+<br><br>
+
+<b>📈 Persoonlijk IBD Model</b>
+
+<br><br>
+
+${
+    personalModel
+    .map(
+        item => `
+        ${item.factor}
+        (${item.strength}%)
+        `
+    )
+    .join("<br>")
+}
+
+<br><br>
+
+<b>💡 Aanbevelingen</b>
+
+<br><br>
+
+${profile.recommendations.join("<br>")}
+
+</div>
+
 <div class="card">
 
 <h2>
@@ -12299,121 +12413,38 @@ async function exportMedicalSummaryPDF()
         HealthAIEngine
         .buildMedicalSummary();
 
-    const content = `
-
-MEDISCH OVERZICHT
-
-Datum:
-${new Date(
-    report.generated
-).toLocaleString("nl-BE")}
-
---------------------------------
-
-ACTIEVE MEDICATIE
-
-${report.overview.medications.join("\n")}
-
---------------------------------
-
-THERAPIETROUW
-
-7 dagen:
-${report.overview.adherence?.sevenDays || 0} %
-
-30 dagen:
-${report.overview.adherence?.thirtyDays || 0} %
-
-90 dagen:
-${report.overview.adherence?.ninetyDays || 0} %
-
---------------------------------
-
-FLARE RISICO
-
-${report.overview.flareRisk}
-
---------------------------------
-
-AI OBSERVATIES
-
-${report.aiSummary.join("\n\n")}
-
---------------------------------
-
-VEILIGHEIDSMELDING
-
-${report.disclaimer}
-
-`;
-
-    const blob =
-        new Blob(
-            [content],
-            {
-                type:
-                    "text/plain"
-            }
-        );
-
-    const url =
-        URL.createObjectURL(
-            blob
-        );
-
-    const link =
-        document.createElement(
-            "a"
-        );
-
-    link.href =
-        url;
-
-    link.download =
-        "IBD_Medisch_Overzicht.txt";
-
-    link.click();
-
-    URL.revokeObjectURL(
-        url
-    );
-}
-
-function printConsultationReport()
-{
-    window.print();
-}
-
-function exportConsultationReportHTML()
-{
-    const report =
-        HealthAIEngine
-        .buildMedicalSummary();
-
     const snapshot =
-        HealthAIEngine.buildHealthSnapshot
-        ? HealthAIEngine.buildHealthSnapshot()
-        : {};
+        HealthAIEngine
+        .buildHealthSnapshot();
 
-    const html = `
+    const flarePrediction =
+        HealthAIEngine
+        .calculateFlarePrediction();
 
-<!DOCTYPE html>
+    const personalModel =
+        HealthAIEngine
+        .buildPersonalIBDModel();
 
+    const healthPatterns =
+        analyzeHealthPatterns(30);
+
+    const profile =
+        MyIBDProfileBuilder.build();
+
+    const html =
+`
 <html>
-
 <head>
 
-<meta charset="utf-8">
-
 <title>
-Consultatieverslag
+IBD Medisch Rapport
 </title>
 
 <style>
 
 body{
     font-family:Arial,sans-serif;
-    padding:30px;
+    padding:25px;
     line-height:1.6;
 }
 
@@ -12421,11 +12452,8 @@ h1{
     color:#2563eb;
 }
 
-.card{
-    border:1px solid #ccc;
-    border-radius:10px;
-    padding:15px;
-    margin-bottom:15px;
+h2{
+    margin-top:25px;
 }
 
 </style>
@@ -12435,29 +12463,18 @@ h1{
 <body>
 
 <h1>
-🏥 Consultatieverslag
+🏥 IBD Medisch Rapport
 </h1>
 
 <p>
-
-Datum:
-
-${new Date()
-.toLocaleString("nl-BE")}
-
+${new Date().toLocaleString("nl-BE")}
 </p>
-
-<div class="card">
 
 <h2>
 💊 Actieve medicatie
 </h2>
 
 ${report.overview.medications.join("<br>")}
-
-</div>
-
-<div class="card">
 
 <h2>
 📈 Therapietrouw
@@ -12476,45 +12493,76 @@ ${report.overview.adherence?.thirtyDays || 0}%
 90 dagen:
 ${report.overview.adherence?.ninetyDays || 0}%
 
-</div>
-
-<div class="card">
-
 <h2>
-🔥 Flare-risico
+🩺 Gezondheidssnapshot
 </h2>
-
-${report.overview.flareRisk}
-
-</div>
-
-<div class="card">
-
-<h2>
-📊 Huidige toestand
-</h2>
-
-Stoelgang:
-${snapshot.stool ?? "-"}
-
-<br>
-
-Energie:
-${snapshot.energy ?? "-"}
-
-<br>
 
 Stress:
-${snapshot.stress ?? "-"}
+${snapshot.stress}
 
 <br>
 
 Slaap:
-${snapshot.sleep ?? "-"}
+${snapshot.sleep}
 
-</div>
+<br>
 
-<div class="card">
+Energie:
+${snapshot.energy}
+
+<br>
+
+Buikpijn:
+${snapshot.abdominalPain}
+
+<br>
+
+Gewrichtspijn:
+${snapshot.jointPain}
+
+<br>
+
+Body Battery:
+${snapshot.bodyBattery}
+
+<br>
+
+Sleep Score:
+${snapshot.sleepScore}
+
+<h2>
+🔥 Flare Predictie
+</h2>
+
+Score:
+${flarePrediction.score}/100
+
+<br>
+
+Risico:
+${flarePrediction.risk}
+
+<h2>
+🔍 Gevonden Patronen
+</h2>
+
+${healthPatterns.patterns.join("<br>")}
+
+<h2>
+📈 Persoonlijk IBD Model
+</h2>
+
+${personalModel.map(item => `
+    <b>${item.factor}</b><br>
+    Sterkte: ${item.strength}%<br>
+    Vertraging: ${item.delay} dagen<br><br>
+`).join("")}
+
+<h2>
+💡 Aanbevelingen
+</h2>
+
+${profile.recommendations.join("<br>")}
 
 <h2>
 🧠 AI Observaties
@@ -12522,47 +12570,34 @@ ${snapshot.sleep ?? "-"}
 
 ${report.aiSummary.join("<br><br>")}
 
-</div>
-
-<div class="card">
-
 <h2>
 ⚕️ Disclaimer
 </h2>
 
 ${report.disclaimer}
 
-</div>
-
 </body>
-
 </html>
-
 `;
 
-    const blob =
-        new Blob(
-            [html],
-            {
-                type : "text/html"
-            }
+    const win =
+        window.open(
+            "",
+            "_blank"
         );
 
-    const url =
-        URL.createObjectURL(blob);
+    win.document.write(
+        html
+    );
 
-    const link =
-        document.createElement("a");
+    win.document.close();
 
-    link.href =
-        url;
+    win.focus();
 
-    link.download =
-        "Consultatieverslag.html";
-
-    link.click();
-
-    URL.revokeObjectURL(url);
+    setTimeout(
+        () => win.print(),
+        500
+    );
 }
 
 function drawJointPainChart()

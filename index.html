@@ -8692,10 +8692,27 @@ async function saveDatabaseJson(){
             }
         );
 
-    console.log(
-        "database.json opgeslagen",
+    cif(!response.ok)
+{
+    console.error(
+        "DATABASE SAVE FOUT",
         response.status
     );
+
+    const errorText =
+        await response.text();
+
+    console.error(
+        errorText
+    );
+
+    return;
+}
+
+console.log(
+    "database.json opgeslagen",
+    response.status
+);
 }
 
 /* ===================================
@@ -8728,7 +8745,9 @@ const DatabaseService = {
 
     cache : null,
 
-    loaded : false
+    loaded : false,
+
+    saving : false
 
 };
 
@@ -8846,13 +8865,30 @@ if(
 };
 
 DatabaseService.save =
-async function(){
+async function()
+{
+    if(DatabaseService.saving)
+    {
+        console.log(
+            "Save overgeslagen"
+        );
 
-    databaseCache =
-        DatabaseService.cache;
+        return;
+    }
 
-    await saveDatabaseJson();
+    DatabaseService.saving = true;
 
+    try
+    {
+        databaseCache =
+            DatabaseService.cache;
+
+        await saveDatabaseJson();
+    }
+    finally
+    {
+        DatabaseService.saving = false;
+    }
 };
 
 async function loadUsers(){

@@ -8692,7 +8692,7 @@ async function saveDatabaseJson(){
             }
         );
 
-    cif(!response.ok)
+    if(!response.ok)
 {
     console.error(
         "DATABASE SAVE FOUT",

@@ -544,8 +544,12 @@ db.healthData.incontinenceEntries ||= [];
     db.healthData.phq9Results ||= [];
     db.healthData.gad7Results ||= [];
 
-    db.healthData.meals ||= [];
+   db.healthData.meals ||= [];
+
 db.healthData.exerciseEntries ||= [];
+
+db.healthData.garminImports ||= [];
+
 db.healthData.nutritionEntries ||= [];
 
 db.healthData.medication ||= [];
@@ -601,8 +605,14 @@ health.incontinenceEntries ??= [];
     health.gad7Results ??= [];
 
     health.meals ??= [];
-    health.medication ??= [];
-    health.symptoms ??= [];
+
+health.exerciseEntries ??= [];
+
+health.garminImports ??= [];
+
+health.medication ??= [];
+
+health.symptoms ??= [];
 
     health.bloodResults ??= [];
     health.exams ??= [];
@@ -17841,13 +17851,37 @@ const intensity =
                 ),
 
             notes :
-                document.getElementById(
-                    "exerciseNotes"
-                ).value || "",
+    document.getElementById(
+        "exerciseNotes"
+    ).value || "",
 
-            created :
-                new Date()
-                .toISOString()
+activityKey :
+[
+    exerciseDate,
+
+    exerciseTime,
+
+    document.getElementById(
+        "exerciseSport"
+    ).value,
+
+    Number(
+        document.getElementById(
+            "exerciseDistance"
+        ).value || 0
+    ),
+
+    Number(
+        document.getElementById(
+            "exerciseDuration"
+        ).value || 0
+    )
+
+].join("|"),
+
+created :
+    new Date()
+    .toISOString()
 
         });
 
@@ -17874,6 +17908,114 @@ const intensity =
 
 renderExerciseTracker();
 }
+
+async function importGarminFile()
+{
+    const file =
+        document.getElementById(
+            "garminFile"
+        )?.files?.[0];
+
+    if(!file)
+    {
+        alert(
+            "Selecteer eerst een Garmin-bestand."
+        );
+        return;
+    }
+
+    const buffer =
+        await file.arrayBuffer();
+
+    const workbook =
+        XLSX.read(
+            buffer,
+            {
+                type:"array"
+            }
+        );
+
+    const sheet =
+        workbook.Sheets[
+            workbook.SheetNames[0]
+        ];
+
+    const rows =
+        XLSX.utils.sheet_to_json(
+            sheet
+        );
+
+    console.log(
+        "GARMIN ROWS",
+        rows
+    );
+
+    document.getElementById(
+        "garminImportResult"
+    ).innerHTML =
+    `
+    Bestand gelezen
+
+    <br><br>
+
+    ${rows.length}
+    rijen gevonden
+    `;
+}
+
+function createGarminKey(
+    activity
+)
+{
+    return [
+
+        activity.date || "",
+
+        activity.time || "",
+
+        activity.sport || "",
+
+        Math.round(
+            Number(
+                activity.distance || 0
+            ) * 10
+        ),
+
+        Math.round(
+            Number(
+                activity.duration || 0
+            )
+        )
+
+    ].join("|");
+}
+
+function exerciseExists(
+    activityKey
+)
+{
+    return (
+        DatabaseService.cache
+        ?.healthData
+        ?.exerciseEntries || []
+    ).some(
+        exercise =>
+            exercise.activityKey ===
+            activityKey
+    );
+}
+
+console.log(
+    createGarminKey(
+        {
+            date : "2026-12-11",
+            time : "14:00",
+            sport : "Wandelen",
+            distance : 4.1,
+            duration : 45
+        }
+    )
+);
 
 async function saveMeal()
 {
@@ -21744,7 +21886,8 @@ function renderHealthTimelineOverview()
         ...(health.mentalHealthAssessments || []),
         ...(health.bloodResults || []),
         ...(health.medicationLogs || []),
-        ...(health.exerciseEntries || [])
+        ...(health.exerciseEntries || []),
+        ...(health.garminImports || [])
     ]
     .forEach(item =>
     {
@@ -24661,6 +24804,44 @@ function renderExerciseTracker()
     </button>
 
     <br><br>
+
+    <div class="card">
+
+<h2>
+📥 Garmin Import
+</h2>
+
+<br>
+
+<input
+type="file"
+id="garminFile"
+accept=".xls,.xlsx"
+style="
+width:100%;
+padding:10px;
+">
+
+<br><br>
+
+<button
+class="action-btn"
+onclick="importGarminFile()">
+
+📂 Garmin importeren
+
+</button>
+
+<br><br>
+
+<div
+id="garminImportResult">
+Nog geen import uitgevoerd.
+</div>
+
+</div>
+
+<br><br>
 
     <div class="card">
 

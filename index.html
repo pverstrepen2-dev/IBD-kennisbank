@@ -18127,10 +18127,10 @@ if(
                         row["Datum"]
                     ),
 
-               distance :
+              distance :
     Number(
         row["Afstand"] || 0
-    ),
+    ) / 100,
 
                 calories :
                     Number(
@@ -18141,7 +18141,7 @@ if(
                     garminTimeToMinutes(
                         row["Tijd"]
                     ),
-                    
+
                 averageHeartRate :
                     Number(
                         row["Gem. HS"] || 0
@@ -18280,7 +18280,7 @@ if(
                     .toISOString()
             };
 
-            cconsole.log(
+            console.log(
     "GARMIN RAW",
     {
         title :

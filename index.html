@@ -20069,6 +20069,130 @@ async function rollbackGarminMigration(
     }
 }
 
+/* =========================================
+   GARMIN ROLLBACK - KNOPBEDIENING
+   ========================================= */
+
+async function runGarminRollback(dryRun = true)
+{
+    const fileInput =
+        document.getElementById(
+            "garminRollbackFile"
+        );
+
+    const result =
+        document.getElementById(
+            "garminRollbackResult"
+        );
+
+    if (!result) {
+        console.error(
+            "garminRollbackResult ontbreekt."
+        );
+        return;
+    }
+
+    if (!fileInput?.files?.length) {
+        result.textContent =
+            "⚠️ Selecteer eerst een JSON-back-up.";
+        return;
+    }
+
+    const file = fileInput.files[0];
+
+    if (!/\.json$/i.test(file.name)) {
+        result.textContent =
+            "❌ Selecteer een geldig JSON-bestand.";
+        return;
+    }
+
+    if (
+        typeof rollbackGarminMigration !== "function"
+    ) {
+        result.textContent =
+            "❌ Rollbackfunctie ontbreekt.";
+        return;
+    }
+
+    if (
+        window.garminMigrationBusy ||
+        window.garminRollbackBusy
+    ) {
+        result.textContent =
+            "⚠️ Er is al een Garmin-bewerking bezig.";
+        return;
+    }
+
+    window.garminRollbackBusy = true;
+
+    result.textContent = dryRun
+        ? "🔍 Rollback controleren..."
+        : "⏳ Rollback voorbereiden...";
+
+    try {
+
+        const report =
+            await rollbackGarminMigration(
+                file,
+                dryRun
+            );
+
+        if (!report) {
+            result.textContent =
+                "Rollback geannuleerd.";
+            return;
+        }
+
+        if (report.success === false) {
+            result.textContent =
+                "❌ Rollback geblokkeerd of mislukt. " +
+                "Controleer de console.";
+            return;
+        }
+
+        if (dryRun) {
+
+            const count =
+                report.changes?.length ?? 0;
+
+            console.table(
+                report.changes || []
+            );
+
+            result.textContent =
+                "✅ Rollbackcontrole voltooid. " +
+                count +
+                " activiteiten kunnen worden hersteld.";
+
+            return;
+        }
+
+        result.textContent =
+            "✅ Rollbackopdracht afgerond voor " +
+            (report.restored ?? 0) +
+            " activiteiten. Controleer de " +
+            "opgeslagen gegevens in OneDrive.";
+
+    }
+    catch(error) {
+
+        console.error(
+            "GARMIN ROLLBACK FOUT:",
+            error
+        );
+
+        result.textContent =
+            "❌ Rollbackfout: " +
+            error.message;
+
+    }
+    finally {
+
+        window.garminRollbackBusy = false;
+
+    }
+}
+
 async function importGarminFile()
 {
     HealthService.ensureStructure();

@@ -25202,6 +25202,89 @@ function renderExerciseTracker()
     const recoveryStatus =
         HealthAIEngine.calculateRecoveryStatus();
 
+    const garminActivities =
+(
+    DatabaseService.cache
+    ?.healthData
+    ?.exerciseEntries || []
+)
+.filter(
+    x => x.source === "Garmin"
+);
+
+const garminStats =
+{
+    sessions :
+        garminActivities.length,
+
+    distance :
+        garminActivities.reduce(
+            (t,x) =>
+                t +
+                Number(
+                    x.distance || 0
+                ),
+            0
+        ),
+
+    calories :
+        garminActivities.reduce(
+            (t,x) =>
+                t +
+                Number(
+                    x.calories || 0
+                ),
+            0
+        ),
+
+    steps :
+        garminActivities.reduce(
+            (t,x) =>
+                t +
+                Number(
+                    x.steps || 0
+                ),
+            0
+        ),
+
+    avgPower :
+        garminActivities.length
+        ?
+        Math.round(
+            garminActivities.reduce(
+                (t,x)=>
+                    t +
+                    Number(
+                        x.avgPower || 0
+                    ),
+                0
+            )
+            /
+            garminActivities.length
+        )
+        :
+        0,
+
+    avgTrainingEffect :
+        garminActivities.length
+        ?
+        (
+            garminActivities.reduce(
+                (t,x)=>
+                    t +
+                    Number(
+                        x.trainingEffect || 0
+                    ),
+                0
+            )
+            /
+            garminActivities.length
+        ).toFixed(1)
+        :
+        0
+};
+
+
     document.getElementById(
         "ccvContent"
     ).innerHTML = `
@@ -25251,6 +25334,58 @@ onclick="importGarminFile()">
 id="garminImportResult">
 Nog geen import uitgevoerd.
 </div>
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+<h2>
+⌚ Garmin Overzicht
+</h2>
+
+<br>
+
+🏃 Activiteiten:
+<b>${garminStats.sessions}</b>
+
+<br><br>
+
+📏 Totale afstand:
+<b>
+${garminStats.distance.toFixed(1)}
+km
+</b>
+
+<br><br>
+
+🔥 Calorieën:
+<b>
+${garminStats.calories}
+</b>
+
+<br><br>
+
+👣 Stappen:
+<b>
+${garminStats.steps.toLocaleString("nl-BE")}
+</b>
+
+<br><br>
+
+⚡ Gem. vermogen:
+<b>
+${garminStats.avgPower}
+W
+</b>
+
+<br><br>
+
+🏃 Gem. Training Effect:
+<b>
+${garminStats.avgTrainingEffect}
+</b>
 
 </div>
 
@@ -25680,7 +25815,93 @@ Nog geen import uitgevoerd.
 
     drawTrainingLoadChart();
 
-    drawRecoveryChart();
+drawRecoveryChart();
+
+renderGarminActivityList();
+}
+
+function renderGarminActivityList()
+{
+    const activities =
+        (
+            DatabaseService.cache
+            ?.healthData
+            ?.exerciseEntries || []
+        )
+        .filter(
+            x => x.source === "Garmin"
+        )
+        .slice(0,20);
+
+    const container =
+        document.createElement("div");
+
+    container.innerHTML =
+    `
+    <div class="card">
+
+        <h2>
+        ⌚ Garmin Activiteiten
+        </h2>
+
+        <br>
+
+        ${
+            activities.map(a => `
+            <div
+            style="
+            padding:10px;
+            border-bottom:1px solid #ddd;
+            ">
+
+            <b>
+            ${a.title || a.sport}
+            </b>
+
+            <br><br>
+
+            📏 ${a.distance || 0} km
+
+            <br>
+
+            🔥 ${a.calories || 0} kcal
+
+            <br>
+
+            👣 ${a.steps || 0} stappen
+
+            <br>
+
+            ❤️ ${a.averageHeartRate || "-"} bpm
+
+            <br>
+
+            ⚡ ${a.avgPower || 0} W
+
+            <br>
+
+            🏃 Training Effect:
+            ${a.trainingEffect || 0}
+
+            <br>
+
+            🔋 Body Battery:
+            ${a.bodyBattery || 0}
+
+            </div>
+            `).join("")
+        }
+
+    </div>
+    `;
+
+    document
+        .getElementById(
+            "ccvContent"
+        )
+        .appendChild(
+            container
+        );
 }
 
 function populateCountryFilter(

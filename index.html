@@ -185,8 +185,168 @@ body{
     display:block;
 }
 
-@media print {
+/* =========================================
+   GEZONDHEIDSDASHBOARD V2
+   ========================================= */
 
+.health-dashboard-v2 {
+    width: 100%;
+    margin: 20px 0;
+    font-family: "Segoe UI", sans-serif;
+}
+
+.health-dashboard-v2,
+.health-dashboard-v2 * {
+    box-sizing: border-box;
+}
+
+/* HOOFDTITEL */
+
+.health-dashboard-v2 .health-overview-header {
+    margin-bottom: 22px;
+}
+
+.health-dashboard-v2 .health-overview-header h2 {
+    font-size: 25px;
+    font-weight: 700;
+    color: #1e293b;
+    margin: 0 0 6px;
+}
+
+.health-dashboard-v2 .health-overview-header p {
+    color: #64748b;
+    font-size: 13px;
+    margin: 0;
+}
+
+/* KPI-KAARTEN */
+
+.health-dashboard-v2 .health-kpi-grid {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(160px, 1fr));
+    gap: 16px;
+    margin-bottom: 26px;
+}
+
+.health-dashboard-v2 .health-kpi-card {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 18px;
+    border: 1px solid #e2e8f0;
+    border-top: 4px solid var(--metric-color);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.04);
+    min-width: 0;
+}
+
+.health-dashboard-v2 .health-kpi-label {
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.health-dashboard-v2 .health-kpi-value {
+    font-size: 27px;
+    font-weight: 750;
+    color: #0f172a;
+    margin-top: 12px;
+    overflow-wrap: anywhere;
+}
+
+.health-dashboard-v2 .health-kpi-unit {
+    color: #64748b;
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+/* GRAFIEKEN */
+
+.health-dashboard-v2 .health-charts-grid {
+    display: grid;
+    grid-template-columns:
+        repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    gap: 20px;
+}
+
+.health-dashboard-v2 .health-chart-card {
+    background: #ffffff;
+    padding: 22px;
+    border-radius: 18px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.04);
+    min-width: 0;
+}
+
+.health-dashboard-v2 .health-chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.health-dashboard-v2 .health-chart-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.health-dashboard-v2 .health-chart-summary {
+    font-size: 13px;
+    color: #64748b;
+    margin-top: 6px;
+}
+
+.health-dashboard-v2 .health-chart-badge {
+    background: var(--badge-bg);
+    color: var(--metric-color);
+    border-radius: 20px;
+    padding: 7px 11px;
+    font-weight: 700;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+/* BELANGRIJK: VASTE GRAFIEKHOOGTE */
+
+.health-dashboard-v2 .health-chart-canvas {
+    position: relative;
+    width: 100%;
+    height: 265px;
+    min-width: 0;
+}
+
+.health-dashboard-v2 .health-chart-canvas canvas {
+    display: block;
+}
+
+/* MOBIEL */
+
+@media (max-width: 600px) {
+
+    .health-dashboard-v2 .health-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .health-dashboard-v2 .health-charts-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .health-dashboard-v2 .health-chart-card {
+        padding: 15px;
+    }
+
+    .health-dashboard-v2 .health-chart-canvas {
+        height: 230px;
+    }
+}
+
+/* =========================================
+   BESTAANDE PRINT CSS
+   ========================================= */
+
+@media print {
     button,
     .action-btn,
     nav,
@@ -9577,12 +9737,28 @@ const reminders =
 );
     
     document.getElementById(
-        "ccvContent"
-    ).innerHTML = `
+    "ccvContent"
+).innerHTML = `
 
     <div class="page-title">
         ❤️ Persoonlijke IBD Cockpit
     </div>
+
+    <!-- =================================
+         NIEUW GEZONDHEIDSDASHBOARD V2
+         ================================= -->
+
+    <div
+        id="unifiedHealthDashboard"
+        style="
+            width:100%;
+            margin-bottom:25px;
+        "
+    ></div>
+
+    <!-- =================================
+         BESTAANDE DASHBOARDKAARTEN
+         ================================= -->
 
     <div
     style="
@@ -10183,8 +10359,47 @@ ${
     `
 }
 
-</div>
+    </div>
+
+    <!-- Einde bestaande dashboardkaarten -->
+    </div>
+
     `;
+
+    // =====================================
+    // NIEUW GEZONDHEIDSDASHBOARD V2
+    // =====================================
+
+    if (
+        typeof renderUnifiedHealthDashboard === "function"
+    ) {
+        try {
+
+            renderUnifiedHealthDashboard(
+                "unifiedHealthDashboard"
+            );
+
+            console.log(
+                "✅ Gezondheidsdashboard V2 geladen"
+            );
+
+        }
+        catch(error) {
+
+            console.error(
+                "❌ Gezondheidsdashboard V2 fout:",
+                error
+            );
+
+        }
+    }
+    else {
+
+        console.warn(
+            "⚠️ renderUnifiedHealthDashboard ontbreekt"
+        );
+
+    }
 
 }
 
@@ -26162,6 +26377,513 @@ drawHeartRateChart();
 drawBodyBatteryChart();
 
 drawPowerChart();
+}
+
+/* =========================================
+   HEALTH DASHBOARD V2 HELPERS
+   ========================================= */
+
+function healthDashboardNumber(value) {
+    if (
+        value === null ||
+        value === undefined ||
+        value === ""
+    ) {
+        return null;
+    }
+
+    const number = Number(value);
+
+    return Number.isFinite(number)
+        ? number
+        : null;
+}
+
+function healthDashboardFormat(value, decimals = 0) {
+    if (value === null || value === undefined) {
+        return "—";
+    }
+
+    return Number(value).toLocaleString("nl-BE", {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+    });
+}
+
+function healthDashboardDateLabel(date) {
+    const isoDate = String(date || "").slice(0, 10);
+    const parts = isoDate.split("-");
+
+    if (parts.length !== 3) {
+        return isoDate || "Onbekend";
+    }
+
+    const [year, month, day] = parts.map(Number);
+
+    const parsedDate = new Date(
+        Date.UTC(year, month - 1, day)
+    );
+
+    if (
+        Number.isNaN(parsedDate.getTime()) ||
+        parsedDate.getUTCFullYear() !== year ||
+        parsedDate.getUTCMonth() !== month - 1 ||
+        parsedDate.getUTCDate() !== day
+    ) {
+        return isoDate;
+    }
+
+    return parsedDate.toLocaleDateString("nl-BE", {
+        day: "numeric",
+        month: "short",
+        timeZone: "UTC"
+    });
+}
+
+function createHealthMetricCard(config) {
+
+    const {
+        id,
+        icon,
+        title,
+        value,
+        unit,
+        color,
+        badgeBackground
+    } = config;
+
+    return `
+        <div
+            class="health-kpi-card"
+            style="--metric-color:${color}"
+        >
+            <div class="health-kpi-label">
+                ${icon} ${title}
+            </div>
+
+            <div class="health-kpi-value">
+                ${healthDashboardFormat(value)}
+            </div>
+
+            <div class="health-kpi-unit">
+                ${unit}
+            </div>
+        </div>
+    `;
+}
+
+function createHealthChartCard(config) {
+
+    const {
+        id,
+        icon,
+        title,
+        summary,
+        badge,
+        color,
+        badgeBackground
+    } = config;
+
+    return `
+        <section
+            class="health-chart-card"
+            style="
+                --metric-color:${color};
+                --badge-bg:${badgeBackground};
+            "
+        >
+            <div class="health-chart-header">
+
+                <div>
+                    <div class="health-chart-title">
+                        ${icon} ${title}
+                    </div>
+
+                    <div class="health-chart-summary">
+                        ${summary}
+                    </div>
+                </div>
+
+                <div class="health-chart-badge">
+                    ${badge}
+                </div>
+
+            </div>
+
+            <div class="health-chart-canvas">
+                <canvas id="${id}"></canvas>
+            </div>
+
+        </section>
+    `;
+}
+
+function createUnifiedHealthChart(config) {
+
+    if (typeof Chart === "undefined") {
+        console.error("Chart.js is niet geladen.");
+        return;
+    }
+
+    const canvas = document.getElementById(config.id);
+
+    if (!canvas) {
+        console.warn("Canvas ontbreekt:", config.id);
+        return;
+    }
+
+    const existingChart = Chart.getChart(canvas);
+
+    if (existingChart) {
+        existingChart.destroy();
+    }
+
+    const datasets = [{
+        label: config.title,
+        data: config.values,
+        borderColor: config.color,
+        backgroundColor: config.fill,
+        borderWidth: 3,
+        tension: 0.35,
+        pointRadius: 2,
+        pointHoverRadius: 6,
+        pointBackgroundColor: config.color,
+        fill: true,
+        spanGaps: false
+    }];
+
+    new Chart(canvas, {
+
+        type: "line",
+
+        data: {
+            labels: config.labels,
+            datasets
+        },
+
+        options: {
+
+            responsive: true,
+            maintainAspectRatio: false,
+
+            interaction: {
+                mode: "index",
+                intersect: false
+            },
+
+            plugins: {
+
+                legend: {
+                    display: false
+                },
+
+                tooltip: {
+                    backgroundColor: "#0f172a",
+                    padding: 12,
+
+                    callbacks: {
+                        label(context) {
+                            return (
+                                context.dataset.label +
+                                ": " +
+                                healthDashboardFormat(
+                                    context.parsed.y
+                                )
+                            );
+                        }
+                    }
+                }
+            },
+
+            scales: {
+
+                x: {
+                    grid: {
+                        display: false
+                    },
+
+                    ticks: {
+                        color: "#64748b",
+                        font: {
+                            size: 11
+                        },
+                        maxTicksLimit: 7,
+                        maxRotation: 0,
+                        autoSkip: true
+                    }
+                },
+
+                y: {
+                    beginAtZero: config.beginAtZero ?? true,
+                    min: config.min,
+                    max: config.max,
+
+                    grid: {
+                        color: "rgba(148,163,184,0.12)"
+                    },
+
+                    ticks: {
+                        color: "#64748b",
+                        font: {
+                            size: 11
+                        },
+                        maxTicksLimit: 6,
+
+                        callback(value) {
+                            return healthDashboardFormat(value);
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+function renderUnifiedHealthDashboard(targetId) {
+
+    const container = document.getElementById(targetId);
+
+    if (!container) {
+        console.warn("Dashboardcontainer ontbreekt:", targetId);
+        return;
+    }
+
+    const entries =
+        DatabaseService.cache?.healthData?.exerciseEntries || [];
+
+    const metrics = [
+        {
+            key: "averageHeartRate",
+            icon: "❤️",
+            title: "Hartslag",
+            unit: "bpm gemiddeld",
+            color: "#ef4444",
+            fill: "rgba(239,68,68,0.12)",
+            badgeBackground: "#fef2f2",
+            aggregation: "average"
+        },
+        {
+            key: "sleepScore",
+            icon: "😴",
+            title: "Slaapscore",
+            unit: "gemiddelde score",
+            color: "#8b5cf6",
+            fill: "rgba(139,92,246,0.12)",
+            badgeBackground: "#f5f3ff",
+            aggregation: "average",
+            min: 0,
+            max: 100
+        },
+        {
+            key: "bodyBattery",
+            icon: "🔋",
+            title: "Body Battery",
+            unit: "gemiddelde score",
+            color: "#10b981",
+            fill: "rgba(16,185,129,0.12)",
+            badgeBackground: "#ecfdf5",
+            aggregation: "average",
+            min: 0,
+            max: 100
+        },
+        {
+            key: "garminTrainingLoad",
+            icon: "⚡",
+            title: "Trainingsbelasting",
+            unit: "gemiddelde belasting",
+            color: "#f59e0b",
+            fill: "rgba(245,158,11,0.12)",
+            badgeBackground: "#fffbeb",
+            aggregation: "sum"
+        },
+        {
+            key: "steps",
+            icon: "👣",
+            title: "Stappen",
+            unit: "totaal geregistreerd",
+            color: "#3b82f6",
+            fill: "rgba(59,130,246,0.12)",
+            badgeBackground: "#eff6ff",
+            aggregation: "sum"
+        }
+    ];
+
+    const notation = new Map();
+
+    entries.forEach(entry => {
+
+        const date = String(entry.date || "").slice(0, 10);
+
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+            return;
+        }
+
+        if (!notation.has(date)) {
+            notation.set(date, {});
+        }
+
+        const day = notation.get(date);
+
+        metrics.forEach(metric => {
+
+            const value = healthDashboardNumber(
+                entry[metric.key]
+            );
+
+            if (value === null) {
+                return;
+            }
+
+            if (!day[metric.key]) {
+                day[metric.key] = [];
+            }
+
+            day[metric.key].push(value);
+        });
+    });
+
+    const dates = [...notation.keys()].sort();
+
+    const getDailyValue = (date, metric) => {
+
+        const values =
+            notation.get(date)?.[metric.key] || [];
+
+        if (!values.length) {
+            return null;
+        }
+
+        const sum = values.reduce(
+            (total, value) => total + value,
+            0
+        );
+
+        return metric.aggregation === "sum"
+            ? sum
+            : sum / values.length;
+    };
+
+    const prepared = metrics.map(metric => {
+
+        const values = dates.map(date =>
+            getDailyValue(date, metric)
+        );
+
+        const valid = values.filter(value =>
+            value !== null
+        );
+
+        const total = valid.reduce(
+            (sum, value) => sum + value,
+            0
+        );
+
+        const average = valid.length
+            ? total / valid.length
+            : null;
+
+        const highest = valid.length
+            ? Math.max(...valid)
+            : null;
+
+        return {
+            ...metric,
+            values,
+            total,
+            average,
+            highest,
+            hasData: valid.length > 0,
+            displayValue:
+                !valid.length
+                    ? null
+                    : metric.aggregation === "sum" &&
+                      metric.key === "steps"
+                        ? total
+                        : average
+        };
+    });
+
+    const cards = prepared.map(metric =>
+        createHealthMetricCard({
+            id: metric.key,
+            icon: metric.icon,
+            title: metric.title,
+            value: metric.displayValue,
+            unit: metric.unit,
+            color: metric.color,
+            badgeBackground: metric.badgeBackground
+        })
+    ).join("");
+
+    const charts = prepared.map(metric => {
+
+        const summary = metric.hasData
+            ? "Gem. " +
+              healthDashboardFormat(metric.average) +
+              " · Maximum " +
+              healthDashboardFormat(metric.highest)
+            : "Geen gegevens beschikbaar";
+
+        return createHealthChartCard({
+
+            id: "unifiedChart_" + metric.key,
+            icon: metric.icon,
+            title: metric.title,
+            summary,
+            badge: metric.hasData
+                ? healthDashboardFormat(metric.displayValue)
+                : "Geen data",
+            color: metric.color,
+            badgeBackground: metric.badgeBackground
+        });
+
+    }).join("");
+
+    container.innerHTML = `
+        <div class="health-dashboard-v2">
+
+            <div class="health-overview-header">
+                <h2>❤️ Gezondheidsoverzicht</h2>
+                <p>
+                    Statistieken op basis van
+                    geregistreerde activiteiten
+                </p>
+            </div>
+
+            <div class="health-kpi-grid">
+                ${cards}
+            </div>
+
+            <div class="health-charts-grid">
+                ${charts}
+            </div>
+
+        </div>
+    `;
+
+    prepared.forEach(metric => {
+
+        const lastDates = dates.slice(-30);
+
+        const lastValues = lastDates.map(date =>
+            getDailyValue(date, metric)
+        );
+
+        createUnifiedHealthChart({
+
+            id: "unifiedChart_" + metric.key,
+            title: metric.title,
+            labels: lastDates.map(
+                healthDashboardDateLabel
+            ),
+            values: lastValues,
+            color: metric.color,
+            fill: metric.fill,
+            min: metric.min,
+            max: metric.max,
+            beginAtZero: metric.min === undefined
+        });
+    });
 }
 
 function renderGarminActivityList()

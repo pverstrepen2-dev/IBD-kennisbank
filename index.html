@@ -11760,6 +11760,211 @@ function drawStoolTrendChart(){
 
 }
 
+function drawStepsChart()
+{
+    const data =
+        getGarminActivities();
+
+    const canvas =
+        document.getElementById(
+            "stepsChart"
+        );
+
+    if(!canvas)
+    {
+        return;
+    }
+
+    new Chart(
+        canvas,
+        {
+            type : "line",
+
+            data :
+            {
+                labels :
+                    data.map(
+                        x => x.date
+                    ),
+
+                datasets :
+                [{
+                    label :
+                        "Stappen",
+
+                    data :
+                        data.map(
+                            x =>
+                            Number(
+                                x.steps || 0
+                            )
+                        ),
+
+                    borderColor :
+                        "#3b82f6",
+
+                    fill :
+                        false
+                }]
+            }
+        }
+    );
+}
+
+function drawHeartRateChart()
+{
+    const data =
+        getGarminActivities();
+
+    const canvas =
+        document.getElementById(
+            "heartRateChart"
+        );
+
+    if(!canvas)
+    {
+        return;
+    }
+
+    new Chart(
+        canvas,
+        {
+            type : "line",
+
+            data :
+            {
+                labels :
+                    data.map(
+                        x => x.date
+                    ),
+
+                datasets :
+                [
+                    {
+                        label :
+                            "Gem. HS",
+
+                        data :
+                            data.map(
+                                x =>
+                                x.averageHeartRate
+                            ),
+
+                        borderColor :
+                            "red"
+                    },
+
+                    {
+                        label :
+                            "Max HS",
+
+                        data :
+                            data.map(
+                                x =>
+                                x.maxHeartRate
+                            ),
+
+                        borderColor :
+                            "orange"
+                    }
+                ]
+            }
+        }
+    );
+}
+
+function drawBodyBatteryChart()
+{
+    const data =
+        getGarminActivities();
+
+    const canvas =
+        document.getElementById(
+            "bodyBatteryChart"
+        );
+
+    if(!canvas)
+    {
+        return;
+    }
+
+    new Chart(
+        canvas,
+        {
+            type : "bar",
+
+            data :
+            {
+                labels :
+                    data.map(
+                        x => x.date
+                    ),
+
+                datasets :
+                [{
+                    label :
+                        "Body Battery",
+
+                    data :
+                        data.map(
+                            x =>
+                            x.bodyBattery
+                        ),
+
+                    backgroundColor :
+                        "#10b981"
+                }]
+            }
+        }
+    );
+}
+
+function drawPowerChart()
+{
+    const data =
+        getGarminActivities();
+
+    const canvas =
+        document.getElementById(
+            "powerChart"
+        );
+
+    if(!canvas)
+    {
+        return;
+    }
+
+    new Chart(
+        canvas,
+        {
+            type : "line",
+
+            data :
+            {
+                labels :
+                    data.map(
+                        x => x.date
+                    ),
+
+                datasets :
+                [{
+                    label :
+                        "Gem. vermogen",
+
+                    data :
+                        data.map(
+                            x =>
+                            x.avgPower || 0
+                        ),
+
+                    borderColor :
+                        "#f59e0b"
+                }]
+            }
+        }
+    );
+}
+
 function renderMedicalSummary()
 {
     const report =
@@ -25217,6 +25422,24 @@ drawRecoveryChart();
 
 }
 
+function getGarminActivities()
+{
+    return (
+        DatabaseService.cache
+        ?.healthData
+        ?.exerciseEntries || []
+    )
+    .filter(
+        x => x.source === "Garmin"
+    )
+    .sort(
+        (a,b) =>
+        new Date(a.date)
+        -
+        new Date(b.date)
+    );
+}
+
 function renderExerciseTracker()
 {
     const snapshot =
@@ -25663,6 +25886,29 @@ ${garminStats.avgTrainingEffect}
         Gemiddelde intensiteit:
         <b>${activityStats.avgIntensity}/10</b>
 
+    <br><br>
+
+👣 Totaal stappen:
+<b>
+${Number(
+    activityStats.totalSteps || 0
+).toLocaleString("nl-BE")}
+</b>
+
+<br><br>
+
+🔋 Gem. Body Battery:
+<b>
+${activityStats.avgBodyBattery}
+</b>
+
+<br><br>
+
+🏃 Gem. Training Effect:
+<b>
+${activityStats.avgTrainingEffect}
+</b>
+
     </div>
 
     <br><br>
@@ -25846,6 +26092,62 @@ ${garminStats.avgTrainingEffect}
 
     </div>
 
+<br><br>
+
+<div class="card">
+
+    <h2>
+        👣 Stappen
+    </h2>
+
+    <div class="chart-container">
+        <canvas id="stepsChart"></canvas>
+    </div>
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+    <h2>
+        ❤️ Hartslag
+    </h2>
+
+    <div class="chart-container">
+        <canvas id="heartRateChart"></canvas>
+    </div>
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+    <h2>
+        🔋 Body Battery
+    </h2>
+
+    <div class="chart-container">
+        <canvas id="bodyBatteryChart"></canvas>
+    </div>
+
+</div>
+
+<br><br>
+
+<div class="card">
+
+    <h2>
+        ⚡ Vermogen
+    </h2>
+
+    <div class="chart-container">
+        <canvas id="powerChart"></canvas>
+    </div>
+
+</div>
+
     `;
 
     drawTrainingLoadChart();
@@ -25853,6 +26155,13 @@ ${garminStats.avgTrainingEffect}
 drawRecoveryChart();
 
 renderGarminActivityList();
+drawStepsChart();
+
+drawHeartRateChart();
+
+drawBodyBatteryChart();
+
+drawPowerChart();
 }
 
 function renderGarminActivityList()
@@ -41007,18 +41316,22 @@ const monthly =
 
         weekDistance :
 
-    weekly.reduce(
-        (t,x)=>
-        t + (x.distance || 0),
-        0
+    Number(
+        weekly.reduce(
+            (t,x)=>
+            t + (x.distance || 0),
+            0
+        ).toFixed(1)
     ),
 
 weekDuration :
 
-    weekly.reduce(
-        (t,x)=>
-        t + (x.duration || 0),
-        0
+    Math.round(
+        weekly.reduce(
+            (t,x)=>
+            t + (x.duration || 0),
+            0
+        )
     ),
 
 weekCalories :
@@ -41031,18 +41344,22 @@ weekCalories :
 
 monthDistance :
 
-    monthly.reduce(
-        (t,x)=>
-        t + (x.distance || 0),
-        0
+    Number(
+        monthly.reduce(
+            (t,x)=>
+            t + (x.distance || 0),
+            0
+        ).toFixed(1)
     ),
 
 monthDuration :
 
-    monthly.reduce(
-        (t,x)=>
-        t + (x.duration || 0),
-        0
+    Math.round(
+        monthly.reduce(
+            (t,x)=>
+            t + (x.duration || 0),
+            0
+        )
     ),
 
 monthCalories :
@@ -41057,18 +41374,22 @@ monthCalories :
             activities.length,
 
         totalDistance :
-            activities.reduce(
-                (t,x)=>
-                t + (x.distance || 0),
-                0
-            ),
+    Number(
+        activities.reduce(
+            (t,x)=>
+            t + (x.distance || 0),
+            0
+        ).toFixed(1)
+    ),
 
-        totalDuration :
-            activities.reduce(
-                (t,x)=>
-                t + (x.duration || 0),
-                0
-            ),
+       totalDuration :
+    Math.round(
+        activities.reduce(
+            (t,x)=>
+            t + (x.duration || 0),
+            0
+        )
+    ),
 
         totalCalories :
             activities.reduce(
@@ -41076,7 +41397,45 @@ monthCalories :
                 t + (x.calories || 0),
                 0
             ),
+totalSteps :
+    activities.reduce(
+        (t,x)=>
+        t +
+        Number(
+            x.steps || 0
+        ),
+        0
+    ),
 
+avgBodyBattery :
+    Math.round(
+        activities.reduce(
+            (t,x)=>
+            t +
+            Number(
+                x.bodyBattery || 0
+            ),
+            0
+        )
+        /
+        activities.length
+    ),
+
+avgTrainingEffect :
+    Number(
+        (
+            activities.reduce(
+                (t,x)=>
+                t +
+                Number(
+                    x.trainingEffect || 0
+                ),
+                0
+            )
+            /
+            activities.length
+        ).toFixed(1)
+    ),
         avgHeartRate :
 
             Math.round(

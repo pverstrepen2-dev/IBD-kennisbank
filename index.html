@@ -19406,6 +19406,104 @@ async function migrateExistingGarminActivities(
     }
 }
 
+/* =========================================
+   GARMIN MIGRATIE - KNOPBEDIENING
+   ========================================= */
+
+async function runGarminMigration(dryRun = true)
+{
+    const result =
+        document.getElementById(
+            "garminMigrationResult"
+        );
+
+    if (!result) {
+        console.error(
+            "garminMigrationResult niet gevonden"
+        );
+        return;
+    }
+
+    if (
+        typeof migrateExistingGarminActivities !== "function"
+    ) {
+        result.textContent =
+            "❌ Migratiefunctie ontbreekt.";
+        return;
+    }
+
+    if (window.garminMigrationBusy) {
+        result.textContent =
+            "⚠️ Er is al een migratie bezig.";
+        return;
+    }
+
+    window.garminMigrationBusy = true;
+
+    result.textContent = dryRun
+        ? "🔍 Migratie controleren..."
+        : "⏳ Migratie voorbereiden...";
+
+    try {
+
+        const report =
+            await migrateExistingGarminActivities(
+                dryRun
+            );
+
+        if (!report) {
+            result.textContent =
+                "Migratie geannuleerd.";
+            return;
+        }
+
+        if (report.success === false) {
+            result.textContent =
+                "❌ Migratie mislukt. Controleer de console.";
+            return;
+        }
+
+        if (dryRun) {
+
+            console.table(
+                report.changes || []
+            );
+
+            result.textContent =
+                "✅ Controle voltooid: " +
+                (report.changes?.length ?? 0) +
+                " activiteiten kunnen worden aangepast.";
+
+        }
+        else {
+
+            result.textContent =
+                "✅ Migratieopdracht afgerond voor " +
+                (report.migrated ?? 0) +
+                " activiteiten. Controleer de opgeslagen gegevens.";
+
+        }
+
+    }
+    catch(error) {
+
+        console.error(
+            "GARMIN MIGRATIE FOUT:",
+            error
+        );
+
+        result.textContent =
+            "❌ Migratiefout: " +
+            error.message;
+
+    }
+    finally {
+
+        window.garminMigrationBusy = false;
+
+    }
+}
+
 /* ============================================
    GARMIN MIGRATIE V1 - ROLLBACK
 

@@ -17965,6 +17965,22 @@ created :
 renderExerciseTracker();
 }
 
+function excelTimeToMinutes(
+    excelTime
+)
+{
+    if(!excelTime)
+    {
+        return 0;
+    }
+
+    return Math.round(
+        excelTime
+        * 24
+        * 60
+    );
+}
+
 function excelDateToISO(
     excelDate
 )
@@ -17995,24 +18011,13 @@ function garminTimeToMinutes(
         return 0;
     }
 
-    const parts =
-        String(value)
-        .split(":")
-        .map(Number);
-
-    if(parts.length === 3)
-    {
-        return Math.round(
-            (
-                parts[0] * 3600 +
-                parts[1] * 60 +
-                parts[2]
-            ) / 60
-        );
-    }
-
-    return Number(value) || 0;
+    return Math.round(
+        Number(value)
+        * 24
+        * 60
+    );
 }
+
 
 async function importGarminFile()
 {

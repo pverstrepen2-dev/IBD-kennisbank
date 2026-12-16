@@ -28929,11 +28929,19 @@ sleepEntries.forEach(entry => {
 
     prepared.forEach(metric => {
 
-    const metricDates = metric.key === "sleepQuality"
-        ? dates.filter(date =>
-            getDailyValue(date, metric) !== null
-        )
-        : dates;
+    // Iedere grafiek gebruikt alleen datums
+    // waarop die metriek een geldige waarde heeft.
+
+    const metricDates = dates.filter(date => {
+
+        const value = getDailyValue(date, metric);
+
+        return value !== null &&
+               Number.isFinite(Number(value));
+    });
+
+    // Laatste 30 geregistreerde datums
+    // voor deze specifieke grafiek.
 
     const lastDates = metricDates.slice(-30);
 

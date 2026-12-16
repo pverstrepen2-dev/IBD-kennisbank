@@ -29431,12 +29431,65 @@ function renderExerciseHistory()
 
             const source = document.createElement("small");
 
-            source.textContent =
-                "Bron: " + (item.source || "Oudere registratie");
+source.textContent =
+    "Bron: " + (item.source || "Oudere registratie");
 
-            card.append(heading, details, source);
+// =====================================
+// VERWIJDERKNOP
+// =====================================
 
-            list.appendChild(card);
+const deleteButton = document.createElement("button");
+
+deleteButton.type = "button";
+
+deleteButton.className = "action-btn";
+
+deleteButton.textContent = "🗑 Verwijderen";
+
+deleteButton.style.cssText = `
+    display:block;
+    margin-top:12px;
+    padding:8px 14px;
+    background:#dc2626;
+    color:white;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    font-size:13px;
+`;
+
+deleteButton.addEventListener("click", async () => {
+
+    await deleteExerciseEntry(item.id);
+
+});
+
+/// =====================================
+// ACTIVITEITKAART OPBOUWEN
+// =====================================
+
+// Bestaande informatie toevoegen
+card.append(
+    heading,
+    details,
+    source
+);
+
+// =====================================
+// VERWIJDERKNOP ALLEEN HANDMATIG
+// =====================================
+
+if (item.source === "manual") {
+
+    card.appendChild(deleteButton);
+
+}
+
+// =====================================
+// KAART EENMALIG TOEVOEGEN
+// =====================================
+
+list.appendChild(card);
         });
 
         if (!filtered.length) {
@@ -29465,6 +29518,109 @@ function renderExerciseHistory()
     });
 
     showActivities();
+}
+
+/* =========================================
+   ACTIVITEIT VEILIG VERWIJDEREN
+   ========================================= */
+
+async function deleteExerciseEntry(activityId)
+{
+    if (window.exerciseDeleteBusy) {
+        alert("Er wordt al een activiteit verwerkt.");
+        return;
+    }
+
+    const health =
+        DatabaseService.cache?.healthData;
+
+    const entries = health?.exerciseEntries;
+
+    if (!Array.isArray(entries)) {
+        console.error("Activiteitenlijst ontbreekt.");
+        return;
+    }
+
+    const activity = entries.find(item =>
+        String(item.id) === String(activityId)
+    );
+
+    if (!activity) {
+        alert("Activiteit niet gevonden.");
+        return;
+    }
+
+    const confirmed = confirm(
+        "Wil je deze activiteit verwijderen?\n\n" +
+        "Sport: " + (activity.sport || "-") + "\n" +
+        "Datum: " + (activity.date || "-") + "\n" +
+        "Afstand: " + (activity.distance ?? 0) + " km\n\n" +
+        "Deze actie wijzigt ook je opgeslagen database."
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    window.exerciseDeleteBusy = true;
+
+    const originalEntries = entries;
+
+    try {
+        const updatedEntries = originalEntries.filter(item =>
+            String(item.id) !== String(activityId)
+        );
+
+        if (
+            updatedEntries.length !==
+            originalEntries.length - 1
+        ) {
+            throw new Error(
+                "De activiteit-ID is niet uniek. " +
+                "Verwijderen geannuleerd."
+            );
+        }
+
+        health.exerciseEntries = updatedEntries;
+
+        console.log(
+            "Activiteit verwijderen:",
+            activityId
+        );
+
+        await DatabaseService.save();
+
+        console.log(
+            "Activiteit verwijderd en opslag afgerond."
+        );
+
+        renderExerciseTracker();
+
+    }
+    catch(error) {
+
+        // Herstel de lokale lijst als de opslag
+        // een fout meldt.
+
+        if (
+            health.exerciseEntries !== originalEntries
+        ) {
+            health.exerciseEntries = originalEntries;
+        }
+
+        console.error(
+            "Activiteit verwijderen mislukt:",
+            error
+        );
+
+        alert(
+            "Het verwijderen is niet bevestigd.\n" +
+            "Controleer OneDrive voordat je opnieuw probeert."
+        );
+    }
+    finally {
+        window.exerciseDeleteBusy = false;
+    }
 }
 
 function populateCountryFilter(

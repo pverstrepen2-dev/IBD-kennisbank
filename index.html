@@ -171,18 +171,34 @@ body{
 
 }
 
-.chart-container{
-    position:relative;
-    width:100%;
-    height:220px;
-    max-height:220px;
-    margin:10px 0;
+/* =========================================
+   GARMIN GRAFIEKEN - VERBETERDE LAYOUT
+   ========================================= */
+
+.chart-container {
+    position: relative;
+    width: 100%;
+    height: 300px;
+    max-height: 300px;
+    min-width: 0;
+    margin: 18px 0 10px;
 }
 
-.chart-container canvas{
-    width:100% !important;
-    height:100% !important;
-    display:block;
+.chart-container canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+}
+
+/* Tablets en smartphones */
+
+@media (max-width: 600px) {
+
+    .chart-container {
+        height: 240px;
+        max-height: 240px;
+    }
+
 }
 
 /* =========================================
@@ -11975,209 +11991,589 @@ function drawStoolTrendChart(){
 
 }
 
-function drawStepsChart()
-{
-    const data =
-        getGarminActivities();
+/* =========================================
+   GARMIN GEGEVENSNORMALISATIE V2
+   ========================================= */
 
-    const canvas =
-        document.getElementById(
-            "stepsChart"
+function getGarminNumericValue(value) {
+
+    if (
+        value === null ||
+        value === undefined ||
+        value === "" ||
+        value === "--"
+    ) {
+        return null;
+    }
+
+    const number = Number(value);
+
+    return Number.isFinite(number)
+        ? number
+        : null;
+}
+
+
+/* =========================================
+   STAPPEN
+   ========================================= */
+
+function getGarminSteps(activity) {
+
+    const value = getGarminNumericValue(
+        activity.steps
+    );
+
+    if (value === null) {
+        return null;
+    }
+
+    // Oude Garmin-import:
+    // 7.346 betekent 7346 stappen.
+
+    if (
+        activity.source === "Garmin" &&
+        value >= 1 &&
+        value < 20 &&
+        !Number.isInteger(value)
+    ) {
+        return Math.round(value * 1000);
+    }
+
+    // Reeds gemigreerde gegevens.
+
+    return Math.round(value);
+}
+
+
+/* =========================================
+   AFSTAND IN KILOMETERS
+   ========================================= */
+
+function getGarminDistanceKm(activity) {
+
+    const km = getGarminNumericValue(
+        activity.distance
+    );
+
+    if (km !== null) {
+        return km;
+    }
+
+    const meters = getGarminNumericValue(
+        activity.distanceMeters
+    );
+
+    if (meters !== null) {
+        return meters / 1000;
+    }
+
+    return null;
+}
+
+
+/* =========================================
+   AFSTAND IN METERS
+   ========================================= */
+
+function getGarminDistanceMeters(activity) {
+
+    const meters = getGarminNumericValue(
+        activity.distanceMeters
+    );
+
+    if (meters !== null) {
+        return meters;
+    }
+
+    const km = getGarminDistanceKm(activity);
+
+    return km !== null
+        ? Math.round(km * 1000)
+        : null;
+}
+
+
+/* =========================================
+   BODY BATTERY VERANDERING
+   ========================================= */
+
+function getGarminBodyBatteryChange(activity) {
+
+    const change = getGarminNumericValue(
+        activity.bodyBatteryChange
+    );
+
+    if (change !== null) {
+        return change;
+    }
+
+    // Compatibiliteit met oude Garmin-import.
+    // Alleen negatieve waarden als verandering
+    // interpreteren.
+
+    if (activity.source === "Garmin") {
+
+        const oldValue = getGarminNumericValue(
+            activity.bodyBattery
         );
 
-    if(!canvas)
-    {
+        if (
+            oldValue !== null &&
+            oldValue < 0
+        ) {
+            return oldValue;
+        }
+    }
+
+    return null;
+}
+
+
+/* =========================================
+   ABSOLUTE BODY BATTERY
+   ========================================= */
+
+function getGarminBodyBatteryScore(activity) {
+
+    const score = getGarminNumericValue(
+        activity.bodyBattery
+    );
+
+    if (
+        score === null ||
+        score < 0 ||
+        score > 100
+    ) {
+        return null;
+    }
+
+    return score;
+}
+
+function drawUnifiedGarminChart(config) {
+
+    if (typeof Chart === "undefined") {
+        console.error("Chart.js ontbreekt.");
         return;
     }
 
-    new Chart(
-        canvas,
-        {
-            type : "line",
+    const canvas = document.getElementById(
+        config.id
+    );
 
-            data :
-            {
-                labels :
-                    data.map(
-                        x => x.date
-                    ),
+    if (!canvas) {
+        return;
+    }
 
-                datasets :
-                [{
-                    label :
-                        "Stappen",
+    const existing = Chart.getChart(canvas);
 
-                    data :
-                        data.map(
-                            x =>
-                            Number(
-                                x.steps || 0
-                            )
-                        ),
+    if (existing) {
+        existing.destroy();
+    }
 
-                    borderColor :
-                        "#3b82f6",
+    const activities = (
+        DatabaseService.cache
+        ?.healthData
+        ?.exerciseEntries || []
+    )
+    .filter(x =>
+        x.source === "Garmin" &&
+        x.date
+    )
+    .slice()
+    .sort((a, b) =>
+        String(a.date).localeCompare(
+            String(b.date)
+        )
+    );
 
-                    fill :
-                        false
-                }]
+    // Laatste 30 activiteiten.
+    const selected = activities.slice(-30);
+
+    const labels = selected.map(activity => {
+
+        const date = String(
+            activity.date
+        ).slice(0, 10);
+
+        const parts = date.split("-");
+
+        if (parts.length !== 3) {
+            return date;
+        }
+
+        return parts[2] + "/" + parts[1];
+    });
+
+    const values = selected.map(activity => {
+
+        const value = config.getValue(activity);
+
+        if (
+            value === null ||
+            value === undefined
+        ) {
+            return null;
+        }
+
+        const number = Number(value);
+
+        return Number.isFinite(number)
+            ? number
+            : null;
+    });
+
+    const dataSets = [{
+        label: config.title,
+        data: values,
+        borderColor: config.color,
+        backgroundColor: config.fill,
+        borderWidth: 3,
+        tension: 0.35,
+        fill: config.type !== "bar",
+        pointRadius: 2,
+        pointHoverRadius: 6,
+        spanGaps: false
+    }];
+
+    new Chart(canvas, {
+
+        type: config.type || "line",
+
+        data: {
+            labels,
+            datasets: dataSets
+        },
+
+        options: {
+
+            responsive: true,
+            maintainAspectRatio: false,
+
+            plugins: {
+
+                legend: {
+                    display: false
+                },
+
+                tooltip: {
+
+                    callbacks: {
+
+                        label(context) {
+
+                            const value = context.parsed.y;
+
+                            if (
+                                value === null ||
+                                !Number.isFinite(value)
+                            ) {
+                                return "Geen gegevens";
+                            }
+
+                            return (
+                                context.dataset.label +
+                                ": " +
+                                Number(value).toLocaleString(
+                                    "nl-BE",
+                                    {
+                                        maximumFractionDigits: 2
+                                    }
+                                ) +
+                                (config.unit
+                                    ? " " + config.unit
+                                    : "")
+                            );
+                        },
+
+                        afterLabel(context) {
+
+                            if (
+                                typeof config.extraTooltip !==
+                                "function"
+                            ) {
+                                return "";
+                            }
+
+                            return config.extraTooltip(
+                                selected[context.dataIndex]
+                            );
+                        }
+                    }
+                }
+            },
+
+            scales: {
+
+                x: {
+
+                    grid: {
+                        display: false
+                    },
+
+                    ticks: {
+                        maxTicksLimit: 8,
+                        maxRotation: 0,
+                        color: "#64748b"
+                    }
+                },
+
+                y: {
+
+                    beginAtZero:
+                        config.beginAtZero ?? true,
+
+                    min: config.min,
+                    max: config.max,
+
+                    grid: {
+                        color: "rgba(148,163,184,0.12)"
+                    },
+
+                    ticks: {
+
+                        color: "#64748b",
+
+                        callback(value) {
+
+                            return Number(value)
+                                .toLocaleString("nl-BE");
+                        }
+                    }
+                }
             }
         }
-    );
+    });
+}
+
+function drawStepsChart()
+{
+    drawUnifiedGarminChart({
+
+        id: "stepsChart",
+
+        title: "Stappen",
+
+        color: "#3b82f6",
+
+        fill: "rgba(59,130,246,0.12)",
+
+        unit: "stappen",
+
+        beginAtZero: true,
+
+        getValue(activity)
+        {
+            return getGarminSteps(activity);
+        }
+
+    });
 }
 
 function drawHeartRateChart()
 {
-    const data =
-        getGarminActivities();
-
     const canvas =
-        document.getElementById(
-            "heartRateChart"
-        );
+        document.getElementById("heartRateChart");
 
     if(!canvas)
     {
         return;
     }
 
-    new Chart(
-        canvas,
-        {
-            type : "line",
+    const existing = Chart.getChart(canvas);
 
-            data :
-            {
-                labels :
-                    data.map(
-                        x => x.date
-                    ),
+    if(existing)
+    {
+        existing.destroy();
+    }
 
-                datasets :
-                [
-                    {
-                        label :
-                            "Gem. HS",
+    const activities = (
+        DatabaseService.cache
+        ?.healthData
+        ?.exerciseEntries || []
+    )
+    .filter(x =>
+        x.source === "Garmin" &&
+        x.date
+    )
+    .slice()
+    .sort((a,b) =>
+        String(a.date).localeCompare(String(b.date))
+    )
+    .slice(-30);
 
-                        data :
-                            data.map(
-                                x =>
-                                x.averageHeartRate
-                            ),
+    const labels = activities.map(x =>
+        String(x.date).slice(5,10)
+    );
 
-                        borderColor :
-                            "red"
+    const heartRate = field =>
+        activities.map(x => {
+
+            const value = getGarminNumericValue(
+                x[field]
+            );
+
+            return value !== null && value > 0
+                ? value
+                : null;
+        });
+
+    new Chart(canvas, {
+
+        type: "line",
+
+        data: {
+
+            labels,
+
+            datasets: [
+
+                {
+                    label: "Gemiddelde hartslag",
+                    data: heartRate("averageHeartRate"),
+                    borderColor: "#ef4444",
+                    backgroundColor: "rgba(239,68,68,0.08)",
+                    borderWidth: 3,
+                    tension: 0.35,
+                    pointRadius: 2,
+                    pointHoverRadius: 6,
+                    spanGaps: false
+                },
+
+                {
+                    label: "Maximale hartslag",
+                    data: heartRate("maxHeartRate"),
+                    borderColor: "#f59e0b",
+                    borderWidth: 2,
+                    borderDash: [5,5],
+                    tension: 0.35,
+                    pointRadius: 2,
+                    pointHoverRadius: 6,
+                    spanGaps: false
+                }
+            ]
+        },
+
+        options: {
+
+            responsive: true,
+            maintainAspectRatio: false,
+
+            interaction: {
+                mode: "index",
+                intersect: false
+            },
+
+            plugins: {
+
+                legend: {
+                    display: true,
+                    position: "bottom",
+                    labels: {
+                        usePointStyle: true,
+                        boxWidth: 10
+                    }
+                },
+
+                tooltip: {
+                    callbacks: {
+                        label(context) {
+                            const value = context.parsed.y;
+
+                            return value === null
+                                ? "Geen gegevens"
+                                : context.dataset.label +
+                                  ": " + value + " bpm";
+                        }
+                    }
+                }
+            },
+
+            scales: {
+
+                x: {
+                    grid: {
+                        display: false
+                    },
+                    ticks: {
+                        maxTicksLimit: 7,
+                        maxRotation: 0
+                    }
+                },
+
+                y: {
+                    beginAtZero: false,
+
+                    grid: {
+                        color: "rgba(148,163,184,0.12)"
                     },
 
-                    {
-                        label :
-                            "Max HS",
-
-                        data :
-                            data.map(
-                                x =>
-                                x.maxHeartRate
-                            ),
-
-                        borderColor :
-                            "orange"
+                    ticks: {
+                        callback(value) {
+                            return value + " bpm";
+                        }
                     }
-                ]
+                }
             }
         }
-    );
+    });
 }
 
 function drawBodyBatteryChart()
 {
-    const data =
-        getGarminActivities();
+    drawUnifiedGarminChart({
 
-    const canvas =
-        document.getElementById(
-            "bodyBatteryChart"
-        );
+        id: "bodyBatteryChart",
 
-    if(!canvas)
-    {
-        return;
-    }
+        title: "Body Battery verandering",
 
-    new Chart(
-        canvas,
+        color: "#10b981",
+
+        fill: "rgba(16,185,129,0.12)",
+
+        unit: "punten",
+
+        beginAtZero: false,
+
+        getValue(activity)
         {
-            type : "bar",
-
-            data :
-            {
-                labels :
-                    data.map(
-                        x => x.date
-                    ),
-
-                datasets :
-                [{
-                    label :
-                        "Body Battery",
-
-                    data :
-                        data.map(
-                            x =>
-                            x.bodyBattery
-                        ),
-
-                    backgroundColor :
-                        "#10b981"
-                }]
-            }
+            return getGarminBodyBatteryChange(
+                activity
+            );
         }
-    );
+
+    });
 }
 
 function drawPowerChart()
 {
-    const data =
-        getGarminActivities();
+    drawUnifiedGarminChart({
 
-    const canvas =
-        document.getElementById(
-            "powerChart"
-        );
+        id: "powerChart",
 
-    if(!canvas)
-    {
-        return;
-    }
+        title: "Gemiddeld vermogen",
 
-    new Chart(
-        canvas,
+        color: "#f59e0b",
+
+        fill: "rgba(245,158,11,0.12)",
+
+        unit: "W",
+
+        beginAtZero: true,
+
+        getValue(activity)
         {
-            type : "line",
+            const power = getGarminNumericValue(
+                activity.avgPower
+            );
 
-            data :
-            {
-                labels :
-                    data.map(
-                        x => x.date
-                    ),
-
-                datasets :
-                [{
-                    label :
-                        "Gem. vermogen",
-
-                    data :
-                        data.map(
-                            x =>
-                            x.avgPower || 0
-                        ),
-
-                    borderColor :
-                        "#f59e0b"
-                }]
-            }
+            return power !== null && power > 0
+                ? power
+                : null;
         }
-    );
+
+    });
 }
 
 function renderMedicalSummary()
@@ -15538,161 +15934,325 @@ function drawEnergyChart()
 
 function drawTrainingLoadChart()
 {
-    const entries =
-        DatabaseService.cache
-        ?.healthData
-        ?.exerciseEntries || [];
-
     const canvas =
         document.getElementById(
             "trainingLoadChart"
         );
 
-    if(!canvas){
+    if (!canvas) {
         return;
     }
-canvas.style.height = "180px";
-canvas.style.maxHeight = "180px";
-    const labels =
-        entries
-        .slice(0,20)
-        .reverse()
-        .map(x =>
-            new Date(
-                x.date
-            ).toLocaleDateString(
-                "nl-BE"
-            )
-        );
 
-    const values =
-        entries
-        .slice(0,20)
-        .reverse()
-        .map(x =>
+    const existing = Chart.getChart(canvas);
 
-            (x.duration || 0)
-            *
-            (x.intensity || 0)
+    if (existing) {
+        existing.destroy();
+    }
 
-        );
-
-   new Chart(
-    canvas,
-    {
-        type : "line",
-
-        options : {
-            responsive : true,
-            maintainAspectRatio : false
-        },
-
-            data : {
-
-                labels,
-
-                datasets : [
-
-                    {
-
-                        label :
-                        "Trainingsbelasting",
-
-                        data :
-                        values,
-
-                        borderColor :
-                        "#16a34a"
-
-                    }
-
-                ]
-
-            }
-
-        }
+    const entries = (
+        DatabaseService.cache
+        ?.healthData
+        ?.exerciseEntries || []
+    )
+    .filter(x => x && x.date)
+    .slice()
+    .sort((a, b) =>
+        String(a.date).localeCompare(
+            String(b.date)
+        )
     );
 
+    const selected = entries.slice(-30);
+
+    const labels = selected.map(x => {
+
+        const date = String(x.date).slice(0, 10);
+        const parts = date.split("-");
+
+        return parts.length === 3
+            ? parts[2] + "/" + parts[1]
+            : date;
+    });
+
+    const values = selected.map(x => {
+
+        // Alleen berekenen wanneer
+        // duur en intensiteit beschikbaar zijn.
+
+        if (
+            x.duration === null ||
+            x.duration === undefined ||
+            x.duration === "" ||
+            x.intensity === null ||
+            x.intensity === undefined ||
+            x.intensity === ""
+        ) {
+            return null;
+        }
+
+        const duration = Number(x.duration);
+        const intensity = Number(x.intensity);
+
+        if (
+            !Number.isFinite(duration) ||
+            !Number.isFinite(intensity) ||
+            duration <= 0 ||
+            intensity < 1 ||
+            intensity > 10
+        ) {
+            return null;
+        }
+
+        return Math.round(
+            duration * intensity
+        );
+    });
+
+    new Chart(canvas, {
+
+        type: "line",
+
+        data: {
+
+            labels,
+
+            datasets: [{
+                label: "Berekende trainingsbelasting",
+                data: values,
+                borderColor: "#16a34a",
+                backgroundColor: "rgba(22,163,74,0.12)",
+                borderWidth: 3,
+                tension: 0.35,
+                fill: true,
+                pointRadius: 3,
+                pointHoverRadius: 6,
+                spanGaps: false
+            }]
+        },
+
+        options: {
+
+            responsive: true,
+            maintainAspectRatio: false,
+
+            interaction: {
+                mode: "index",
+                intersect: false
+            },
+
+            plugins: {
+
+                legend: {
+                    display: false
+                },
+
+                tooltip: {
+                    callbacks: {
+
+                        label(context) {
+
+                            const value = context.parsed.y;
+
+                            return value === null
+                                ? "Geen gegevens"
+                                : "Belastingsindex: " +
+                                  value.toLocaleString("nl-BE");
+                        }
+                    }
+                }
+            },
+
+            scales: {
+
+                x: {
+                    grid: {
+                        display: false
+                    },
+
+                    ticks: {
+                        maxTicksLimit: 7,
+                        maxRotation: 0,
+                        color: "#64748b"
+                    }
+                },
+
+                y: {
+                    beginAtZero: true,
+
+                    grid: {
+                        color: "rgba(148,163,184,0.12)"
+                    },
+
+                    ticks: {
+                        color: "#64748b",
+                        callback(value) {
+                            return Number(value)
+                                .toLocaleString("nl-BE");
+                        }
+                    }
+                }
+            }
+        }
+    });
 }
 
 function drawRecoveryChart()
 {
-    const entries =
-        DatabaseService.cache
-        ?.healthData
-        ?.exerciseEntries || [];
-
     const canvas =
         document.getElementById(
             "recoveryChart"
         );
 
-    if(!canvas){
+    if (!canvas) {
         return;
     }
-canvas.style.height = "180px";
-canvas.style.maxHeight = "180px";
-    const labels =
-        entries
-        .slice(0,20)
-        .reverse()
-        .map(x=>
 
-            new Date(
-                x.date
-            ).toLocaleDateString(
-                "nl-BE"
-            )
+    const existing = Chart.getChart(canvas);
 
-        );
+    if (existing) {
+        existing.destroy();
+    }
 
-    const values =
-        entries
-        .slice(0,20)
-        .reverse()
-        .map(x=>
-
-            x.recoveryHours || 0
-
-        );
-
-    new Chart(
-    canvas,
-    {
-        type : "bar",
-
-        options : {
-            responsive : true,
-            maintainAspectRatio : false
-        },
-
-            data : {
-
-                labels,
-
-                datasets : [
-
-                    {
-
-                        label :
-                        "Hersteluren",
-
-                        data :
-                        values,
-
-                        backgroundColor :
-                        "#3b82f6"
-
-                    }
-
-                ]
-
-            }
-
-        }
+    const entries = (
+        DatabaseService.cache
+        ?.healthData
+        ?.exerciseEntries || []
+    )
+    .filter(x => x && x.date)
+    .slice()
+    .sort((a, b) =>
+        String(a.date).localeCompare(
+            String(b.date)
+        )
     );
 
+    const selected = entries.slice(-30);
+
+    const labels = selected.map(x => {
+
+        const date = String(x.date).slice(0, 10);
+        const parts = date.split("-");
+
+        return parts.length === 3
+            ? parts[2] + "/" + parts[1]
+            : date;
+    });
+
+    const values = selected.map(x => {
+
+        const raw = x.recoveryHours;
+
+        if (
+            raw === null ||
+            raw === undefined ||
+            raw === ""
+        ) {
+            return null;
+        }
+
+        const value = Number(raw);
+
+        if (
+            !Number.isFinite(value) ||
+            value < 0
+        ) {
+            return null;
+        }
+
+        // In de huidige Garmin-import
+        // wordt recoveryHours standaard 0.
+        // Deze nul mag niet automatisch
+        // als geregistreerde herstelwaarde
+        // worden geïnterpreteerd.
+
+        if (
+            x.source === "Garmin" &&
+            value === 0
+        ) {
+            return null;
+        }
+
+        return value;
+    });
+
+    new Chart(canvas, {
+
+        type: "bar",
+
+        data: {
+
+            labels,
+
+            datasets: [{
+                label: "Hersteluren",
+                data: values,
+                backgroundColor: "rgba(59,130,246,0.75)",
+                hoverBackgroundColor: "#2563eb",
+                borderRadius: 6,
+                maxBarThickness: 32
+            }]
+        },
+
+        options: {
+
+            responsive: true,
+            maintainAspectRatio: false,
+
+            plugins: {
+
+                legend: {
+                    display: false
+                },
+
+                tooltip: {
+                    callbacks: {
+
+                        label(context) {
+
+                            const value = context.parsed.y;
+
+                            return value === null
+                                ? "Geen herstelgegevens"
+                                : "Herstel: " + value + " uur";
+                        }
+                    }
+                }
+            },
+
+            scales: {
+
+                x: {
+                    grid: {
+                        display: false
+                    },
+
+                    ticks: {
+                        maxTicksLimit: 7,
+                        maxRotation: 0,
+                        color: "#64748b"
+                    }
+                },
+
+                y: {
+                    beginAtZero: true,
+
+                    grid: {
+                        color: "rgba(148,163,184,0.12)"
+                    },
+
+                    ticks: {
+                        color: "#64748b",
+
+                        callback(value) {
+                            return value + " u";
+                        }
+                    }
+                }
+            }
+        }
+    });
 }
+
 
 async function saveEnergyEntry()
 {
@@ -27459,7 +28019,16 @@ ${activityStats.avgTrainingEffect}
 
     <div class="card">
 
-        <h2>📈 Trainingsbelasting</h2>
+        <h2>📈 Berekende trainingsbelasting</h2>
+
+<p style="
+    color:#64748b;
+    margin:10px 0;
+    font-size:13px;
+">
+    Belastingsindex op basis van duur × intensiteit.
+    Dit is geen officiële Garmin Training Load.
+</p>
 
         <div class="chart-container">
     <canvas id="trainingLoadChart"></canvas>
@@ -27471,7 +28040,17 @@ ${activityStats.avgTrainingEffect}
 
     <div class="card">
 
-        <h2>❤️ Herstelgrafiek</h2>
+        <h2>❤️ Hersteluren</h2>
+
+<p style="
+    color:#64748b;
+    margin:10px 0;
+    font-size:13px;
+">
+    Geregistreerde hersteluren per activiteit.
+    Ontbrekende Garmin-waarden worden niet
+    als nul weergegeven.
+</p>
 
         <div class="chart-container">
     <canvas id="recoveryChart"></canvas>
@@ -27512,8 +28091,17 @@ ${activityStats.avgTrainingEffect}
 <div class="card">
 
     <h2>
-        🔋 Body Battery
-    </h2>
+    🔋 Body Battery verandering
+</h2>
+
+<p style="
+    color:#64748b;
+    margin:10px 0;
+    font-size:13px;
+">
+    Verandering tijdens de Garmin-activiteit.
+    Negatieve waarden betekenen een afname.
+</p>
 
     <div class="chart-container">
         <canvas id="bodyBatteryChart"></canvas>

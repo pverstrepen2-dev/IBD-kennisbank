@@ -8692,6 +8692,21 @@ async function saveDatabaseJson(){
             }
         );
 
+        if(
+    response.status === 409
+)
+{
+    console.error(
+        "ONEDRIVE CONFLICT"
+    );
+
+    alert(
+        "OneDrive conflict gedetecteerd. Herlaad de app en probeer opnieuw."
+    );
+
+    return;
+}
+
     if(!response.ok)
 {
     console.error(
@@ -17781,10 +17796,13 @@ const intensity =
         .unshift({
 
             id :
-                Date.now(),
+    Date.now(),
 
-            date :
-                exerciseDate,
+source :
+    "manual",
+
+date :
+    exerciseDate,
 
             time :
                 exerciseTime,
@@ -17901,10 +17919,12 @@ activityKey :
         "exerciseSport"
     ).value,
 
-    Number(
-        document.getElementById(
-            "exerciseDistance"
-        ).value || 0
+    Math.round(
+        Number(
+            document.getElementById(
+                "exerciseDistance"
+            ).value || 0
+        ) * 10
     ),
 
     Number(
@@ -17962,7 +17982,8 @@ function excelDateToISO(
         );
 
     return jsDate
-        .toISOString();
+    .toISOString()
+    .split("T")[0];
 }
 
 async function importGarminFile()
@@ -17975,12 +17996,26 @@ async function importGarminFile()
         )?.files?.[0];
 
     if(!file)
-    {
-        alert(
-            "Selecteer eerst een Garmin-bestand."
-        );
-        return;
-    }
+{
+    alert(
+        "Selecteer eerst een Garmin-bestand."
+    );
+    return;
+}
+
+if(
+    !file.name
+    .match(
+        /\.(xls|xlsx)$/i
+    )
+)
+{
+    alert(
+        "Alleen XLS of XLSX bestanden worden ondersteund."
+    );
+
+    return;
+}
 
     const buffer =
         await file.arrayBuffer();
@@ -18013,6 +18048,17 @@ async function importGarminFile()
         );
         return;
     }
+
+    if(
+    !rows[0]["Activiteittype"]
+)
+{
+    alert(
+        "Dit lijkt geen Garmin-exportbestand."
+    );
+
+    return;
+}
 
     console.log(
         "EERSTE RIJ",
@@ -18054,9 +18100,9 @@ async function importGarminFile()
                     ),
 
                 distance :
-                    Number(
-                        row["Afstand"] || 0
-                    ),
+    Number(
+        row["Afstand"] || 0
+    ) / 1000,
 
                 calories :
                     Number(
@@ -18200,6 +18246,26 @@ async function importGarminFile()
                     .toISOString()
             };
 
+            console.log(
+    "GARMIN ACTIVITY",
+    {
+        title :
+            row["Titel"],
+
+        distance :
+            Number(row["Afstand"] || 0) / 1000,
+
+        calories :
+            row["Calorieën"],
+
+        steps :
+            row["Stappen"],
+
+        bodyBattery :
+            row["Capaciteit Body Battery"]
+    }
+);
+
             activity.activityKey =
                 createGarminKey(
                     activity
@@ -18258,7 +18324,23 @@ async function importGarminFile()
 
         });
 
+    try
+{
     await DatabaseService.save();
+}
+catch(error)
+{
+    console.error(
+        "SAVE FOUT",
+        error
+    );
+
+    alert(
+        "Activiteiten geïmporteerd, maar opslaan naar OneDrive is mislukt."
+    );
+
+    return;
+}
 
     document.getElementById(
         "garminImportResult"

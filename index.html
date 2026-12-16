@@ -17982,9 +17982,16 @@ async function importGarminFile()
         );
 
     console.log(
-        "GARMIN ROWS",
-        rows
-    );
+    "EERSTE RIJ",
+    rows[0]
+);
+
+console.log(
+    "KOLOMMEN",
+    Object.keys(
+        rows[0]
+    )
+);
 
     document.getElementById(
         "garminImportResult"

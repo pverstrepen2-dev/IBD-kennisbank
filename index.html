@@ -13487,8 +13487,6 @@ function drawJointPainChart()
     if(!canvas){
         return;
     }
-canvas.style.height = "180px";
-canvas.style.maxHeight = "180px";
     const entries =
         (
             DatabaseService.cache
@@ -13639,8 +13637,7 @@ function drawEnergyTrendChart(){
     if(!canvas){
         return;
     }
-canvas.style.height = "180px";
-canvas.style.maxHeight = "180px";
+
     if(
         HealthCharts.energyChart
     ){
@@ -14509,7 +14506,10 @@ saveJointPainEntry()
 <br>
 
 <div style="height:300px; position:relative;">
+    <div class="chart-container">
     <canvas id="jointPainChart"></canvas>
+</div>
+
 </div>
 
 </div>

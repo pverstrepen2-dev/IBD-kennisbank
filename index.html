@@ -18099,10 +18099,10 @@ if(
                         row["Datum"]
                     ),
 
-                distance :
+               distance :
     Number(
         row["Afstand"] || 0
-    ) / 1000,
+    ),
 
                 calories :
                     Number(
@@ -18199,9 +18199,13 @@ if(
                     ),
 
                 bodyBattery :
-                    Number(
-                        row["Capaciteit Body Battery"] || 0
-                    ),
+    Number(
+        String(
+            row["Capaciteit Body Battery"] || 0
+        )
+        .replace(/'/g,"")
+        .replace("--","0")
+    ),
 
                 minTemp :
                     Number(

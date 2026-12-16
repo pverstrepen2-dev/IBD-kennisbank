@@ -16045,22 +16045,86 @@ function drawEnergyChart()
     );
 }
 
-function drawTrainingLoadChart()
+/* =========================================
+   GRAFIEKHOOGTE BEVEILIGEN
+   ========================================= */
+
+function prepareFixedHealthChart(canvasId)
 {
-    const canvas =
-        document.getElementById(
-            "trainingLoadChart"
-        );
+    const canvas = document.getElementById(canvasId);
 
     if (!canvas) {
-        return;
+        console.warn("Canvas niet gevonden:", canvasId);
+        return null;
     }
+
+    // Verwijder de vorige grafiekinstantie.
 
     const existing = Chart.getChart(canvas);
 
     if (existing) {
         existing.destroy();
     }
+
+    // Controleer of het canvas al
+    // een geschikte container heeft.
+
+    let wrapper = canvas.parentElement;
+
+    if (!wrapper.classList.contains("chart-container")) {
+
+        const newWrapper = document.createElement("div");
+
+        newWrapper.className = "chart-container";
+
+        wrapper.insertBefore(newWrapper, canvas);
+
+        newWrapper.appendChild(canvas);
+
+        wrapper = newWrapper;
+    }
+
+    // Begrens de hoogte.
+
+    wrapper.style.position = "relative";
+    wrapper.style.width = "100%";
+    wrapper.style.height = "300px";
+    wrapper.style.maxHeight = "300px";
+    wrapper.style.minHeight = "300px";
+    wrapper.style.overflow = "hidden";
+
+    // Verwijder oude hoogte-instellingen.
+
+    canvas.style.removeProperty("height");
+    canvas.style.removeProperty("max-height");
+    canvas.style.removeProperty("min-height");
+
+    canvas.removeAttribute("height");
+    canvas.removeAttribute("width");
+
+    return canvas;
+}
+
+function drawTrainingLoadChart()
+{
+    // =====================================
+    // GRAFIEKCONTAINER BEVEILIGEN
+    // =====================================
+
+    const canvas = prepareFixedHealthChart(
+        "trainingLoadChart"
+    );
+
+    if (!canvas) {
+        console.warn(
+            "Trainingsbelastingcanvas ontbreekt."
+        );
+        return;
+    }
+
+    // =====================================
+    // BESTAANDE ACTIVITEITEN OPHALEN
+    // =====================================
 
     const entries = (
         DatabaseService.cache
@@ -16211,20 +16275,24 @@ function drawTrainingLoadChart()
 
 function drawRecoveryChart()
 {
-    const canvas =
-        document.getElementById(
-            "recoveryChart"
-        );
+    // =====================================
+    // HERSTELGRAFIEK BEGRENZEN
+    // =====================================
+
+    const canvas = prepareFixedHealthChart(
+        "recoveryChart"
+    );
 
     if (!canvas) {
+        console.warn(
+            "Herstelgrafiekcanvas ontbreekt."
+        );
         return;
     }
 
-    const existing = Chart.getChart(canvas);
-
-    if (existing) {
-        existing.destroy();
-    }
+    // =====================================
+    // ACTIVITEITEN OPHALEN
+    // =====================================
 
     const entries = (
         DatabaseService.cache

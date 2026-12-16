@@ -17986,6 +17986,34 @@ function excelDateToISO(
     .split("T")[0];
 }
 
+function garminTimeToMinutes(
+    value
+)
+{
+    if(!value)
+    {
+        return 0;
+    }
+
+    const parts =
+        String(value)
+        .split(":")
+        .map(Number);
+
+    if(parts.length === 3)
+    {
+        return Math.round(
+            (
+                parts[0] * 3600 +
+                parts[1] * 60 +
+                parts[2]
+            ) / 60
+        );
+    }
+
+    return Number(value) || 0;
+}
+
 async function importGarminFile()
 {
     HealthService.ensureStructure();
@@ -18110,8 +18138,10 @@ if(
                     ),
 
                 duration :
-                    row["Tijd"] || "",
-
+                    garminTimeToMinutes(
+                        row["Tijd"]
+                    ),
+                    
                 averageHeartRate :
                     Number(
                         row["Gem. HS"] || 0
@@ -18250,20 +18280,20 @@ if(
                     .toISOString()
             };
 
-            console.log(
-    "GARMIN ACTIVITY",
+            cconsole.log(
+    "GARMIN RAW",
     {
         title :
             row["Titel"],
 
-        distance :
-            Number(row["Afstand"] || 0) / 1000,
+        afstand :
+            row["Afstand"],
 
-        calories :
-            row["Calorieën"],
-
-        steps :
+        stappen :
             row["Stappen"],
+
+        tijd :
+            row["Tijd"],
 
         bodyBattery :
             row["Capaciteit Body Battery"]

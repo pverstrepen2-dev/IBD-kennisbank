@@ -17945,8 +17945,30 @@ created :
 renderExerciseTracker();
 }
 
+function excelDateToISO(
+    excelDate
+)
+{
+    if(!excelDate)
+    {
+        return "";
+    }
+
+    const jsDate =
+        new Date(
+            (
+                excelDate - 25569
+            ) * 86400 * 1000
+        );
+
+    return jsDate
+        .toISOString();
+}
+
 async function importGarminFile()
 {
+    HealthService.ensureStructure();
+
     const file =
         document.getElementById(
             "garminFile"
@@ -17967,7 +17989,7 @@ async function importGarminFile()
         XLSX.read(
             buffer,
             {
-                type:"array"
+                type : "array"
             }
         );
 
@@ -17981,29 +18003,293 @@ async function importGarminFile()
             sheet
         );
 
-    console.log(
-    "EERSTE RIJ",
-    rows[0]
-);
-
-console.log(
-    "KOLOMMEN",
-    Object.keys(
-        rows[0]
+    if(
+        !rows ||
+        !rows.length
     )
-);
+    {
+        alert(
+            "Geen activiteiten gevonden."
+        );
+        return;
+    }
+
+    console.log(
+        "EERSTE RIJ",
+        rows[0]
+    );
+
+    console.log(
+        "KOLOMMEN",
+        Object.keys(
+            rows[0]
+        )
+    );
+
+    let imported = 0;
+    let skipped = 0;
+
+    rows.forEach(row =>
+    {
+        try
+        {
+            const activity =
+            {
+                id :
+                    Date.now()
+                    + Math.random(),
+
+                source :
+                    "Garmin",
+
+                sport :
+                    row["Activiteittype"] || "",
+
+                title :
+                    row["Titel"] || "",
+
+                date :
+                    excelDateToISO(
+                        row["Datum"]
+                    ),
+
+                distance :
+                    Number(
+                        row["Afstand"] || 0
+                    ),
+
+                calories :
+                    Number(
+                        row["Calorieën"] || 0
+                    ),
+
+                duration :
+                    row["Tijd"] || "",
+
+                averageHeartRate :
+                    Number(
+                        row["Gem. HS"] || 0
+                    ),
+
+                maxHeartRate :
+                    Number(
+                        row["Max. HS"] || 0
+                    ),
+
+                trainingEffect :
+                    Number(
+                        row["Training effect aeroob"] || 0
+                    ),
+
+                avgCadence :
+                    Number(
+                        row["Gem. loopcadans"] || 0
+                    ),
+
+                maxCadence :
+                    Number(
+                        row["Max. loopcadans"] || 0
+                    ),
+
+                avgPace :
+                    row["Gemiddeld tempo"] || "",
+
+                bestPace :
+                    row["Beste tempo"] || "",
+
+                elevationGain :
+                    Number(
+                        row["Totale stijging"] || 0
+                    ),
+
+                elevationLoss :
+                    Number(
+                        row["Totale daling"] || 0
+                    ),
+
+                strideLength :
+                    Number(
+                        row["Gem. staplengte"] || 0
+                    ),
+
+                verticalRatio :
+                    Number(
+                        row["Gemiddelde verticale ratio"] || 0
+                    ),
+
+                verticalOscillation :
+                    Number(
+                        row["Gem. verticale oscillatie"] || 0
+                    ),
+
+                groundContactTime :
+                    Number(
+                        row["Gem. grondcontacttijd"] || 0
+                    ),
+
+                normalizedPower :
+                    Number(
+                        row["Normalized Power® (NP®)"] || 0
+                    ),
+
+                trainingStressScore :
+                    Number(
+                        row["Training Stress Score®"] || 0
+                    ),
+
+                avgPower :
+                    Number(
+                        row["Gem. vermogen"] || 0
+                    ),
+
+                maxPower :
+                    Number(
+                        row["Max. vermogen"] || 0
+                    ),
+
+                steps :
+                    Number(
+                        row["Stappen"] || 0
+                    ),
+
+                bodyBattery :
+                    Number(
+                        row["Capaciteit Body Battery"] || 0
+                    ),
+
+                minTemp :
+                    Number(
+                        row["Min. temp."] || 0
+                    ),
+
+                maxTemp :
+                    Number(
+                        row["Max. temp."] || 0
+                    ),
+
+                movingTime :
+                    row["Tijd bewogen"] || "",
+
+                elapsedTime :
+                    row["Verstreken tijd"] || "",
+
+                minAltitude :
+                    Number(
+                        row["Minimum hoogte"] || 0
+                    ),
+
+                maxAltitude :
+                    Number(
+                        row["Maximum hoogte"] || 0
+                    ),
+
+                garminTrainingLoad :
+                    Number(
+                        row["Training effect aeroob"] || 0
+                    ),
+
+                recoveryHours : 0,
+
+                sleepScore : null,
+
+                notes :
+                    "Garmin import",
+
+                created :
+                    new Date()
+                    .toISOString()
+            };
+
+            activity.activityKey =
+                createGarminKey(
+                    activity
+                );
+
+            if(
+                exerciseExists(
+                    activity.activityKey
+                )
+            )
+            {
+                skipped++;
+                return;
+            }
+
+            DatabaseService.cache
+                .healthData
+                .exerciseEntries
+                .push(
+                    activity
+                );
+
+            imported++;
+        }
+        catch(error)
+        {
+            console.error(
+                "Garmin import fout",
+                error,
+                row
+            );
+        }
+    });
+
+    DatabaseService.cache
+        .healthData
+        .garminImports
+        .unshift({
+
+            id :
+                Date.now(),
+
+            fileName :
+                file.name,
+
+            totalRows :
+                rows.length,
+
+            imported,
+
+            skipped,
+
+            created :
+                new Date()
+                .toISOString()
+
+        });
+
+    await DatabaseService.save();
 
     document.getElementById(
         "garminImportResult"
     ).innerHTML =
     `
-    Bestand gelezen
+    ✅ ${imported} activiteiten geïmporteerd
 
     <br><br>
 
-    ${rows.length}
-    rijen gevonden
+    ⚠️ ${skipped} dubbels overgeslagen
+
+    <br><br>
+
+    📂 ${file.name}
+
+    <br><br>
+
+    📊 ${rows.length} rijen verwerkt
     `;
+
+    console.log(
+        "GARMIN IMPORT KLAAR",
+        {
+            imported,
+            skipped,
+            total :
+                rows.length
+        }
+    );
+
+    renderExerciseTracker();
 }
 
 function createGarminKey(
@@ -18014,20 +18300,18 @@ function createGarminKey(
 
         activity.date || "",
 
-        activity.time || "",
-
         activity.sport || "",
+
+        activity.title || "",
 
         Math.round(
             Number(
                 activity.distance || 0
-            ) * 10
+            )
         ),
 
-        Math.round(
-            Number(
-                activity.duration || 0
-            )
+        Number(
+            activity.calories || 0
         )
 
     ].join("|");

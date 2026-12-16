@@ -18882,7 +18882,43 @@ const intensity =
         document.getElementById(
             "exerciseSleepScore"
         )?.value;
-   
+   const sport =
+    document.getElementById("exerciseSport").value;
+
+const distance =
+    Number(
+        document.getElementById("exerciseDistance").value || 0
+    );
+
+const existingActivity = (
+    DatabaseService.cache.healthData.exerciseEntries || []
+).find(item =>
+
+    item.source === "manual" &&
+
+    item.date === exerciseDate &&
+
+    item.time === exerciseTime &&
+
+    item.sport === sport &&
+
+    Number(item.distance || 0) === distance &&
+
+    Number(item.duration || 0) === duration
+);
+
+if (existingActivity) {
+
+    const proceed = confirm(
+        "Er bestaat al een handmatige activiteit " +
+        "met dezelfde datum, tijd, sport, afstand en duur.\n\n" +
+        "Wil je toch een tweede registratie toevoegen?"
+    );
+
+    if (!proceed) {
+        return;
+    }
+}
     DatabaseService.cache
         .healthData
         .exerciseEntries
@@ -27930,7 +27966,20 @@ ${garminStats.avgTrainingEffect}
 </div>
 
 <br><br>
+<!-- =====================================
+     VOLLEDIGE ACTIVITEITENHISTORIEK
+     ===================================== -->
 
+<div class="card"
+style="
+    margin-bottom:20px;
+">
+
+    <div id="exerciseHistory"></div>
+
+</div>
+
+<br><br>
     <div class="card">
 
     <h2>
@@ -28460,11 +28509,14 @@ ${activityStats.avgTrainingEffect}
 
     `;
 
-    drawTrainingLoadChart();
+drawTrainingLoadChart();
 
 drawRecoveryChart();
 
 renderGarminActivityList();
+
+renderExerciseHistory();
+
 drawStepsChart();
 
 drawHeartRateChart();
@@ -29207,6 +29259,212 @@ function renderGarminActivityList()
         .appendChild(
             container
         );
+}
+
+/* =========================================
+   VOLLEDIGE ACTIVITEITENHISTORIEK
+   ========================================= */
+
+function renderExerciseHistory()
+{
+    const container =
+        document.getElementById("exerciseHistory");
+
+    if (!container) {
+        return;
+    }
+
+    const entries = (
+        DatabaseService.cache
+        ?.healthData
+        ?.exerciseEntries || []
+    );
+
+    const sorted = entries
+        .slice()
+        .sort((a, b) => {
+
+            const dateA =
+                String(a.date || "") + " " +
+                String(a.time || "00:00");
+
+            const dateB =
+                String(b.date || "") + " " +
+                String(b.time || "00:00");
+
+            return dateB.localeCompare(dateA);
+        });
+
+    container.innerHTML = "";
+
+    const title = document.createElement("h2");
+    title.textContent = "📋 Activiteitenhistoriek";
+
+    const buttons = document.createElement("div");
+    buttons.style.cssText =
+        "display:flex;gap:10px;flex-wrap:wrap;margin:15px 0;";
+
+    const list = document.createElement("div");
+
+    container.append(title, buttons, list);
+
+    const filters = [
+        {
+            label: "📋 Alle",
+            value: "all",
+            count: sorted.length
+        },
+        {
+            label: "⌚ Garmin",
+            value: "Garmin",
+            count: sorted.filter(
+                x => x.source === "Garmin"
+            ).length
+        },
+        {
+            label: "✍️ Handmatig/overig",
+            value: "manual",
+            count: sorted.filter(
+                x => x.source !== "Garmin"
+            ).length
+        }
+    ];
+
+    let selected = "all";
+
+    function showActivities()
+    {
+        list.innerHTML = "";
+
+        buttons.querySelectorAll("button")
+            .forEach(button => {
+
+                const active =
+                    button.dataset.filter === selected;
+
+                button.style.background =
+                    active ? "#2563eb" : "#e2e8f0";
+
+                button.style.color =
+                    active ? "white" : "#1e293b";
+            });
+
+        const filtered = sorted.filter(item => {
+
+            if (selected === "all") {
+                return true;
+            }
+
+            if (selected === "Garmin") {
+                return item.source === "Garmin";
+            }
+
+            return item.source !== "Garmin";
+        });
+
+        filtered.forEach(item => {
+
+            const card = document.createElement("div");
+
+            card.style.cssText = `
+                background:#f8fafc;
+                border:1px solid #e2e8f0;
+                padding:14px;
+                border-radius:10px;
+                margin-bottom:10px;
+            `;
+
+            const heading = document.createElement("strong");
+
+            heading.textContent =
+                (item.sport || "Onbekende activiteit") +
+                " · " +
+                (item.date || "Geen datum");
+
+            const details = document.createElement("div");
+
+            details.style.cssText =
+                "margin-top:8px;color:#475569;line-height:1.8;";
+
+            const numbers = [
+                [
+                    "📏 Afstand",
+                    item.distance,
+                    "km"
+                ],
+                [
+                    "⏱ Duur",
+                    item.duration,
+                    "min"
+                ],
+                [
+                    "❤️ Hartslag",
+                    item.averageHeartRate,
+                    "bpm"
+                ],
+                [
+                    "🔥 Calorieën",
+                    item.calories,
+                    "kcal"
+                ]
+            ];
+
+            numbers.forEach(([label, value, unit]) => {
+
+                const line = document.createElement("div");
+
+                const number = Number(value);
+
+                line.textContent =
+                    label + ": " +
+                    (
+                        value === null ||
+                        value === undefined ||
+                        !Number.isFinite(number)
+                            ? "-"
+                            : number.toLocaleString("nl-BE")
+                    ) +
+                    " " + unit;
+
+                details.appendChild(line);
+            });
+
+            const source = document.createElement("small");
+
+            source.textContent =
+                "Bron: " + (item.source || "Oudere registratie");
+
+            card.append(heading, details, source);
+
+            list.appendChild(card);
+        });
+
+        if (!filtered.length) {
+            list.textContent =
+                "Geen activiteiten gevonden.";
+        }
+    }
+
+    filters.forEach(filter => {
+
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.className = "action-btn";
+        button.dataset.filter = filter.value;
+
+        button.textContent =
+            filter.label + " (" + filter.count + ")";
+
+        button.addEventListener("click", () => {
+            selected = filter.value;
+            showActivities();
+        });
+
+        buttons.appendChild(button);
+    });
+
+    showActivities();
 }
 
 function populateCountryFilter(

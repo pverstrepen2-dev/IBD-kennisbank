@@ -24187,6 +24187,132 @@ function getLatestAbdominalPain()
     );
 }
 
+/* =========================================
+   GEZONDHEIDSKAART
+   BEWEGING & HERSTEL
+   ========================================= */
+
+function buildHealthActivitySummary()
+{
+    const entries =
+        DatabaseService.cache
+        ?.healthData
+        ?.exerciseEntries || [];
+
+    const validEntries = entries.filter(
+        entry =>
+            entry &&
+            entry.date &&
+            entry.sport
+    );
+
+    const sum = (field) =>
+        validEntries.reduce(
+            (total, entry) => {
+
+                const value = Number(entry[field]);
+
+                return total +
+                    (
+                        Number.isFinite(value)
+                            ? value
+                            : 0
+                    );
+            },
+            0
+        );
+
+    const average = (field) => {
+
+        const values = validEntries
+            .map(entry => entry[field])
+            .filter(value =>
+                value !== null &&
+                value !== undefined &&
+                value !== ""
+            )
+            .map(Number)
+            .filter(value =>
+                Number.isFinite(value) &&
+                value > 0
+            );
+
+        if (!values.length) {
+            return null;
+        }
+
+        return values.reduce(
+            (total, value) => total + value,
+            0
+        ) / values.length;
+    };
+
+    const totalSteps = validEntries.reduce(
+        (total, entry) => {
+
+            const steps =
+                typeof getGarminSteps === "function"
+                    ? getGarminSteps(entry)
+                    : Number(entry.steps);
+
+            return total +
+                (
+                    Number.isFinite(steps)
+                        ? steps
+                        : 0
+                );
+        },
+        0
+    );
+
+    const batteryChanges = validEntries
+        .filter(entry => entry.source === "Garmin")
+        .map(entry =>
+            typeof getGarminBodyBatteryChange === "function"
+                ? getGarminBodyBatteryChange(entry)
+                : entry.bodyBatteryChange
+        )
+        .filter(value =>
+            value !== null &&
+            value !== undefined &&
+            value !== "" &&
+            Number.isFinite(Number(value))
+        )
+        .map(Number);
+
+    const averageBatteryChange =
+        batteryChanges.length
+            ? batteryChanges.reduce(
+                (sum, value) => sum + value,
+                0
+            ) / batteryChanges.length
+            : null;
+
+    return {
+        sessions: validEntries.length,
+
+        garminSessions: validEntries.filter(
+            entry => entry.source === "Garmin"
+        ).length,
+
+        manualSessions: validEntries.filter(
+            entry => entry.source !== "Garmin"
+        ).length,
+
+        totalDistance: sum("distance"),
+
+        totalDuration: sum("duration"),
+
+        totalCalories: sum("calories"),
+
+        totalSteps,
+
+        avgHeartRate: average("averageHeartRate"),
+
+        avgBodyBatteryChange: averageBatteryChange
+    };
+}
+
 /////////////////////////////////////////////////////
 // DASHBOARD BEREKENINGEN
 /////////////////////////////////////////////////////
@@ -24275,13 +24401,17 @@ function buildHealthDashboard()
                 health.gad7Score || 0
         });
 
-    return {
-        ibd,
-        wellbeing,
-        fatigue,
-        mental,
-        crisis
-    };
+    const activity =
+    buildHealthActivitySummary();
+
+return {
+    ibd,
+    wellbeing,
+    fatigue,
+    mental,
+    crisis,
+    activity
+};
 }
 
 const ClinicalInsightEngine = {

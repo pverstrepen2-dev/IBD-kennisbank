@@ -26675,17 +26675,16 @@ function renderUnifiedHealthDashboard(targetId) {
             max: 100
         },
         {
-            key: "bodyBattery",
-            icon: "🔋",
-            title: "Body Battery",
-            unit: "gemiddelde score",
-            color: "#10b981",
-            fill: "rgba(16,185,129,0.12)",
-            badgeBackground: "#ecfdf5",
-            aggregation: "average",
-            min: 0,
-            max: 100
-        },
+    key: "bodyBattery",
+    icon: "🔋",
+    title: "Body Battery verandering",
+    unit: "gemiddelde verandering tijdens activiteit",
+    color: "#10b981",
+    fill: "rgba(16,185,129,0.12)",
+    badgeBackground: "#ecfdf5",
+    aggregation: "average",
+    beginAtZero: false
+},
         {
             key: "garminTrainingLoad",
             icon: "⚡",
@@ -26881,7 +26880,7 @@ function renderUnifiedHealthDashboard(targetId) {
             fill: metric.fill,
             min: metric.min,
             max: metric.max,
-            beginAtZero: metric.min === undefined
+            beginAtZero: metric.beginAtZero ?? (metric.min === undefined)
         });
     });
 }

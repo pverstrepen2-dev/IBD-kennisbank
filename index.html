@@ -18438,6 +18438,978 @@ function garminTimeToMinutes(
     );
 }
 
+function parseGarminSteps(value) {
+
+    if (
+        value === null ||
+        value === undefined ||
+        value === ""
+    ) {
+        return 0;
+    }
+
+    const number = Number(
+        String(value)
+            .replace(",", ".")
+            .trim()
+    );
+
+    if (!Number.isFinite(number) || number < 0) {
+        return 0;
+    }
+
+    // Deze Garmin-export gebruikt duizendtallen
+    // als decimale numerieke waarden.
+    return Math.round(number * 1000);
+}
+
+/* ============================================
+   GARMIN MIGRATIE V1
+   Veilige correctie bestaande activiteiten
+   ============================================ */
+
+async function migrateExistingGarminActivities(
+    dryRun = true
+) {
+    const VERSION = "garmin-migration-v1";
+
+    const originalDatabase = DatabaseService.cache;
+
+    if (
+        !originalDatabase ||
+        !Array.isArray(
+            originalDatabase.healthData?.exerciseEntries
+        )
+    ) {
+        console.error(
+            "Geen geldige activiteitendatabase gevonden."
+        );
+        return null;
+    }
+
+    // Maak een onafhankelijke werkkopie.
+    // De bestaande database blijft voorlopig onaangeroerd.
+
+    const candidate = structuredClone(originalDatabase);
+
+    const entries =
+        candidate.healthData.exerciseEntries;
+
+    const originalEntries =
+        originalDatabase.healthData.exerciseEntries;
+
+    const changes = [];
+
+    let alreadyMigrated = 0;
+    let skipped = 0;
+
+    // ========================================
+    // ACTIVITEITEN CONTROLEREN
+    // ========================================
+
+    entries.forEach((activity, index) => {
+
+        if (
+            !activity ||
+            activity.source !== "Garmin"
+        ) {
+            skipped++;
+            return;
+        }
+
+        if (
+            activity.garminMigrationVersion === VERSION
+        ) {
+            alreadyMigrated++;
+            return;
+        }
+
+        const old = originalEntries[index];
+
+        const changed = [];
+
+        // ====================================
+        // 1. STAPPEN
+        // ====================================
+
+        const steps = Number(activity.steps);
+
+        if (
+            activity.steps !== null &&
+            activity.steps !== undefined &&
+            activity.steps !== "" &&
+            Number.isFinite(steps) &&
+            steps >= 1 &&
+            steps < 20 &&
+            !Number.isInteger(steps)
+        ) {
+            // Alleen herkenbare decimale
+            // Garmin-duizendtallen corrigeren.
+
+            activity.steps = Math.round(
+                steps * 1000
+            );
+
+            changed.push(
+                "steps"
+            );
+        }
+
+        // ====================================
+        // 2. AFSTAND IN METERS
+        // ====================================
+
+        const distance = Number(activity.distance);
+
+        if (
+            Number.isFinite(distance) &&
+            distance >= 0 &&
+            (
+                activity.distanceMeters === undefined ||
+                activity.distanceMeters === null
+            )
+        ) {
+            activity.distanceMeters =
+                Math.round(distance * 1000);
+
+            changed.push(
+                "distanceMeters"
+            );
+        }
+
+        // ====================================
+        // 3. BODY BATTERY VERANDERING
+        // ====================================
+
+        const battery = Number(activity.bodyBattery);
+
+        if (
+            activity.bodyBattery !== null &&
+            activity.bodyBattery !== undefined &&
+            activity.bodyBattery !== "" &&
+            Number.isFinite(battery) &&
+            battery < 0 &&
+            battery >= -100 &&
+            (
+                activity.bodyBatteryChange === undefined ||
+                activity.bodyBatteryChange === null
+            )
+        ) {
+            activity.bodyBatteryChange = battery;
+
+            // Negatieve verandering is geen
+            // absolute Body Battery-score.
+
+            activity.bodyBattery = null;
+
+            changed.push(
+                "bodyBattery",
+                "bodyBatteryChange"
+            );
+        }
+
+        // ====================================
+        // 4. GEEN WIJZIGING AAN TRAINING LOAD
+        // ====================================
+
+        // trainingEffect blijft behouden.
+        // garminTrainingLoad blijft behouden.
+        // De juiste bronkolom moet nog
+        // afzonderlijk worden vastgesteld.
+
+        // ====================================
+        // 5. MIGRATIEMARKERING
+        // ====================================
+
+        if (changed.length > 0) {
+
+            activity.garminMigrationVersion = VERSION;
+
+            changes.push({
+                index,
+                id: activity.id,
+                date: activity.date,
+                title: activity.title,
+                fields: changed.join(", "),
+                oldSteps: old.steps,
+                newSteps: activity.steps,
+                oldBattery: old.bodyBattery,
+                newBattery: activity.bodyBattery,
+                batteryChange:
+                    activity.bodyBatteryChange,
+                distanceMeters:
+                    activity.distanceMeters
+            });
+        }
+    });
+
+    // ========================================
+    // RAPPORT
+    // ========================================
+
+    console.log(
+        "================================"
+    );
+
+    console.log(
+        "GARMIN MIGRATIE CONTROLE"
+    );
+
+    console.log(
+        "Testmodus:", dryRun
+    );
+
+    console.log(
+        "Totaal activiteiten:", entries.length
+    );
+
+    console.log(
+        "Aan te passen:", changes.length
+    );
+
+    console.log(
+        "Reeds gemigreerd:", alreadyMigrated
+    );
+
+    console.log(
+        "Niet-Garmin overgeslagen:", skipped
+    );
+
+    console.table(changes);
+
+    // ========================================
+    // TESTMODUS
+    // ========================================
+
+    if (dryRun) {
+        console.log(
+            "TESTMODUS: niets gewijzigd of opgeslagen."
+        );
+
+        return {
+            dryRun: true,
+            changes,
+            total: entries.length,
+            alreadyMigrated
+        };
+    }
+
+    if (!changes.length) {
+        console.log(
+            "Geen migratie nodig."
+        );
+
+        return {
+            success: true,
+            migrated: 0
+        };
+    }
+
+    // ========================================
+    // EXPLICIETE BEVESTIGING
+    // ========================================
+
+    const confirmed = confirm(
+        changes.length +
+        " Garmin-activiteiten aanpassen?\n\n" +
+        "Er wordt eerst een JSON-back-up gedownload.\n" +
+        "Controleer die back-up voordat je verdergaat."
+    );
+
+    if (!confirmed) {
+        console.log(
+            "Migratie geannuleerd."
+        );
+        return null;
+    }
+
+    // ========================================
+    // VOLLEDIGE DATABASE-BACK-UP
+    // ========================================
+
+    const stamp = new Date()
+        .toISOString()
+        .replace(/[:.]/g, "-");
+
+    const backupName =
+        "IBD_Garmin_Backup_" + stamp + ".json";
+
+    const backupBlob = new Blob(
+        [
+            JSON.stringify(
+                originalDatabase,
+                null,
+                2
+            )
+        ],
+        {
+            type: "application/json"
+        }
+    );
+
+    const backupUrl =
+        URL.createObjectURL(backupBlob);
+
+    const link =
+        document.createElement("a");
+
+    link.href = backupUrl;
+    link.download = backupName;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(
+        () => URL.revokeObjectURL(backupUrl),
+        10000
+    );
+
+    console.log(
+        "Back-updownload gestart:",
+        backupName
+    );
+
+    // De browser bevestigt niet automatisch
+    // dat de download op schijf is opgeslagen.
+
+    const backupConfirmed = confirm(
+        "Controleer eerst je Downloads-map.\n\n" +
+        "Is de volledige JSON-back-up opgeslagen?\n\n" +
+        "OK = migratie uitvoeren\n" +
+        "Annuleren = stoppen zonder wijzigingen"
+    );
+
+    if (!backupConfirmed) {
+        console.warn(
+            "Migratie gestopt. Database ongewijzigd."
+        );
+        return null;
+    }
+
+    // ========================================
+    // WIJZIGINGEN OPSLAAN
+    // ========================================
+
+    try {
+
+        if (
+            typeof DatabaseService.save !== "function"
+        ) {
+            throw new Error(
+                "DatabaseService.save ontbreekt."
+            );
+        }
+
+        // Pas de wijzigingen toe op de cache.
+
+        DatabaseService.cache = candidate;
+
+        await DatabaseService.save();
+
+        console.log(
+            "GARMIN MIGRATIE VOLTOOID"
+        );
+
+        console.log(
+            "Aangepaste activiteiten:",
+            changes.length
+        );
+
+        return {
+            success: true,
+            migrated: changes.length,
+            changes,
+            backupName
+        };
+
+    }
+    catch(error) {
+
+        // Herstel de oorspronkelijke lokale cache.
+        DatabaseService.cache = originalDatabase;
+
+        console.error(
+            "Garmin-migratie mislukt:",
+            error
+        );
+
+        console.warn(
+            "De lokale cache is hersteld. " +
+            "Controleer OneDrive voordat je opnieuw probeert."
+        );
+
+        return {
+            success: false,
+            error: String(error)
+        };
+    }
+}
+
+/* ============================================
+   GARMIN MIGRATIE V1 - ROLLBACK
+
+   Herstelt uitsluitend wijzigingen van
+   garmin-migration-v1.
+
+   dryRun = true:
+       Alleen controleren.
+
+   dryRun = false:
+       Herstellen na bevestiging.
+   ============================================ */
+
+async function rollbackGarminMigration(
+    file,
+    dryRun = true
+) {
+    const VERSION = "garmin-migration-v1";
+
+    try {
+
+        // ====================================
+        // 1. BACK-UPBESTAND CONTROLEREN
+        // ====================================
+
+        if (!file || !/\.json$/i.test(file.name)) {
+            throw new Error(
+                "Selecteer een geldig JSON-back-upbestand."
+            );
+        }
+
+        const backupText = await file.text();
+
+        const backup = JSON.parse(backupText);
+
+        const backupEntries =
+            backup?.healthData?.exerciseEntries;
+
+        if (!Array.isArray(backupEntries)) {
+            throw new Error(
+                "Back-up bevat geen geldige exerciseEntries."
+            );
+        }
+
+        // ====================================
+        // 2. HUIDIGE DATABASE CONTROLEREN
+        // ====================================
+
+        const currentDatabase =
+            DatabaseService.cache;
+
+        const currentEntries =
+            currentDatabase?.healthData?.exerciseEntries;
+
+        if (!Array.isArray(currentEntries)) {
+            throw new Error(
+                "Huidige activiteitendatabase ontbreekt."
+            );
+        }
+
+        // Werk uitsluitend met een kopie.
+
+        const candidate =
+            structuredClone(currentDatabase);
+
+        const candidateEntries =
+            candidate.healthData.exerciseEntries;
+
+        // ====================================
+        // 3. BACK-UP INDEXEREN
+        // ====================================
+
+        const backupById = new Map();
+
+        const backupIds = new Set();
+
+        for (const entry of backupEntries) {
+
+            if (!entry || entry.source !== "Garmin") {
+                continue;
+            }
+
+            if (entry.id === null ||
+                entry.id === undefined) {
+                throw new Error(
+                    "Garmin-record zonder ID in back-up."
+                );
+            }
+
+            const id = String(entry.id);
+
+            if (backupIds.has(id)) {
+                throw new Error(
+                    "Dubbele Garmin-ID in back-up: " + id
+                );
+            }
+
+            backupIds.add(id);
+            backupById.set(id, entry);
+        }
+
+        // ====================================
+        // 4. HERSTELPLAN BOUWEN
+        // ====================================
+
+        const changes = [];
+
+        const conflicts = [];
+
+        const processedIds = new Set();
+
+        const same = (a, b) =>
+            Object.is(a, b);
+
+        const restoreField = (
+    current,
+    original,
+    field
+) => {
+
+    if (
+        Object.prototype.hasOwnProperty.call(
+            original,
+            field
+        )
+    ) {
+
+        const value = original[field];
+
+        current[field] =
+            value === undefined
+                ? undefined
+                : structuredClone(value);
+
+    }
+    else {
+
+        delete current[field];
+
+    }
+};
+
+        candidateEntries.forEach(
+            (activity, index) => {
+
+                if (
+                    !activity ||
+                    activity.source !== "Garmin" ||
+                    activity.garminMigrationVersion !== VERSION
+                ) {
+                    return;
+                }
+
+                const id = String(activity.id);
+
+                if (processedIds.has(id)) {
+                    conflicts.push({
+                        id,
+                        reason: "Dubbele ID in huidige database"
+                    });
+                    return;
+                }
+
+                processedIds.add(id);
+
+                const original = backupById.get(id);
+
+                if (!original) {
+                    conflicts.push({
+                        id,
+                        reason: "Record ontbreekt in back-up"
+                    });
+                    return;
+                }
+
+                if (
+                    String(activity.activityKey ?? "") !==
+                    String(original.activityKey ?? "")
+                ) {
+                    conflicts.push({
+                        id,
+                        reason: "activityKey verschilt"
+                    });
+                    return;
+                }
+
+                if (
+                    original.garminMigrationVersion === VERSION
+                ) {
+                    conflicts.push({
+                        id,
+                        reason: "Back-up is niet van vóór migratie V1"
+                    });
+                    return;
+                }
+
+                // Bewijs welke wijzigingen V1 zou
+                // hebben uitgevoerd.
+
+                const expected =
+                    structuredClone(original);
+
+                const oldSteps = Number(original.steps);
+
+                if (
+                    original.steps !== null &&
+                    original.steps !== undefined &&
+                    original.steps !== "" &&
+                    Number.isFinite(oldSteps) &&
+                    oldSteps >= 1 &&
+                    oldSteps < 20 &&
+                    !Number.isInteger(oldSteps)
+                ) {
+                    expected.steps =
+                        Math.round(oldSteps * 1000);
+                }
+
+                const distance =
+                    Number(original.distance);
+
+                if (
+                    Number.isFinite(distance) &&
+                    distance >= 0 &&
+                    (
+                        original.distanceMeters === undefined ||
+                        original.distanceMeters === null
+                    )
+                ) {
+                    expected.distanceMeters =
+                        Math.round(distance * 1000);
+                }
+
+                const battery =
+                    Number(original.bodyBattery);
+
+                if (
+                    original.bodyBattery !== null &&
+                    original.bodyBattery !== undefined &&
+                    original.bodyBattery !== "" &&
+                    Number.isFinite(battery) &&
+                    battery < 0 &&
+                    battery >= -100 &&
+                    (
+                        original.bodyBatteryChange === undefined ||
+                        original.bodyBatteryChange === null
+                    )
+                ) {
+                    expected.bodyBatteryChange = battery;
+                    expected.bodyBattery = null;
+                }
+
+                const fields = [
+                    "steps",
+                    "distanceMeters",
+                    "bodyBattery",
+                    "bodyBatteryChange"
+                ];
+
+                const changedFields = fields.filter(
+                    field =>
+                        !same(
+                            expected[field],
+                            original[field]
+                        )
+                );
+
+                if (!changedFields.length) {
+                    conflicts.push({
+                        id,
+                        reason: "Geen herkenbare V1-wijziging"
+                    });
+                    return;
+                }
+
+                // Controleer dat de migratievelden
+                // sindsdien niet opnieuw zijn aangepast.
+
+                const inconsistent = changedFields.some(
+                    field =>
+                        !same(
+                            activity[field],
+                            expected[field]
+                        )
+                );
+
+                if (inconsistent) {
+                    conflicts.push({
+                        id,
+                        reason:
+                            "Migratiewaarden zijn nadien gewijzigd"
+                    });
+                    return;
+                }
+
+                // Herstel uitsluitend betrokken velden.
+
+                changedFields.forEach(field => {
+                    restoreField(
+                        activity,
+                        original,
+                        field
+                    );
+                });
+
+                restoreField(
+                    activity,
+                    original,
+                    "garminMigrationVersion"
+                );
+
+                changes.push({
+                    index,
+                    id,
+                    title: activity.title,
+                    date: activity.date,
+                    fields: changedFields.join(", "),
+                    oldSteps: original.steps,
+                    restoredBattery: original.bodyBattery
+                });
+            }
+        );
+
+        // ====================================
+        // 5. CONTROLEVERSLAG
+        // ====================================
+
+        console.log(
+            "GARMIN ROLLBACK CONTROLE"
+        );
+
+        console.table(changes);
+
+        console.log(
+            "Te herstellen:",
+            changes.length
+        );
+
+        console.log(
+            "Conflicten:",
+            conflicts.length
+        );
+
+        if (conflicts.length) {
+            console.table(conflicts);
+
+            console.error(
+                "Rollback geblokkeerd wegens conflicten."
+            );
+
+            return {
+                success: false,
+                conflicts,
+                changes
+            };
+        }
+
+        // ====================================
+        // 6. TESTMODUS
+        // ====================================
+
+        if (dryRun) {
+
+            console.log(
+                "TESTMODUS: geen gegevens gewijzigd."
+            );
+
+            return {
+                dryRun: true,
+                changes,
+                conflicts: []
+            };
+        }
+
+        if (!changes.length) {
+
+            console.log(
+                "Geen V1-migratie gevonden om terug te draaien."
+            );
+
+            return {
+                success: true,
+                restored: 0
+            };
+        }
+
+        // ====================================
+        // 7. BEVESTIGING
+        // ====================================
+
+        if (!confirm(
+            changes.length +
+            " Garmin-activiteiten herstellen?\n\n" +
+            "De huidige database wordt eerst " +
+            "als extra back-up gedownload."
+        )) {
+            return null;
+        }
+
+        // ====================================
+        // 8. EXTRA BACK-UP VOOR ROLLBACK
+        // ====================================
+
+        const timestamp = new Date()
+            .toISOString()
+            .replace(/[:.]/g, "-");
+
+        const backupName =
+            "IBD_Voor_Rollback_" +
+            timestamp +
+            ".json";
+
+        const blob = new Blob(
+            [
+                JSON.stringify(
+                    currentDatabase,
+                    null,
+                    2
+                )
+            ],
+            {
+                type: "application/json"
+            }
+        );
+
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = backupName;
+
+        document.body.appendChild(link);
+
+        link.click();
+        link.remove();
+
+        setTimeout(
+            () => URL.revokeObjectURL(url),
+            10000
+        );
+
+        if (!confirm(
+            "Controleer je Downloads-map.\n\n" +
+            "Is de extra back-up opgeslagen?\n\n" +
+            "OK = rollback uitvoeren\n" +
+            "Annuleren = stoppen"
+        )) {
+            return null;
+        }
+
+        // ====================================
+        // 9. OPSLAAN
+        // ====================================
+
+        if (
+            typeof DatabaseService.save !== "function"
+        ) {
+            throw new Error(
+                "DatabaseService.save ontbreekt."
+            );
+        }
+
+        try {
+
+    // ====================================
+    // LAATSTE VEILIGHEIDSCONTROLE
+    // ====================================
+
+    if (
+        DatabaseService.cache !== currentDatabase
+    ) {
+
+        throw new Error(
+            "De database is ondertussen vervangen. " +
+            "Rollback geannuleerd."
+        );
+
+    }
+
+    const currentCount =
+        currentDatabase.healthData
+        .exerciseEntries.length;
+
+    const candidateCount =
+        candidate.healthData
+        .exerciseEntries.length;
+
+    if (currentCount !== candidateCount) {
+
+        throw new Error(
+            "Het aantal activiteiten verschilt. " +
+            "Rollback geannuleerd."
+        );
+
+    }
+
+    // ====================================
+    // ROLLBACK OPSLAAN
+    // ====================================
+
+    DatabaseService.cache = candidate;
+
+    await DatabaseService.save();
+
+            console.log(
+                "ROLLBACK OPSLAAN AANGEROEPEN"
+            );
+
+            return {
+                success: true,
+                restored: changes.length,
+                backupName
+            };
+
+        }
+                catch (error) {
+
+            // ====================================
+            // LOKALE CACHE HERSTELLEN
+            // ====================================
+
+            DatabaseService.cache =
+                currentDatabase;
+
+            console.error(
+                "❌ Rollback opslaan mislukt:",
+                error
+            );
+
+            console.warn(
+                "⚠️ De lokale database is hersteld."
+            );
+
+            console.warn(
+                "Controleer de opgeslagen versie " +
+                "in OneDrive voordat je opnieuw probeert."
+            );
+
+            return {
+                success: false,
+                restored: 0,
+                error: String(error)
+            };
+        }
+
+    }
+    catch (error) {
+
+        // ====================================
+        // ALGEMENE FOUTAFHANDELING
+        // ====================================
+
+        console.error(
+            "❌ Garmin rollback fout:",
+            error
+        );
+
+        return {
+            success: false,
+            restored: 0,
+            error: String(error)
+        };
+    }
+}
 
 async function importGarminFile()
 {
@@ -18554,8 +19526,15 @@ if(
 
               distance :
     Number(
-        row["Afstand"] || 0
-    ) / 100,
+        row["Afstand (km)"] ??
+        Number(row["Afstand"] || 0) / 100
+    ),
+
+distanceMeters :
+    Number(
+        row["Afstand (m)"] ??
+        Number(row["Afstand"] || 0) * 10
+    ),
 
                 calories :
                     Number(
@@ -18649,18 +19628,33 @@ if(
                     ),
 
                 steps :
-                    Number(
-                        row["Stappen"] || 0
-                    ),
-
-                bodyBattery :
-    Number(
-        String(
-            row["Capaciteit Body Battery"] || 0
-        )
-        .replace(/'/g,"")
-        .replace("--","0")
+    parseGarminSteps(
+        row["Stappen"]
     ),
+
+                bodyBattery : null,
+
+bodyBatteryChange :
+    (() => {
+        const raw = row["Capaciteit Body Battery"];
+
+        if (
+            raw === undefined ||
+            raw === null ||
+            raw === "--" ||
+            raw === ""
+        ) {
+            return null;
+        }
+
+        const value = Number(
+            String(raw).replace(/'/g, "").trim()
+        );
+
+        return Number.isFinite(value)
+            ? value
+            : null;
+    })(),
 
                 minTemp :
                     Number(
@@ -25811,6 +26805,184 @@ Nog geen import uitgevoerd.
 </div>
 
 <br><br>
+
+<!-- =====================================
+     GARMIN MIGRATIE & ROLLBACK
+     ===================================== -->
+
+<div class="card"
+style="
+    margin-bottom:20px;
+    border:1px solid #cbd5e1;
+    border-radius:16px;
+">
+
+    <h2>
+        🛠️ Garmin Gegevensbeheer
+    </h2>
+
+    <p style="
+        margin:12px 0 20px;
+        color:#64748b;
+    ">
+        Controleer en corrigeer bestaande
+        Garmin-activiteiten of herstel
+        gegevens vanuit een back-up.
+    </p>
+
+    <!-- ==============================
+         MIGRATIE
+         ============================== -->
+
+    <div style="
+        background:#eff6ff;
+        padding:18px;
+        border-radius:12px;
+        margin-bottom:20px;
+    ">
+
+        <h3>
+            📦 1. Garmin-migratie
+        </h3>
+
+        <p style="margin:12px 0;">
+            Corrigeert bestaande Garmin-stappen,
+            afstand in meters en
+            Body Battery-veranderingen.
+        </p>
+
+        <div style="
+            display:flex;
+            gap:10px;
+            flex-wrap:wrap;
+        ">
+
+            <button
+                type="button"
+                class="action-btn"
+                style="
+                    background:#dbeafe;
+                    color:#1d4ed8;
+                "
+                onclick="runGarminMigration(true)"
+            >
+                🔍 Migratie controleren
+            </button>
+
+            <button
+                type="button"
+                class="action-btn"
+                style="
+                    background:#16a34a;
+                    color:white;
+                "
+                onclick="runGarminMigration(false)"
+            >
+                ✅ Migratie uitvoeren
+            </button>
+
+        </div>
+
+        <div
+            id="garminMigrationResult"
+            aria-live="polite"
+            style="
+                margin-top:15px;
+                font-size:13px;
+            "
+        ></div>
+
+    </div>
+
+    <!-- ==============================
+         ROLLBACK
+         ============================== -->
+
+    <div style="
+        background:#fff7ed;
+        padding:18px;
+        border-radius:12px;
+    ">
+
+        <h3>
+            ↩️ 2. Garmin-rollback
+        </h3>
+
+        <p style="margin:12px 0;">
+            Herstel oorspronkelijke gegevens
+            met de JSON-back-up die vóór
+            de migratie werd gemaakt.
+        </p>
+
+        <label for="garminRollbackFile"
+        style="
+            display:block;
+            font-weight:600;
+            margin-bottom:8px;
+        ">
+            📂 Selecteer JSON-back-up
+        </label>
+
+        <input
+            type="file"
+            id="garminRollbackFile"
+            accept=".json"
+            style="
+                width:100%;
+                margin-bottom:15px;
+            "
+        >
+
+        <div style="
+            display:flex;
+            gap:10px;
+            flex-wrap:wrap;
+        ">
+
+            <button
+                type="button"
+                class="action-btn"
+                style="
+                    background:#ffedd5;
+                    color:#9a3412;
+                "
+                onclick="runGarminRollback(true)"
+            >
+                🔍 Rollback controleren
+            </button>
+
+            <button
+                type="button"
+                class="action-btn"
+                style="
+                    background:#dc2626;
+                    color:white;
+                "
+                onclick="runGarminRollback(false)"
+            >
+                ↩️ Rollback uitvoeren
+            </button>
+
+        </div>
+
+        <div
+            id="garminRollbackResult"
+            aria-live="polite"
+            style="
+                margin-top:15px;
+                font-size:13px;
+            "
+        ></div>
+
+    </div>
+
+</div>
+
+<br><br>
+
+<!-- =====================================
+     BESTAAND GARMIN OVERZICHT
+     ===================================== -->
 
 <div class="card">
 

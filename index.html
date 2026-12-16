@@ -28644,20 +28644,20 @@ function renderUnifiedHealthDashboard(targetId) {
             badgeBackground: "#fef2f2",
             aggregation: "average"
         },
+       {
+    key: "sleepQuality",
+    icon: "😴",
+    title: "Slaapkwaliteit",
+    unit: "gemiddelde kwaliteit /10",
+    color: "#8b5cf6",
+    fill: "rgba(139,92,246,0.12)",
+    badgeBackground: "#f5f3ff",
+    aggregation: "average",
+    min: 0,
+    max: 10
+},
         {
-            key: "sleepScore",
-            icon: "😴",
-            title: "Slaapscore",
-            unit: "gemiddelde score",
-            color: "#8b5cf6",
-            fill: "rgba(139,92,246,0.12)",
-            badgeBackground: "#f5f3ff",
-            aggregation: "average",
-            min: 0,
-            max: 100
-        },
-        {
-    key: "bodyBattery",
+    key: "bodyBatteryChange",
     icon: "🔋",
     title: "Body Battery verandering",
     unit: "gemiddelde verandering tijdens activiteit",
@@ -28707,13 +28707,47 @@ function renderUnifiedHealthDashboard(targetId) {
 
         metrics.forEach(metric => {
 
-            const value = healthDashboardNumber(
+    let value = null;
+
+    switch (metric.key) {
+
+        case "steps":
+
+            value = typeof getGarminSteps === "function"
+                ? getGarminSteps(entry)
+                : healthDashboardNumber(entry.steps);
+
+            break;
+
+        case "bodyBatteryChange":
+
+            value =
+                typeof getGarminBodyBatteryChange === "function"
+                    ? getGarminBodyBatteryChange(entry)
+                    : healthDashboardNumber(
+                        entry.bodyBatteryChange ??
+                        (
+                            entry.source === "Garmin" &&
+                            Number(entry.bodyBattery) < 0
+                                ? entry.bodyBattery
+                                : null
+                        )
+                    );
+
+            break;
+
+        default:
+
+            value = healthDashboardNumber(
                 entry[metric.key]
             );
 
-            if (value === null) {
-                return;
-            }
+            break;
+    }
+
+    if (value === null) {
+        return;
+    }
 
             if (!day[metric.key]) {
                 day[metric.key] = [];
@@ -28722,6 +28756,57 @@ function renderUnifiedHealthDashboard(targetId) {
             day[metric.key].push(value);
         });
     });
+
+/* =========================================
+   SLAAPREGISTRATIES TOEVOEGEN
+   ========================================= */
+
+const sleepEntries =
+    DatabaseService.cache
+    ?.healthData
+    ?.sleepEntries || [];
+
+sleepEntries.forEach(entry => {
+
+    const date = String(
+        entry.date || ""
+    ).slice(0, 10);
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return;
+    }
+
+    if (
+        entry.quality === null ||
+        entry.quality === undefined ||
+        entry.quality === ""
+    ) {
+        return;
+    }
+
+    const quality = Number(entry.quality);
+
+    if (
+        !Number.isFinite(quality) ||
+        quality < 1 ||
+        quality > 10
+    ) {
+        return;
+    }
+
+    if (!notation.has(date)) {
+        notation.set(date, {});
+    }
+
+    const day = notation.get(date);
+
+    if (!day.sleepQuality) {
+        day.sleepQuality = [];
+    }
+
+    day.sleepQuality.push(quality);
+
+});
 
     const dates = [...notation.keys()].sort();
 
@@ -28826,9 +28911,9 @@ function renderUnifiedHealthDashboard(targetId) {
             <div class="health-overview-header">
                 <h2>❤️ Gezondheidsoverzicht</h2>
                 <p>
-                    Statistieken op basis van
-                    geregistreerde activiteiten
-                </p>
+    Gezondheidsinzichten op basis van
+    Garmin-activiteiten en persoonlijke registraties
+</p>
             </div>
 
             <div class="health-kpi-grid">
@@ -28844,11 +28929,17 @@ function renderUnifiedHealthDashboard(targetId) {
 
     prepared.forEach(metric => {
 
-        const lastDates = dates.slice(-30);
+    const metricDates = metric.key === "sleepQuality"
+        ? dates.filter(date =>
+            getDailyValue(date, metric) !== null
+        )
+        : dates;
 
-        const lastValues = lastDates.map(date =>
-            getDailyValue(date, metric)
-        );
+    const lastDates = metricDates.slice(-30);
+
+    const lastValues = lastDates.map(date =>
+        getDailyValue(date, metric)
+    );
 
         createUnifiedHealthChart({
 

@@ -23503,7 +23503,7 @@ const HealthTimelineEngine = {
 
             });
 
-        // =========================================
+ // =========================================
 // SLAAPREGISTRATIES
 // =========================================
 
@@ -23641,7 +23641,119 @@ const HealthTimelineEngine = {
 // =========================================
 // EINDE MEDISCHE MEETWAARDEN
 // =========================================
+// =========================================
+// STOELGANGREGISTRATIES
+// =========================================
 
+(health.stoolEntries || [])
+    .forEach(item => {
+
+        if (!item.date) {
+            return;
+        }
+
+        events.push({
+
+            id: item.id,
+
+            type: "stool",
+
+            date: item.date,
+
+            time: item.time,
+
+            title:
+                "Stoelgang " +
+                (item.count ?? 1) +
+                " keer",
+
+            bristol: item.bristol,
+
+            blood: item.blood,
+
+            urgency: item.urgency,
+
+            source: item
+
+        });
+
+    });
+
+
+// =========================================
+// SPORTACTIVITEITEN
+// =========================================
+
+(health.exerciseEntries || [])
+    .forEach(item => {
+
+        if (!item.date) {
+            return;
+        }
+
+        events.push({
+
+            id: item.id,
+
+            type: "exercise",
+
+            date: item.date,
+
+            time: item.time,
+
+            title:
+                item.sport ||
+                "Sportactiviteit",
+
+            duration: item.duration,
+
+            distance: item.distance,
+
+            source: item
+
+        });
+
+    });
+
+
+// =========================================
+// MEDICATIEREGISTRATIES
+// =========================================
+
+(health.medicationLogs || [])
+    .forEach(item => {
+
+        if (!item.date) {
+            return;
+        }
+
+        events.push({
+
+            id: item.id,
+
+            type: "medication",
+
+            date: item.date,
+
+            time: item.time,
+
+            title:
+                item.medication ||
+                "Medicatie",
+
+            dose: item.dose,
+
+            status: item.status,
+
+            source: item
+
+        });
+
+    });
+
+// =========================================
+// EINDE AANVULLENDE TIJDLIJNGEGEVENS
+// =========================================
             events.forEach(event =>
 {
     event.related = events.filter(other =>

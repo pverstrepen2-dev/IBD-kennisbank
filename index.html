@@ -9713,14 +9713,17 @@ async function renderHealthDashboard()
     );
 
     let stoolCount = 0;
-    let sleepCount = 0;
+
+let urgencyCount = 0;
+let tenesmusCount = 0;
+let accidentCount = 0;
+
+let sleepCount = 0;
 let energyCount = 0;
 let abdominalPainCount = 0;
 let jointPainCount = 0;
 let stressCount = 0;
 let mentalCount = 0;
-let urgencyCount = 0;
-let tenesmusCount = 0;
 let incontinenceCount = 0;
     let bloodCount = 0;
     let calprotectineCount = 0;
@@ -9745,6 +9748,39 @@ let incontinenceCount = 0;
 .generateMedicationTasks();
             stoolCount =
                 healthData.stoolEntries?.length || 0;
+                const stools =
+    healthData.stoolEntries || [];
+
+// Urgentie
+urgencyCount =
+    stools.filter(
+        x => Number(x.urgency) > 0
+    ).length;
+
+// Valse aandrang
+tenesmusCount =
+    stools.filter(
+        x => Number(x.tenesmus) > 0
+    ).length;
+
+// Ongevallen
+accidentCount =
+    stools.filter(
+        x =>
+            x.accident === "stool" ||
+            x.accident === "urine" ||
+            x.accident === "both"
+    ).length;
+
+console.log(
+    "STOELGANG DASHBOARD",
+    {
+        stoolCount,
+        urgencyCount,
+        tenesmusCount,
+        accidentCount
+    }
+);
 
             sleepCount =
     healthData.sleepEntries?.length || 0;
@@ -10306,7 +10342,7 @@ onclick="renderIncontinenceTracker()">
 
 <br>
 
-${incontinenceCount}
+${accidentCount}
 
 <br><br>
 

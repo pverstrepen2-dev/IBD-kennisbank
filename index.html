@@ -443,6 +443,104 @@ body{
     margin: 10px 0 20px;
 }
 
+/* =========================================
+   COMPACTE GRAFIEKEN GEZONDHEIDSTIJDLIJN
+   ========================================= */
+
+#timelineContainer .timeline-charts-grid {
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(3, minmax(0, 1fr));
+
+    gap: 15px;
+
+    width: 100%;
+
+    margin-bottom: 25px;
+
+}
+
+#timelineContainer .timeline-chart-card {
+
+    min-width: 0;
+
+    padding: 15px;
+
+    overflow: hidden;
+
+}
+
+#timelineContainer .timeline-chart-card h3 {
+
+    font-size: 16px;
+
+    margin-bottom: 12px;
+
+    color: #1e293b;
+
+}
+
+#timelineContainer .timeline-chart-box {
+
+    position: relative;
+
+    width: 100%;
+
+    height: 220px;
+
+    min-width: 0;
+
+}
+
+#timelineContainer .timeline-chart-box canvas {
+
+    display: block;
+
+    width: 100% !important;
+
+    height: 100% !important;
+
+}
+
+
+/* =========================================
+   TABLETS
+   ========================================= */
+
+@media (max-width: 1100px) {
+
+    #timelineContainer .timeline-charts-grid {
+
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+
+    }
+
+}
+
+
+/* =========================================
+   SMARTPHONES
+   ========================================= */
+
+@media (max-width: 700px) {
+
+    #timelineContainer .timeline-charts-grid {
+
+        grid-template-columns:
+            minmax(0, 1fr);
+
+    }
+
+    #timelineContainer .timeline-chart-box {
+
+        height: 190px;
+
+    }
+
+}
 
 /* =========================================
    MOBIELE GEZONDHEIDSTIJDLIJN
@@ -451,14 +549,22 @@ body{
 @media (max-width: 600px) {
 
     #timelineContainer #healthEnergyChart,
-    #timelineContainer #healthStressChart,
-    #timelineContainer #stoolTrendChart {
+#timelineContainer #healthStressChart,
+#timelineContainer #stoolTrendChart {
 
-        height: 190px !important;
+    display: block;
 
-        max-height: 190px !important;
+    width: 100% !important;
 
-    }
+    max-width: 100%;
+
+    height: 100% !important;
+
+    max-height: 100% !important;
+
+    margin: 0;
+
+}
 }
 
 </style>
@@ -26583,27 +26689,41 @@ async function renderHealthTimeline(){
 
     <div id="timelineContainer">
 
-    <div class="card">
+    <!-- =====================================
+         COMPACTE GEZONDHEIDSGRAFIEKEN
+         ===================================== -->
 
-    <h2>
-    📈 Trends
-    </h2>
+    <div class="timeline-charts-grid">
 
-    <canvas
-    id="healthEnergyChart">
-    </canvas>
+        <div class="card timeline-chart-card">
 
-    <br>
+            <h3>⚡ Energietrend</h3>
 
-    <canvas
-    id="healthStressChart">
-    </canvas>
+            <div class="timeline-chart-box">
+                <canvas id="healthEnergyChart"></canvas>
+            </div>
 
-    <br>
+        </div>
 
-    <canvas
-    id="stoolTrendChart">
-    </canvas>
+        <div class="card timeline-chart-card">
+
+            <h3>😟 Stresstrend</h3>
+
+            <div class="timeline-chart-box">
+                <canvas id="healthStressChart"></canvas>
+            </div>
+
+        </div>
+
+        <div class="card timeline-chart-card">
+
+            <h3>🚽 Bristoltrend</h3>
+
+            <div class="timeline-chart-box">
+                <canvas id="stoolTrendChart"></canvas>
+            </div>
+
+        </div>
 
     </div>
 

@@ -9724,7 +9724,6 @@ let abdominalPainCount = 0;
 let jointPainCount = 0;
 let stressCount = 0;
 let mentalCount = 0;
-let incontinenceCount = 0;
     let bloodCount = 0;
     let calprotectineCount = 0;
     let dashboard = null;
@@ -9799,21 +9798,12 @@ mentalCount =
 
 stressCount =
     healthData.stressEntries?.length || 0;
+           
+bloodCount =
+    healthData.bloodResults?.length || 0;
 
-            bloodCount =
-                healthData.bloodResults?.length || 0;
-
-            urgencyCount =
-    healthData.urgencyEntries?.length || 0;
-
-tenesmusCount =
-    healthData.tenesmusEntries?.length || 0;
-
-incontinenceCount =
-    healthData.incontinenceEntries?.length || 0;
-
-            calprotectineCount =
-                healthData.calprotectineResults?.length || 0;
+calprotectineCount =
+    healthData.calprotectineResults?.length || 0;
         }
 
 dashboard =
@@ -10113,7 +10103,7 @@ een arts of hulpverlener.
         <div
         class="card"
         style="cursor:pointer;"
-        onclick="renderHealthTimelineOverview()"
+        onclick="renderHealthTimelineOverview()">
             <h2>
                 📅 Gezondheidstijdlijn
             </h2>

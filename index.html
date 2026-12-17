@@ -9717,6 +9717,9 @@ async function renderHealthDashboard()
 let urgencyCount = 0;
 let tenesmusCount = 0;
 let accidentCount = 0;
+let stoolAccidentCount = 0;
+let urineAccidentCount = 0;
+let combinedAccidentCount = 0;
 
 let sleepCount = 0;
 let energyCount = 0;
@@ -9762,14 +9765,27 @@ tenesmusCount =
         x => Number(x.tenesmus) > 0
     ).length;
 
-// Ongevallen
-accidentCount =
+// Ongevallen per type
+stoolAccidentCount =
     stools.filter(
-        x =>
-            x.accident === "stool" ||
-            x.accident === "urine" ||
-            x.accident === "both"
+        x => x.accident === "stool"
     ).length;
+
+urineAccidentCount =
+    stools.filter(
+        x => x.accident === "urine"
+    ).length;
+
+combinedAccidentCount =
+    stools.filter(
+        x => x.accident === "both"
+    ).length;
+
+// Totaal aantal geregistreerde ongevallen
+accidentCount =
+    stoolAccidentCount +
+    urineAccidentCount +
+    combinedAccidentCount;
 
 console.log(
     "STOELGANG DASHBOARD",
@@ -10322,23 +10338,63 @@ registraties
 </div>
 
 <div
-class="card"
-style="cursor:pointer;"
-onclick="renderIncontinenceTracker()">
+    class="card"
+    style="cursor:pointer;"
+    onclick="renderIncontinenceTracker()">
 
-<h2>
-💧 Ongevallen
-</h2>
+    <h2>
+        💧 Ongevallen
+    </h2>
 
-<br>
+    <br>
 
-${accidentCount}
+    <div style="
+        font-size:24px;
+        font-weight:bold;
+        color:#2563eb;
+    ">
+        ${accidentCount}
+    </div>
 
-<br><br>
+    registraties
 
-registraties
+    <hr style="
+        margin:15px 0;
+        border:none;
+        border-top:1px solid #ddd;
+    ">
+
+    <div style="
+        display:flex;
+        flex-direction:column;
+        gap:10px;
+    ">
+
+        <div>
+            🚽 Stoelgangverlies:
+            <b>${stoolAccidentCount}</b>
+        </div>
+
+        <div>
+            💦 Urineverlies:
+            <b>${urineAccidentCount}</b>
+        </div>
+
+        <div>
+            ⚠️ Gecombineerd verlies:
+            <b>${combinedAccidentCount}</b>
+        </div>
+
+    </div>
+
+    <br>
+
+    <small style="color:#666;">
+        Klik om ongevallen te beheren
+    </small>
 
 </div>
+
 <div
 class="card"
 style="cursor:pointer;"

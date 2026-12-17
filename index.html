@@ -802,7 +802,7 @@ health.symptoms ??= [];
 
     health.bloodResults ??= [];
     health.exams ??= [];
-    
+
 health.medicalDocuments ??= [];
 health.medicalFindings ??= [];
 health.medicalImportHistory ??= [];
@@ -27319,63 +27319,91 @@ const MedicalDocumentEngine = {
 
     extractFindings(text) {
 
-        const definitions = [
-            {
-                parameter: "CRP",
-                regex: /\bCRP\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*(mg\/L)/i
-            },
-            {
-                parameter: "Ferritine",
-                regex: /\bFerritine\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*(µg\/L|ug\/L|ng\/mL)/i
-            },
-            {
-                parameter: "Hemoglobine",
-                regex: /\bHemoglobine\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*(g\/dL|g\/L|mmol\/L)/i
-            },
-            {
-                parameter: "Calprotectine",
-                regex: /\bCalprotectine\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*(µg\/g|ug\/g|mg\/kg)/i
-            }
-        ];
+    const normalizedText =
+        String(text || "")
+        .normalize("NFKC")
+        .replace(/\u00A0/g, " ")
+        .replace(/[ \t]+/g, " ");
 
-        const findings = [];
+    const definitions = [
 
-        definitions.forEach(definition => {
+        {
+            parameter: "CRP",
+            regex:
+                /\bCRP\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*(mg\s*\/\s*L)\b/i
+        },
 
-            const match =
-                text.match(definition.regex);
+        {
+            parameter: "Ferritine",
+            regex:
+                /\b(?:Ferritine|Ferritin)\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*([μu]g\s*\/\s*L|ng\s*\/\s*mL)\b/i
+        },
 
-            if (!match) return;
+        {
+            parameter: "Hemoglobine",
+            regex:
+                /\b(?:Hemoglobine|Hemoglobin)\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*(g\s*\/\s*dL|g\s*\/\s*L|mmol\s*\/\s*L)\b/i
+        },
 
-            const value =
-                Number(
-                    match[1].replace(",", ".")
-                );
+        {
+            parameter: "Calprotectine",
+            regex:
+                /\b(?:Calprotectine|Calprotectin)\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*([μu]g\s*\/\s*g|mg\s*\/\s*kg)\b/i
+        }
 
-            if (!Number.isFinite(value)) {
-                return;
-            }
+    ];
 
-            findings.push({
+    const findings = [];
 
-                parameter:
-                    definition.parameter,
+    definitions.forEach(definition => {
 
-                value,
+        const match =
+            normalizedText.match(
+                definition.regex
+            );
 
-                unit: match[2],
+        if (!match) {
+            return;
+        }
 
-                referenceMin: null,
-                referenceMax: null,
+        const value =
+            Number(
+                match[1]
+                .replace(",", ".")
+            );
 
-                sourceText: match[0],
+        if (!Number.isFinite(value)) {
+            return;
+        }
 
-                accepted: false
-            });
+        const unit =
+            match[2]
+            .replace(/\s+/g, "")
+            .replace(/μ/g, "µ");
+
+        findings.push({
+
+            parameter:
+                definition.parameter,
+
+            value,
+
+            unit,
+
+            referenceMin: null,
+            referenceMax: null,
+
+            sourceText:
+                match[0],
+
+            accepted: false
+
         });
 
-        return findings;
-    },
+    });
+
+    return findings;
+},
 
     async prepareImport(file) {
 

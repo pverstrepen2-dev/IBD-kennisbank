@@ -26543,40 +26543,331 @@ async function renderHealthTimeline(){
 
 }
 
-function renderTimelineEvent(item){
+/* =====================================================
+   GEDETAILLEERDE GEZONDHEIDSTIJDLIJN
+   ===================================================== */
 
-    const icons = {
+function renderTimelineEvent(item) {
 
-        blood : "🩸",
-        medication : "💊",
-        symptom : "⚠️",
-        sleep : "😴",
-        energy : "⚡",
-        pain : "🤕",
-        stress : "😟"
+    if (!item || typeof item !== "object") {
+        return "";
+    }
+
+    // =========================================
+    // VEILIGE HTML-WEERGAVE
+    // =========================================
+
+    const escapeHtml = value => {
+
+        return String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
 
     };
 
+    // =========================================
+    // PICTOGRAMMEN
+    // =========================================
+
+    const icons = {
+
+        blood: "🩸",
+        calprotectine: "🧪",
+        exam: "🏥",
+
+        medical: "🧪",
+
+        stool: "🚽",
+        exercise: "🏃",
+        medication: "💊",
+
+        symptom: "⚠️",
+
+        sleep: "😴",
+        energy: "⚡",
+
+        pain: "🤕",
+        jointPain: "🦴",
+
+        stress: "😟",
+        insight: "💡"
+
+    };
+
+    // =========================================
+    // KLEUREN PER CATEGORIE
+    // =========================================
+
+    const colors = {
+
+        blood: "#dc2626",
+        calprotectine: "#9333ea",
+        exam: "#0891b2",
+
+        medical: "#7c3aed",
+
+        stool: "#0d9488",
+        exercise: "#16a34a",
+        medication: "#2563eb",
+
+        sleep: "#6366f1",
+        energy: "#eab308",
+
+        pain: "#ea580c",
+        jointPain: "#c2410c",
+
+        stress: "#db2777",
+        insight: "#7c3aed"
+
+    };
+
+    const icon =
+        icons[item.type] || "📌";
+
+    const color =
+        colors[item.type] || "#2563eb";
+
+    // =========================================
+    // DATUM EN TIJD
+    // =========================================
+
+    const date =
+        item.date || "Geen datum";
+
+    const time =
+        item.time || item.source?.time || "";
+
+    let details = "";
+
+    // =========================================
+    // HULPFUNCTIE VOOR DETAILREGELS
+    // =========================================
+
+    const addDetail = (label, value) => {
+
+        if (
+            value === undefined ||
+            value === null ||
+            value === ""
+        ) {
+            return;
+        }
+
+        details += `
+            <div style="margin-top:5px;">
+                <strong>${escapeHtml(label)}:</strong>
+                ${escapeHtml(value)}
+            </div>
+        `;
+
+    };
+
+    // =========================================
+    // STOELGANG
+    // =========================================
+
+    if (item.type === "stool") {
+
+        const source = item.source || {};
+
+        addDetail(
+            "Aantal",
+            source.count ?? null
+        );
+
+        addDetail(
+            "Bristol-score",
+            item.bristol ?? source.bristol
+        );
+
+        addDetail(
+            "Urgentie",
+            item.urgency ?? source.urgency
+        );
+
+        addDetail(
+            "Bloedverlies",
+            source.blood ?? item.blood
+        );
+
+    }
+
+    // =========================================
+    // SPORTACTIVITEITEN
+    // =========================================
+
+    else if (item.type === "exercise") {
+
+        const source = item.source || {};
+
+        addDetail(
+            "Sport",
+            source.sport || item.title
+        );
+
+        const duration =
+            item.duration ?? source.duration;
+
+        if (
+            duration !== null &&
+            duration !== undefined &&
+            duration !== ""
+        ) {
+            addDetail(
+                "Duur",
+                duration + " minuten"
+            );
+        }
+
+        const distance =
+            item.distance ?? source.distance;
+
+        if (
+            distance !== null &&
+            distance !== undefined &&
+            distance !== ""
+        ) {
+            addDetail(
+                "Afstand",
+                distance + " km"
+            );
+        }
+
+    }
+
+    // =========================================
+    // MEDICATIE
+    // =========================================
+
+    else if (item.type === "medication") {
+
+        const source = item.source || {};
+
+        addDetail(
+            "Medicatie",
+            source.medication || item.title
+        );
+
+        addDetail(
+            "Dosis",
+            item.dose ?? source.dose
+        );
+
+        addDetail(
+            "Status",
+            item.status ?? source.status
+        );
+
+    }
+
+    // =========================================
+    // MEDISCHE MEETWAARDEN
+    // =========================================
+
+    else if (item.type === "medical") {
+
+        const source = item.source || {};
+
+        addDetail(
+            "Parameter",
+            item.parameter || source.parameter
+        );
+
+        const value =
+            item.value ?? source.value;
+
+        const unit =
+            item.unit || source.unit || "";
+
+        if (
+            value !== null &&
+            value !== undefined &&
+            value !== ""
+        ) {
+            addDetail(
+                "Meetwaarde",
+                String(value) +
+                (unit ? " " + unit : "")
+            );
+        }
+
+        addDetail(
+            "Onderzoeksdatum",
+            item.date
+        );
+
+    }
+
+    // =========================================
+    // ALGEMENE WEERGAVE
+    // =========================================
+
     return `
 
-    <div class="card"
-         style="
-         margin-bottom:10px;
-         border-left:5px solid #2563eb;
-         ">
+        <div
+            class="card"
+            style="
+                margin-bottom:10px;
+                border-left:5px solid ${color};
+                padding:15px;
+                border-radius:8px;
+            "
+        >
 
-        <strong>
+            <div
+                style="
+                    font-size:16px;
+                    font-weight:600;
+                    margin-bottom:8px;
+                "
+            >
 
-        ${icons[item.type] || "📌"}
-        ${item.title}
+                ${icon}
+                ${escapeHtml(item.title || "Gebeurtenis")}
 
-        </strong>
+            </div>
 
-        <br>
+            <div
+                style="
+                    color:#64748b;
+                    font-size:13px;
+                    margin-bottom:8px;
+                "
+            >
 
-        📅 ${item.date}
+                📅 ${escapeHtml(date)}
 
-    </div>
+                ${
+                    time
+                    ? " 🕒 " + escapeHtml(time)
+                    : ""
+                }
+
+            </div>
+
+            ${
+                details
+                ? `
+                    <div
+                        style="
+                            padding-top:8px;
+                            border-top:1px solid #e2e8f0;
+                            font-size:14px;
+                            line-height:1.6;
+                        "
+                    >
+
+                        ${details}
+
+                    </div>
+                `
+                : ""
+            }
+
+        </div>
 
     `;
 

@@ -11651,6 +11651,18 @@ else if(
     const entries =
         health?.stoolEntries || [];
 
+    // Oude BowelAnalytics-grafieken opruimen
+if (
+    typeof BowelAnalytics !== "undefined" &&
+    Array.isArray(BowelAnalytics.charts)
+) {
+    BowelAnalytics.charts.forEach(chart => {
+        if (chart) chart.destroy();
+    });
+
+    BowelAnalytics.charts = [];
+}
+
     document.getElementById(
         "ccvContent"
     ).innerHTML = `

@@ -11203,67 +11203,87 @@ const BowelAnalytics = {
 
         const details = [
 
-            [
-                "🚽 Stoelgangen",
-                item.stools
-            ],
+    [
+        "🚽 Stoelgangen",
+        item.stools
+    ],
 
-            [
-                "📝 Registraties",
-                item.registrations
-            ],
+    [
+        "📝 Registraties",
+        item.registrations
+    ],
 
-            [
-                "🚨 Urgentie",
-                item.urgency
-            ],
+    [
+        "🚨 Urgentie",
+        item.urgency
+    ],
 
-            [
-                "⚠️ Valse aandrang",
-                item.tenesmus
-            ],
+    [
+        "⚠️ Valse aandrang",
+        item.tenesmus
+    ],
 
-            [
-                "💧 Ongevallen",
-                item.accidents
-            ],
+    [
+        "💧 Ongevallen",
+        item.accidents
+    ],
 
-            [
-                "💨 Windverlies",
-                item.gas
-            ],
+    [
+        "💨 Windverlies",
+        item.gas
+    ],
 
-            [
-                "💧 Slijmverlies",
-                item.mucus
-            ],
+    [
+        "💧 Slijmverlies",
+        item.mucus
+    ],
 
-            [
-                "🚽 Stoelgangverlies",
-                item.stool
-            ],
+    [
+        "🚽 Stoelgangverlies",
+        item.stool
+    ],
 
-            [
-                "🌙 Nachtelijk verlies",
-                item.night
-            ],
+    // =====================================
+    // NIEUW: VERLIES TIJDENS PLASSEN
+    // =====================================
 
-            [
-                "📅 Geregistreerde dagen",
-                item.registeredDays
-            ],
+    [
+        "🚻 Verlies tijdens het plassen",
+        item.duringUrination ?? 0
+    ],
 
-            [
-                "🟢 Dagen zonder incident",
-                item.safeDays
-            ],
+    // =====================================
+    // NIEUW: ANDER STOELGANGVERLIES
+    // =====================================
 
-            [
-                "🟢 Incidentvrij percentage",
-                item.toiletFreedom + "%"
-            ]
+    [
+        "⚠️ Ander stoelgangverlies",
+        item.otherStoolLoss ?? 0
+    ],
 
-        ];
+    [
+        "🌙 Nachtelijk verlies",
+        item.night
+    ],
+
+    [
+        "📅 Geregistreerde dagen",
+        item.registeredDays
+    ],
+
+    [
+        "🟢 Dagen zonder incident",
+        item.safeDays
+    ],
+
+    [
+        "🟢 Incidentvrij percentage",
+        item.toiletFreedom == null
+            ? "Onbekend"
+            : item.toiletFreedom + "%"
+    ]
+
+];
 
         details.forEach(([label, value]) => {
 

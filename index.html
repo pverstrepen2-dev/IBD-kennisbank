@@ -12436,10 +12436,40 @@ entries.map(entry=>`
 
 <div
 style="
-padding:10px;
-border-bottom:1px solid #ddd;
+    padding:12px;
+    border-bottom:1px solid #ddd;
+    margin-bottom:8px;
 "
 >
+
+<div
+style="
+    font-weight:700;
+    margin-bottom:8px;
+    color:#1e293b;
+"
+>
+
+${
+    entry.eventType === "normal"
+        ? "🚽 Gewone stoelgang"
+
+    : entry.eventType === "duringUrination"
+        ? "🚻 Stoelgangverlies tijdens het plassen"
+
+    : entry.eventType === "accidentalLoss"
+        ? "💧 Ongewild stoelgangverlies"
+
+    : entry.eventType === "urgencyOnly"
+        ? "🚨 Aandrang zonder stoelgang"
+
+    : entry.eventType === "mucusOnly"
+        ? "💧 Enkel slijmverlies"
+
+    : "📋 Bestaande registratie"
+}
+
+</div>
 
 📅 ${entry.date}
 

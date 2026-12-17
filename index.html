@@ -27355,44 +27355,6 @@ ${
         )
         .join("")
 }
-<hr>
-
-
-<h3>
-📈 Wat verandert?
-</h3>
-
-${
-    HealthInsightEngine
-    .buildTrendInsights()
-    .map(
-        item => `
-        <div
-        style="
-        padding:8px 0;
-        ">
-            ${item}
-        </div>
-        `
-    )
-    .join("")
-}
-<h3>
-🔗 Mogelijke verbanden
-</h3>
-
-${
-    HealthInsightEngine
-    .buildCorrelationInsights()
-    .map(
-        item => `
-        <div>
-            ${item}
-        </div>
-        `
-    )
-    .join("")
-}
 
         <hr>
 
@@ -27423,27 +27385,33 @@ ${
 
         `;
 
-    // =====================================
+       // =====================================
     // GRAFIEKEN ALLEEN WAAR NODIG
     // =====================================
 
     if (renderCharts) {
 
+        // Energiegrafiek
         if (
             typeof drawEnergyTrendChart === "function"
         ) {
             drawEnergyTrendChart();
         }
 
-if (typeof drawStressChart === "function") {
-    drawStressChart("healthStressChart");
-}
+        // Stressgrafiek
+        if (
+            typeof drawStressChart === "function"
+        ) {
+            drawStressChart("healthStressChart");
+        }
 
-if (
-    typeof drawStoolTrendChart === "function"
-) {
-    drawStoolTrendChart();
-    }
+        // Stoelganggrafiek
+        if (
+            typeof drawStoolTrendChart === "function"
+        ) {
+            drawStoolTrendChart();
+        }
+
     }
 
 }

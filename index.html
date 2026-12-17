@@ -11916,6 +11916,46 @@ margin-bottom:10px;
 "
 >
 
+<!-- =====================================
+     TYPE STOELGANGGEBEURTENIS
+     ===================================== -->
+
+<label>
+    🚽 Wat gebeurde er?
+</label>
+
+<select
+    id="stoolEventType"
+    onchange="updateStoolEventFields()"
+    style="
+        width:100%;
+        padding:10px;
+        margin-bottom:10px;
+    "
+>
+
+    <option value="normal">
+        Gewone stoelgang
+    </option>
+
+    <option value="accidentalLoss">
+        Ongewild stoelgangverlies
+    </option>
+
+    <option value="duringUrination">
+        Stoelgangverlies tijdens het plassen
+    </option>
+
+    <option value="urgencyOnly">
+        Aandrang zonder stoelgang
+    </option>
+
+    <option value="mucusOnly">
+        Enkel slijmverlies
+    </option>
+
+</select>
+
 <label>
 
 🚽 Aantal stoelgangen
@@ -12904,113 +12944,276 @@ function renderYearReport()
     `;
 }
 
-async function saveStoolEntry()
-{
-    if(
-        !DatabaseService.cache
-        .healthData
-    )
-    {
-        DatabaseService.cache
-        .healthData = {};
+// =========================================
+// STOELGANG: GEBEURTENISTYPE
+// =========================================
+
+function updateStoolEventFields() {
+
+    const eventType =
+        document.getElementById(
+            "stoolEventType"
+        )?.value || "normal";
+
+    const count =
+        document.getElementById(
+            "stoolCount"
+        );
+
+    const accident =
+        document.getElementById(
+            "stoolAccident"
+        );
+
+    const accidentAmount =
+        document.getElementById(
+            "stoolAccidentAmount"
+        );
+
+    const lossTypes = [
+        "accidentalLoss",
+        "duringUrination"
+    ];
+
+    const isLoss =
+        lossTypes.includes(eventType);
+
+    if (count) {
+
+        if (eventType !== "normal") {
+
+            count.min = "0";
+            count.value = "0";
+
+        } else {
+
+            count.min = "1";
+
+            if (Number(count.value) < 1) {
+                count.value = "1";
+            }
+
+        }
+
     }
 
-    if(
-        !DatabaseService.cache
-        .healthData
-        .stoolEntries
-    )
-    {
-        DatabaseService.cache
-        .healthData
-        .stoolEntries = [];
+    if (accident) {
+
+        if (isLoss) {
+            accident.value = "stool";
+        }
+
+        if (eventType === "normal") {
+            accident.value = "none";
+        }
+
+        if (eventType === "mucusOnly") {
+            accident.value = "mucus";
+        }
+
+        if (eventType === "urgencyOnly") {
+            accident.value = "none";
+        }
+
     }
 
-    DatabaseService.cache
-    .healthData
-    .stoolEntries
-    .unshift({
+    if (accidentAmount) {
 
-        id:Date.now(),
+        if (isLoss) {
 
-        date:
-            document.getElementById(
-                "stoolDate"
-            ).value,
+            if (accidentAmount.value === "0") {
+                accidentAmount.value = "1";
+            }
 
-        time:
-            document.getElementById(
-                "stoolTime"
-            ).value,
+        } else {
 
-        count:
-            parseInt(
-                document.getElementById(
-                    "stoolCount"
-                ).value
-            ),
+            accidentAmount.value = "0";
 
-        bristol:
-            parseInt(
-                document.getElementById(
-                    "stoolBristol"
-                ).value
-            ),
+        }
 
-        blood:
-            document.getElementById(
-                "stoolBlood"
-            ).value,
+    }
 
-        urgency:
-            document.getElementById(
-                "stoolUrgency"
-            ).value,
+}
 
-        tenesmus :
-document.getElementById(
-    "stoolTenesmus"
-).value,
+// =========================================
+// STOELGANGREGISTRATIE OPSLAAN
+// =========================================
 
-urgencyOutcome :
-document.getElementById(
-    "stoolUrgencyOutcome"
-).value,
+async function saveStoolEntry() {
 
-accident :
-document.getElementById(
-    "stoolAccident"
-).value,
+    const getValue = id =>
+        document.getElementById(id)?.value ?? "";
 
-accidentAmount :
-document.getElementById(
-    "stoolAccidentAmount"
-).value,
+    const eventType =
+        getValue("stoolEventType") || "normal";
 
-context :
-document.getElementById(
-    "stoolContext"
-).value,
+    const allowedTypes = [
+        "normal",
+        "accidentalLoss",
+        "duringUrination",
+        "urgencyOnly",
+        "mucusOnly"
+    ];
 
-        night:
-            document.getElementById(
-                "stoolNight"
-            ).value,
+    if (!allowedTypes.includes(eventType)) {
+        alert("Ongeldig gebeurtenistype.");
+        return;
+    }
 
-        notes:
-            document.getElementById(
-                "stoolNotes"
-            ).value,
+    const date = getValue("stoolDate");
+    const time = getValue("stoolTime");
 
-        created:
-            new Date()
-            .toISOString()
+    if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !Number.isFinite(
+            new Date(date + "T12:00:00").getTime()
+        )
+    ) {
+        alert("Vul een geldige datum in.");
+        return;
+    }
 
-    });
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+        alert("Vul een geldig tijdstip in.");
+        return;
+    }
 
-    await DatabaseService.save();
+    const count =
+        Number(getValue("stoolCount"));
+
+    const isNormal =
+        eventType === "normal";
+
+    if (
+        !Number.isInteger(count) ||
+        count < (isNormal ? 1 : 0)
+    ) {
+        alert("Controleer het aantal stoelgangen.");
+        return;
+    }
+
+    const bristol =
+        Number(getValue("stoolBristol"));
+
+    if (
+        !Number.isInteger(bristol) ||
+        bristol < 1 ||
+        bristol > 7
+    ) {
+        alert("Selecteer een geldige Bristol-score.");
+        return;
+    }
+
+    const isLoss = [
+        "accidentalLoss",
+        "duringUrination"
+    ].includes(eventType);
+
+    const accident =
+        isLoss
+            ? "stool"
+            : eventType === "mucusOnly"
+                ? "mucus"
+                : eventType === "urgencyOnly"
+                    ? "none"
+                    : getValue("stoolAccident");
+
+    const accidentAmount =
+        Number(getValue("stoolAccidentAmount"));
+
+    if (
+        !Number.isInteger(accidentAmount) ||
+        accidentAmount < 0 ||
+        accidentAmount > 3 ||
+        (isLoss && accidentAmount === 0)
+    ) {
+        alert("Controleer de hoeveelheid verlies.");
+        return;
+    }
+
+    if (!DatabaseService.cache) {
+        alert("De database is nog niet geladen.");
+        return;
+    }
+
+    DatabaseService.cache.healthData ||= {};
+
+    const health =
+        DatabaseService.cache.healthData;
+
+    health.stoolEntries ||= [];
+
+    const entry = {
+
+        id: Date.now(),
+
+        eventType: eventType,
+
+        date: date,
+
+        time: time,
+
+        count: isNormal ? count : 0,
+
+        bristol: bristol,
+
+        blood: getValue("stoolBlood"),
+
+        urgency: getValue("stoolUrgency"),
+
+        tenesmus: getValue("stoolTenesmus"),
+
+        urgencyOutcome:
+            getValue("stoolUrgencyOutcome"),
+
+        accident: accident,
+
+        accidentAmount:
+            String(isLoss ? accidentAmount :
+                (eventType === "normal"
+                    ? accidentAmount
+                    : 0)),
+
+        context: getValue("stoolContext"),
+
+        night: getValue("stoolNight"),
+
+        notes: getValue("stoolNotes"),
+
+        created: new Date().toISOString()
+
+    };
+
+    health.stoolEntries.unshift(entry);
+
+    try {
+
+        await DatabaseService.save();
+
+    } catch (error) {
+
+        console.error(
+            "Fout bij opslaan stoelgang:",
+            error
+        );
+
+        const index =
+            health.stoolEntries.indexOf(entry);
+
+        if (index !== -1) {
+            health.stoolEntries.splice(index, 1);
+        }
+
+        alert(
+            "Opslaan mislukt. Controleer de databaseverbinding."
+        );
+
+        return;
+
+    }
 
     renderStoolTracker();
+
 }
 
 function renderStoolDashboard(){

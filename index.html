@@ -387,35 +387,78 @@ body{
 
     }
 
+       /* =====================================
+       PRINT: KAARTEN
+       ===================================== */
+
     .card {
-
-        margin-bottom:15px !important;
-
-        border:1px solid #ccc !important;
-
-        box-shadow:none !important;
-
-        break-inside:avoid;
-
-        page-break-inside:avoid;
-
+        margin-bottom: 15px !important;
+        border: 1px solid #ccc !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
     }
 
-.dashboard-impact-container{
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    width:100%;
+} /* EINDE @media print */
+
+
+/* =========================================
+   DASHBOARD IMPACT AFBEELDING
+   ========================================= */
+
+.dashboard-impact-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
 }
 
-.dashboard-impact-image{
-    width:70%;
-    max-width:850px;
-    height:auto;
-    display:block;
-    margin:0 auto;
+.dashboard-impact-image {
+    width: 70%;
+    max-width: 850px;
+    height: auto;
+    display: block;
+    margin: 0 auto;
 }
 
+
+/* =========================================
+   GEZONDHEIDSTIJDLIJN GRAFIEKEN
+   ========================================= */
+
+#timelineContainer #healthEnergyChart,
+#timelineContainer #healthStressChart,
+#timelineContainer #stoolTrendChart {
+
+    display: block;
+
+    width: 100% !important;
+
+    max-width: 100%;
+
+    height: 220px !important;
+
+    max-height: 220px !important;
+
+    margin: 10px 0 20px;
+}
+
+
+/* =========================================
+   MOBIELE GEZONDHEIDSTIJDLIJN
+   ========================================= */
+
+@media (max-width: 600px) {
+
+    #timelineContainer #healthEnergyChart,
+    #timelineContainer #healthStressChart,
+    #timelineContainer #stoolTrendChart {
+
+        height: 190px !important;
+
+        max-height: 190px !important;
+
+    }
 }
 
 </style>
@@ -26248,6 +26291,18 @@ allEvents.forEach(entry =>
 
     <br><br>
 
+<!-- =====================================
+     GEZAMENLIJK GEZONDHEIDSDASHBOARD
+     ===================================== -->
+
+<div
+    id="overviewHealthSummary"
+    style="
+        width:100%;
+        margin-bottom:20px;
+    "
+></div>
+
     <div class="card">
 
         <h2>
@@ -26468,10 +26523,20 @@ ${
 
             </details>
             `;
-        }).join("")
+                }).join("")
     }
 
     `;
+
+    // =====================================
+    // DASHBOARD IN GEZONDHEIDSOVERZICHT
+    // =====================================
+
+    renderTimelineSummary(
+        "overviewHealthSummary",
+        false
+    );
+
 }
 
 async function renderHealthTimeline(){
@@ -26873,7 +26938,10 @@ function renderTimelineEvent(item) {
 
 }
 
-function renderTimelineSummary(){
+function renderTimelineSummary(
+    targetId = "timelineSummary",
+    renderCharts = true
+){
 
     const snapshot =
         HealthAIEngine
@@ -26928,9 +26996,18 @@ if(snapshot.stool == null)
             "#F44336";
     }
 
-    document.getElementById(
-        "timelineSummary"
-    ).innerHTML = `
+    const container =
+    document.getElementById(targetId);
+
+if (!container) {
+    console.warn(
+        "Dashboardcontainer ontbreekt:",
+        targetId
+    );
+    return;
+}
+
+container.innerHTML = `
 
     <div class="card"
          style="
@@ -27211,11 +27288,28 @@ ${
 
     </div>
 
-    `;
+        `;
 
-    drawEnergyTrendChart();
+    // =====================================
+    // GRAFIEKEN ALLEEN WAAR NODIG
+    // =====================================
 
-drawStoolTrendChart();
+    if (renderCharts) {
+
+        if (
+            typeof drawEnergyTrendChart === "function"
+        ) {
+            drawEnergyTrendChart();
+        }
+
+        if (
+            typeof drawStoolTrendChart === "function"
+        ) {
+            drawStoolTrendChart();
+        }
+
+    }
+
 }
 
 function renderHealthScoreSettings()

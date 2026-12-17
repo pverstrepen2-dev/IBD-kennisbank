@@ -10719,6 +10719,225 @@ async function markMedicationReminderTaken(
     renderHealthDashboard();
 }
 
+const BowelAnalytics = {
+
+    charts: [],
+
+    getEntries() {
+        return (
+            DatabaseService.cache
+            ?.healthData
+            ?.stoolEntries || []
+        ).filter(x => x.date);
+    },
+
+    getMonthlyData() {
+
+        const entries = this.getEntries();
+        const grouped = {};
+
+        entries.forEach(entry => {
+
+            const month =
+                String(entry.date).slice(0, 7);
+
+            if (!/^\d{4}-\d{2}$/.test(month)) {
+                return;
+            }
+
+            if (!grouped[month]) {
+                grouped[month] = {
+                    month,
+
+                    registrations: 0,
+                    stools: 0,
+
+                    urgency: 0,
+                    urgency1: 0,
+                    urgency2: 0,
+                    urgency3: 0,
+                    urgency4: 0,
+
+                    tenesmus: 0,
+
+                    accidents: 0,
+                    gas: 0,
+                    mucus: 0,
+                    stool: 0,
+                    night: 0,
+
+                    days: {}
+                };
+            }
+
+            const item = grouped[month];
+
+            const urgency =
+                Number(entry.urgency) || 0;
+
+            const tenesmus =
+                Number(entry.tenesmus) || 0;
+
+            const accident =
+                String(entry.accident || "none")
+                .toLowerCase();
+
+            const hasAccident =
+                ["gas", "mucus", "stool", "night"]
+                .includes(accident);
+
+            item.registrations++;
+
+            item.stools += Math.max(
+                0,
+                Number(entry.count) || 0
+            );
+
+            if (urgency > 0) item.urgency++;
+
+            if (urgency === 1) item.urgency1++;
+            if (urgency === 2) item.urgency2++;
+            if (urgency === 3) item.urgency3++;
+            if (urgency === 4) item.urgency4++;
+
+            if (tenesmus > 0) item.tenesmus++;
+
+            if (hasAccident) item.accidents++;
+
+            if (accident === "gas") item.gas++;
+            if (accident === "mucus") item.mucus++;
+            if (accident === "stool") item.stool++;
+            if (accident === "night") item.night++;
+
+            const day =
+                String(entry.date).slice(0, 10);
+
+            const hasIncident =
+                urgency > 0 ||
+                tenesmus > 0 ||
+                hasAccident;
+
+            item.days[day] =
+                Boolean(item.days[day]) ||
+                hasIncident;
+        });
+
+        return Object.values(grouped)
+            .sort((a, b) =>
+                a.month.localeCompare(b.month)
+            )
+            .map(item => {
+
+                const registeredDays =
+                    Object.keys(item.days).length;
+
+                const safeDays =
+                    Object.values(item.days)
+                    .filter(value => !value)
+                    .length;
+
+                return {
+                    ...item,
+
+                    registeredDays,
+                    safeDays,
+
+                    toiletFreedom:
+                        registeredDays
+                            ? Math.round(
+                                safeDays /
+                                registeredDays * 100
+                            )
+                            : null
+                };
+            });
+    },
+
+    render(containerId = "bowelAnalytics") {
+
+        const container =
+            document.getElementById(containerId);
+
+        if (!container) return;
+
+        const data = this.getMonthlyData();
+
+        // Voorlopig tonen we de maandelijkse
+        // tellers. De grafieken koppelen we
+        // in de volgende stap.
+
+        container.replaceChildren();
+
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const heading = document.createElement("h2");
+        heading.textContent =
+            "📅 Maandelijkse stoelganganalyse";
+
+        card.appendChild(heading);
+
+        if (!data.length) {
+            const empty = document.createElement("p");
+            empty.textContent =
+                "Nog geen registraties beschikbaar.";
+
+            card.appendChild(empty);
+        }
+
+        [...data].reverse().forEach(item => {
+
+            const section =
+                document.createElement("div");
+
+            section.style.cssText = `
+                padding:12px;
+                margin:10px 0;
+                background:#f8fafc;
+                border-radius:8px;
+                border-left:4px solid #2563eb;
+            `;
+
+            const title =
+                document.createElement("h3");
+
+            title.textContent = item.month;
+
+            section.appendChild(title);
+
+            const details = [
+                ["🚽 Stoelgangen", item.stools],
+                ["🚨 Urgentie", item.urgency],
+                ["⚠️ Valse aandrang", item.tenesmus],
+                ["💧 Ongevallen", item.accidents],
+                ["Windverlies", item.gas],
+                ["Slijmverlies", item.mucus],
+                ["Stoelgangverlies", item.stool],
+                ["Nachtelijk verlies", item.night],
+                [
+                    "🟢 Geregistreerde dagen zonder incident",
+                    item.toiletFreedom + "%"
+                ]
+            ];
+
+            details.forEach(([label, value]) => {
+                const row =
+                    document.createElement("p");
+
+                row.textContent =
+                    label + ": " + value;
+
+                section.appendChild(row);
+            });
+
+            card.appendChild(section);
+        });
+
+        container.appendChild(card);
+    }
+
+};
+
 function renderStoolTracker()
 {
 
@@ -11172,7 +11391,17 @@ margin-top:15px;
 </div>
 
 <br>
+<!-- STOELGANG ANALYSE -->
 
+<div
+    id="bowelAnalytics"
+    style="
+        margin-top:20px;
+        margin-bottom:25px;
+    ">
+</div>
+
+<br>
 <div class="card">
 
 <h2>
@@ -11271,9 +11500,22 @@ Nog geen registraties.
 
 </div>
 
-`;
+    `;
 
-renderStoolDashboard();
+    renderStoolDashboard();
+
+    // Nieuwe maandelijkse stoelganganalyse
+    if (
+        typeof BowelAnalytics !== "undefined"
+    ) {
+        BowelAnalytics.render(
+            "bowelAnalytics"
+        );
+    } else {
+        console.warn(
+            "BowelAnalytics is nog niet geladen."
+        );
+    }
 
 }
 

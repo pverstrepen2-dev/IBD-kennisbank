@@ -25917,29 +25917,45 @@ function renderHealthTimelineOverview()
         ?.healthData || {};
 
     const allEvents = [];
-    const medicalTimelineEvents =
+    
+    // =====================================
+// MEDISCHE MEETWAARDEN VOOR TIJDLIJN
+// =====================================
+
+const medicalTimelineEvents =
     (health.medicalFindings || [])
-    .filter(x =>
-        x.status === "verified" &&
-        x.examinationDate
+    .filter(item =>
+
+        item.status === "verified" &&
+
+        item.examinationDate &&
+
+        Number.isFinite(
+            Number(item.value)
+        )
     )
-    .map(x => ({
+    .map(item => ({
 
-        id: x.id,
+        id: item.id,
 
-        date: x.examinationDate,
+        date: item.examinationDate,
 
         type: "medical",
 
         title:
-            x.parameter +
+            item.parameter +
             ": " +
-            x.value +
+            item.value +
             " " +
-            x.unit,
+            item.unit,
 
-        documentId: x.documentId
+        parameter: item.parameter,
 
+        value: item.value,
+
+        unit: item.unit,
+
+        documentId: item.documentId
     }));
 
     [
@@ -26062,6 +26078,11 @@ allEvents.forEach(entry =>
         items
     );
 
+    const medicalItems =
+    items.filter(
+        item =>
+            item.type === "medical"
+    );
             return `
             <details
             style="
@@ -26128,6 +26149,57 @@ ${
 }
 
 </div>
+
+${
+    medicalItems.length
+    ?
+    `
+    <div
+        style="
+            background:#eff6ff;
+            border-left:4px solid #2563eb;
+            padding:12px;
+            margin-bottom:15px;
+            border-radius:8px;
+        ">
+
+        <h3>
+            🩺 Medische onderzoeksresultaten
+        </h3>
+
+        ${
+            medicalItems.map(item => `
+
+                <div
+                    style="
+                        padding:8px;
+                        border-bottom:
+                            1px solid #dbeafe;
+                    ">
+
+                    📅 ${item.date}
+
+                    <br>
+
+                    <b>
+                        ${item.parameter}
+                    </b>
+
+                    <br>
+
+                    ${item.value}
+                    ${item.unit}
+
+                </div>
+
+            `).join("")
+        }
+
+    </div>
+    `
+    :
+    ""
+}
 
 <br>
 
@@ -27601,8 +27673,304 @@ findingExists(finding, examinationDate) {
     }
 };
 
+function getVerifiedMedicalFindings(parameter)
+{
+    const findings =
+        DatabaseService.cache
+        ?.healthData
+        ?.medicalFindings || [];
+
+    return findings
+        .filter(item => {
+
+            if (item.status !== "verified") {
+                return false;
+            }
+
+            if (item.parameter !== parameter) {
+                return false;
+            }
+
+            if (!item.examinationDate) {
+                return false;
+            }
+
+            const value = Number(item.value);
+
+            if (!Number.isFinite(value)) {
+                return false;
+            }
+
+            return true;
+        })
+        .slice()
+        .sort((a, b) => {
+
+            return String(a.examinationDate)
+                .localeCompare(
+                    String(b.examinationDate)
+                );
+        });
+}
+
+// =====================================
+// MEDISCHE GRAFIEKEN V1
+// =====================================
+
+const MedicalTrendCharts = {
+
+    charts: {},
+
+    definitions: [
+
+        {
+            parameter: "CRP",
+            canvasId: "medicalCRPChart",
+            color: "#dc2626"
+        },
+
+        {
+            parameter: "Ferritine",
+            canvasId: "medicalFerritineChart",
+            color: "#2563eb"
+        },
+
+        {
+            parameter: "Hemoglobine",
+            canvasId: "medicalHemoglobineChart",
+            color: "#16a34a"
+        },
+
+        {
+            parameter: "Calprotectine",
+            canvasId: "medicalCalprotectineChart",
+            color: "#9333ea"
+        }
+
+    ],
+
+    destroyAll()
+    {
+        Object.values(this.charts)
+            .forEach(chart => {
+
+                if (chart) {
+                    chart.destroy();
+                }
+            });
+
+        this.charts = {};
+    },
+
+    draw(definition)
+    {
+        const canvas =
+            document.getElementById(
+                definition.canvasId
+            );
+
+        if (!canvas) {
+            return;
+        }
+
+        if (this.charts[definition.canvasId]) {
+
+            this.charts[
+                definition.canvasId
+            ].destroy();
+
+            delete this.charts[
+                definition.canvasId
+            ];
+        }
+
+        const findings =
+            getVerifiedMedicalFindings(
+                definition.parameter
+            );
+
+        const container =
+            canvas.parentElement;
+
+        const message =
+            container.querySelector(
+                ".medical-chart-message"
+            );
+
+        if (!findings.length) {
+
+            if (message) {
+                message.textContent =
+                    "Nog geen goedgekeurde meetwaarden beschikbaar.";
+            }
+
+            return;
+        }
+
+        // Vermijd het combineren van
+        // verschillende meeteenheden.
+        const unit =
+            String(findings[0].unit || "")
+            .trim();
+
+        const compatible =
+            findings.filter(item =>
+                String(item.unit || "").trim() === unit
+            );
+
+        const excluded =
+            findings.length - compatible.length;
+
+        if (message) {
+
+            message.textContent =
+                excluded > 0
+                ?
+                excluded +
+                " meting(en) met een andere eenheid " +
+                "niet weergegeven."
+                :
+                compatible.length === 1
+                ?
+                "Eén meetwaarde beschikbaar. " +
+                "Een trend ontstaat vanaf meerdere metingen."
+                :
+                "";
+        }
+
+        const labels =
+            compatible.map(item =>
+                item.examinationDate
+            );
+
+        const values =
+            compatible.map(item =>
+                Number(item.value)
+            );
+
+        const chart =
+            new Chart(canvas, {
+
+                type: "line",
+
+                data: {
+
+                    labels,
+
+                    datasets: [
+
+                        {
+                            label:
+                                definition.parameter +
+                                (unit ? " (" + unit + ")" : ""),
+
+                            data: values,
+
+                            borderColor:
+                                definition.color,
+
+                            backgroundColor:
+                                definition.color,
+
+                            borderWidth: 2,
+
+                            pointRadius: 5,
+
+                            pointHoverRadius: 7,
+
+                            tension: 0.3,
+
+                            fill: false,
+
+                            spanGaps: false
+                        }
+
+                    ]
+                },
+
+                options: {
+
+                    responsive: true,
+
+                    maintainAspectRatio: false,
+
+                    interaction: {
+                        intersect: false,
+                        mode: "index"
+                    },
+
+                    plugins: {
+
+                        legend: {
+                            display: true,
+                            position: "bottom"
+                        },
+
+                        tooltip: {
+                            callbacks: {
+
+                                label: context => {
+                                    return (
+                                        definition.parameter +
+                                        ": " +
+                                        context.parsed.y +
+                                        (unit ? " " + unit : "")
+                                    );
+                                }
+                            }
+                        }
+                    },
+
+                    scales: {
+
+                        x: {
+                            title: {
+                                display: true,
+                                text: "Onderzoeksdatum"
+                            }
+                        },
+
+                        y: {
+                            beginAtZero: true,
+
+                            title: {
+                                display: true,
+                                text: unit || "Meetwaarde"
+                            }
+                        }
+                    }
+                }
+            });
+
+        this.charts[
+            definition.canvasId
+        ] = chart;
+    },
+
+    renderAll()
+    {
+        if (typeof Chart === "undefined") {
+
+            console.error(
+                "Chart.js is niet geladen."
+            );
+
+            return;
+        }
+
+        this.definitions.forEach(
+            definition => {
+
+                this.draw(definition);
+            }
+        );
+    }
+};
+
 function renderMedicalDocumentImport()
 {
+    MedicalTrendCharts.destroyAll();
+
     document.getElementById(
         "ccvContent"
     ).innerHTML = `
@@ -27651,6 +28019,110 @@ function renderMedicalDocumentImport()
             style="margin-top:20px;">
         </div>
 
+        <br><br>
+
+<div class="card">
+
+    <h2>
+        📊 Medische meetwaarden
+    </h2>
+
+    <p>
+        Evolutie van goedgekeurde onderzoeksresultaten.
+    </p>
+
+</div>
+
+<div
+    style="
+        display:grid;
+        grid-template-columns:
+            repeat(
+                auto-fit,
+                minmax(min(100%,320px),1fr)
+            );
+        gap:15px;
+        margin-top:15px;
+    ">
+
+    <div class="card">
+
+        <h3>
+            🩸 CRP
+        </h3>
+
+        <div style="
+            position:relative;
+            height:280px;
+        ">
+
+            <canvas id="medicalCRPChart"></canvas>
+
+            <p class="medical-chart-message"></p>
+
+        </div>
+
+    </div>
+
+    <div class="card">
+
+        <h3>
+            🧪 Ferritine
+        </h3>
+
+        <div style="
+            position:relative;
+            height:280px;
+        ">
+
+            <canvas id="medicalFerritineChart"></canvas>
+
+            <p class="medical-chart-message"></p>
+
+        </div>
+
+    </div>
+
+    <div class="card">
+
+        <h3>
+            🩸 Hemoglobine
+        </h3>
+
+        <div style="
+            position:relative;
+            height:280px;
+        ">
+
+            <canvas id="medicalHemoglobineChart"></canvas>
+
+            <p class="medical-chart-message"></p>
+
+        </div>
+
+    </div>
+
+    <div class="card">
+
+        <h3>
+            🧫 Calprotectine
+        </h3>
+
+        <div style="
+            position:relative;
+            height:280px;
+        ">
+
+            <canvas id="medicalCalprotectineChart"></canvas>
+
+            <p class="medical-chart-message"></p>
+
+        </div>
+
+    </div>
+
+</div>
+
         <div class="card"
      style="margin-top:20px;">
 
@@ -27666,10 +28138,9 @@ function renderMedicalDocumentImport()
     </div>
 
 </div>
+    `;
 
-        `;
-
-    renderMedicalTrendChart();
+    MedicalTrendCharts.renderAll();
 }
 
 async function analyzeMedicalDocument()

@@ -16948,7 +16948,7 @@ setTimeout(
 
 }
 
-function drawStressChart()
+function drawStressChart(canvasId = "stressChart")
 {
     if(typeof Chart === "undefined"){
         console.warn(
@@ -16963,9 +16963,7 @@ function drawStressChart()
         ?.stressEntries || [];
 
     const canvas =
-        document.getElementById(
-            "stressChart"
-        );
+    document.getElementById(canvasId);
 
     if(!canvas){
         return;
@@ -16981,12 +16979,19 @@ const sortedEntries =
             new Date(b.date)
     );
 
-if(window.stressChartInstance)
-{
-    window.stressChartInstance.destroy();
+// =========================================
+// BESTAANDE GRAFIEK OP DEZE CANVAS
+// =========================================
+
+const existingChart =
+    Chart.getChart(canvas);
+
+if (existingChart) {
+    existingChart.destroy();
 }
-    window.stressChartInstance =
-new Chart(
+
+const newStressChart =
+    new Chart(
         canvas,
         {
             type : "line",
@@ -17033,8 +17038,14 @@ new Chart(
                     }
                 ]
             }
-        }
+                }
     );
+
+    // Bestaande grafiekreferentie behouden
+    if (canvasId === "stressChart") {
+        window.stressChartInstance = newStressChart;
+    }
+
 }
 
 function drawEnergyChart()
@@ -27304,11 +27315,13 @@ ${
             drawEnergyTrendChart();
         }
 
-        if (
-            typeof drawStoolTrendChart === "function"
-        ) {
-            drawStoolTrendChart();
-        }
+        // =========================================
+// STRESSGRAFIEK IN GEZONDHEIDSTIJDLIJN
+// =========================================
+
+if (typeof drawStressChart === "function") {
+    drawStressChart("healthStressChart");
+}
 
     }
 

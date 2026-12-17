@@ -27346,39 +27346,44 @@ const MedicalDocumentEngine = {
         );
     },
 
-    detectExaminationDate(text) {
+    detectExaminationDate(text)
+{
+    const content =
+        String(text || "");
 
-    const content = String(text || "");
-
-    const match = content.match(
-        /(?:Onderzoeksdatum|Datum onderzoek|Afname(?:datum)?)\s*:\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/i
-    );
+    const match =
+        content.match(
+            /(?:Onderzoeksdatum|Datum onderzoek|Afname(?:datum)?)\s*:\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/i
+        );
 
     if (!match) {
         return "";
     }
 
-    const day = Number(match[1]);
-    const month = Number(match[2]);
-    const year = Number(match[3]);
+    const day =
+        Number(match[1]);
 
-    const date = new Date(
-        Date.UTC(year, month - 1, day)
-    );
+    const month =
+        Number(match[2]);
 
-    if (
-        date.getUTCFullYear() !== year ||
-        date.getUTCMonth() !== month - 1 ||
-        date.getUTCDate() !== day
-    ) {
-        return "";
-    }
+    const year =
+        Number(match[3]);
 
-    return [
-        year,
-        String(month).padStart(2, "0"),
-        String(day).padStart(2, "0")
-    ].join("-");
+    const formattedDate =
+        [
+            year,
+            String(month).padStart(2, "0"),
+            String(day).padStart(2, "0")
+        ].join("-");
+
+    const validation =
+        validateMedicalDate(
+            formattedDate
+        );
+
+    return validation.valid
+        ? formattedDate
+        : "";
 },
 
 
@@ -27701,6 +27706,82 @@ async function analyzeMedicalDocument()
     }
 }
 
+function validateMedicalDate(dateValue)
+{
+    if (!dateValue) {
+        return {
+            valid: false,
+            message: "Vul een onderzoeksdatum in."
+        };
+    }
+
+    const dateString =
+        String(dateValue).trim();
+
+    // Controleer formaat YYYY-MM-DD
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+        return {
+            valid: false,
+            message:
+                "Ongeldig datumformaat. " +
+                "Gebruik een geldige datum."
+        };
+    }
+
+    const [year, month, day] =
+        dateString.split("-").map(Number);
+
+    // Controleer of het een echte datum is.
+    const date =
+        new Date(
+            Date.UTC(year, month - 1, day)
+        );
+
+    const validDate =
+        date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day;
+
+    if (!validDate) {
+        return {
+            valid: false,
+            message:
+                "Deze datum bestaat niet. " +
+                "Controleer dag, maand en jaar."
+        };
+    }
+
+    // Controleer of datum in de toekomst ligt.
+    const today =
+        new Date();
+
+    const currentDate =
+        [
+            today.getFullYear(),
+            String(
+                today.getMonth() + 1
+            ).padStart(2, "0"),
+            String(
+                today.getDate()
+            ).padStart(2, "0")
+        ].join("-");
+
+    if (dateString > currentDate) {
+        return {
+            valid: true,
+            warning:
+                "Deze onderzoeksdatum ligt in de toekomst. " +
+                "Controleer of dit correct is."
+        };
+    }
+
+    return {
+        valid: true,
+        warning: null,
+        message: "Datum is geldig."
+    };
+}
+
 function renderMedicalDocumentReview(result)
 {
     const container =
@@ -27759,8 +27840,65 @@ dateInput.id =
 dateInput.value =
     result.examinationDate || "";
 
+dateInput.required = true;
+
+const dateMessage =
+    document.createElement("div");
+
+dateMessage.style.cssText = `
+    margin-top:6px;
+    font-size:13px;
+`;
+
+function updateMedicalDateValidation()
+{
+    const result =
+        validateMedicalDate(
+            dateInput.value
+        );
+
+    if (!result.valid) {
+
+        dateMessage.textContent =
+            "❌ " + result.message;
+
+        dateMessage.style.color =
+            "#dc2626";
+
+        return;
+    }
+
+    if (result.warning) {
+
+        dateMessage.textContent =
+            "⚠️ " + result.warning;
+
+        dateMessage.style.color =
+            "#b45309";
+
+        return;
+    }
+
+    dateMessage.textContent =
+        "✅ Geldige onderzoeksdatum";
+
+    dateMessage.style.color =
+        "#15803d";
+}
+
+dateInput.addEventListener(
+    "change",
+    updateMedicalDateValidation
+);
+
     dateLabel.appendChild(dateInput);
-    card.appendChild(dateLabel);
+
+card.appendChild(dateLabel);
+
+card.appendChild(dateMessage);
+
+updateMedicalDateValidation();
+
 
     const heading =
         document.createElement("h3");
@@ -27877,14 +28015,34 @@ async function saveReviewedMedicalDocument()
             "medicalExaminationDate"
         )?.value;
 
-    if (
-        !examinationDate ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(examinationDate) ||
-        Number.isNaN(Date.parse(examinationDate))
-    ) {
-        alert("Controleer de onderzoeksdatum.");
+    const dateValidation =
+    validateMedicalDate(
+        examinationDate
+    );
+
+if (!dateValidation.valid) {
+
+    alert(
+        "❌ Ongeldige onderzoeksdatum\n\n" +
+        dateValidation.message
+    );
+
+    return;
+}
+
+// Waarschuw bij toekomstige datums.
+if (dateValidation.warning) {
+
+    const proceed = confirm(
+        "⚠️ Controle onderzoeksdatum\n\n" +
+        dateValidation.warning +
+        "\n\nWil je toch doorgaan?"
+    );
+
+    if (!proceed) {
         return;
     }
+}
 
     const health =
         MedicalDocumentEngine.ensureStructure();

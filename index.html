@@ -23503,45 +23503,144 @@ const HealthTimelineEngine = {
 
             });
 
-        (health.sleepEntries || [])
-            .forEach(item => {
-            
-        (health.energyEntries || [])
+        // =========================================
+// SLAAPREGISTRATIES
+// =========================================
+
+(health.sleepEntries || [])
     .forEach(item => {
 
         events.push({
+            type: "sleep",
 
-            type : "energy",
+            date: item.date,
 
-            date : item.date,
+            title:
+                "Slaap " +
+                (item.hours ?? "-") +
+                " uur",
 
-            title :
+            source: item
+        });
+
+    });
+
+
+// =========================================
+// ENERGIEREGISTRATIES
+// =========================================
+
+(health.energyEntries || [])
+    .forEach(item => {
+
+        events.push({
+            type: "energy",
+
+            date: item.date,
+
+            title:
                 "Energie " +
                 (item.level ?? "-") +
                 "/10",
 
-            source : item
+            source: item
+        });
+
+    });
+
+// =========================================
+// MEDISCHE MEETWAARDEN
+// MedicalDocumentEngine
+// =========================================
+
+(health.medicalFindings || [])
+    .filter(item => {
+
+        // Alleen gecontroleerde meetwaarden
+        if (item.status !== "verified") {
+            return false;
+        }
+
+        // Onderzoeksdatum verplicht
+        if (
+            typeof item.examinationDate !== "string" ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(item.examinationDate)
+        ) {
+            return false;
+        }
+
+        // Controleer of de datum geldig is
+        const date = item.examinationDate;
+        const parsed = new Date(date + "T12:00:00");
+
+        if (
+            !Number.isFinite(parsed.getTime()) ||
+            parsed.getFullYear() !== Number(date.slice(0, 4)) ||
+            parsed.getMonth() + 1 !== Number(date.slice(5, 7)) ||
+            parsed.getDate() !== Number(date.slice(8, 10))
+        ) {
+            return false;
+        }
+
+        // Meetwaarde moet numeriek zijn
+        if (
+            item.value === null ||
+            item.value === undefined ||
+            String(item.value).trim() === ""
+        ) {
+            return false;
+        }
+
+        const value = Number(
+            String(item.value).replace(",", ".")
+        );
+
+        return Number.isFinite(value);
+
+    })
+    .forEach(item => {
+
+        const parameter =
+            item.parameter || "Medische meetwaarde";
+
+        const value = Number(
+            String(item.value).replace(",", ".")
+        );
+
+        const unit =
+            item.unit || "";
+
+        events.push({
+
+            id: item.id,
+
+            type: "medical",
+
+            date: item.examinationDate,
+
+            title:
+                parameter +
+                ": " +
+                value +
+                (unit ? " " + unit : ""),
+
+            parameter: parameter,
+
+            value: value,
+
+            unit: unit,
+
+            documentId: item.documentId,
+
+            source: item
 
         });
 
     });
 
-                events.push({
-
-                    type : "sleep",
-
-                    date : item.date,
-
-                    title :
-                        "Slaap " +
-                        (item.hours ?? "-") +
-                        " uur",
-
-                    source : item
-
-                });
-
-            });
+// =========================================
+// EINDE MEDISCHE MEETWAARDEN
+// =========================================
 
             events.forEach(event =>
 {
@@ -27672,46 +27771,6 @@ findingExists(finding, examinationDate) {
         return this.pending;
     }
 };
-
-function getVerifiedMedicalFindings(parameter)
-{
-    const findings =
-        DatabaseService.cache
-        ?.healthData
-        ?.medicalFindings || [];
-
-    return findings
-        .filter(item => {
-
-            if (item.status !== "verified") {
-                return false;
-            }
-
-            if (item.parameter !== parameter) {
-                return false;
-            }
-
-            if (!item.examinationDate) {
-                return false;
-            }
-
-            const value = Number(item.value);
-
-            if (!Number.isFinite(value)) {
-                return false;
-            }
-
-            return true;
-        })
-        .slice()
-        .sort((a, b) => {
-
-            return String(a.examinationDate)
-                .localeCompare(
-                    String(b.examinationDate)
-                );
-        });
-}
 
 // =========================================
 // MEDISCHE MEETWAARDEN OPHALEN

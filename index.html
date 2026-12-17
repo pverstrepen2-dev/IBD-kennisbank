@@ -10855,87 +10855,764 @@ const BowelAnalytics = {
 
     render(containerId = "bowelAnalytics") {
 
-        const container =
-            document.getElementById(containerId);
+    const container =
+        document.getElementById(containerId);
 
-        if (!container) return;
-
-        const data = this.getMonthlyData();
-
-        // Voorlopig tonen we de maandelijkse
-        // tellers. De grafieken koppelen we
-        // in de volgende stap.
-
-        container.replaceChildren();
-
-        const card = document.createElement("div");
-        card.className = "card";
-
-        const heading = document.createElement("h2");
-        heading.textContent =
-            "📅 Maandelijkse stoelganganalyse";
-
-        card.appendChild(heading);
-
-        if (!data.length) {
-            const empty = document.createElement("p");
-            empty.textContent =
-                "Nog geen registraties beschikbaar.";
-
-            card.appendChild(empty);
-        }
-
-        [...data].reverse().forEach(item => {
-
-            const section =
-                document.createElement("div");
-
-            section.style.cssText = `
-                padding:12px;
-                margin:10px 0;
-                background:#f8fafc;
-                border-radius:8px;
-                border-left:4px solid #2563eb;
-            `;
-
-            const title =
-                document.createElement("h3");
-
-            title.textContent = item.month;
-
-            section.appendChild(title);
-
-            const details = [
-                ["🚽 Stoelgangen", item.stools],
-                ["🚨 Urgentie", item.urgency],
-                ["⚠️ Valse aandrang", item.tenesmus],
-                ["💧 Ongevallen", item.accidents],
-                ["Windverlies", item.gas],
-                ["Slijmverlies", item.mucus],
-                ["Stoelgangverlies", item.stool],
-                ["Nachtelijk verlies", item.night],
-                [
-                    "🟢 Geregistreerde dagen zonder incident",
-                    item.toiletFreedom + "%"
-                ]
-            ];
-
-            details.forEach(([label, value]) => {
-                const row =
-                    document.createElement("p");
-
-                row.textContent =
-                    label + ": " + value;
-
-                section.appendChild(row);
-            });
-
-            card.appendChild(section);
-        });
-
-        container.appendChild(card);
+    if (!container) {
+        console.warn(
+            "BowelAnalytics container ontbreekt"
+        );
+        return;
     }
 
+    const data = this.getMonthlyData();
+
+    // Oude grafieken opruimen
+    // voordat de pagina opnieuw wordt opgebouwd.
+
+    this.charts ||= [];
+
+    this.charts.forEach(chart => {
+        if (chart) {
+            chart.destroy();
+        }
+    });
+
+    this.charts = [];
+
+    container.replaceChildren();
+
+    // =====================================
+    // MAANDELIJKSE TELLERS
+    // =====================================
+
+    const card =
+        document.createElement("div");
+
+    card.className = "card";
+
+    const heading =
+        document.createElement("h2");
+
+    heading.textContent =
+        "📅 Maandelijkse stoelganganalyse";
+
+    card.appendChild(heading);
+
+    if (!data.length) {
+
+        const empty =
+            document.createElement("p");
+
+        empty.textContent =
+            "Nog geen registraties beschikbaar.";
+
+        card.appendChild(empty);
+        container.appendChild(card);
+
+        return;
+    }
+
+    [...data].reverse().forEach(item => {
+
+        const section =
+            document.createElement("div");
+
+        section.style.cssText = `
+            padding:12px;
+            margin:10px 0;
+            background:#f8fafc;
+            border-radius:8px;
+            border-left:4px solid #2563eb;
+        `;
+
+        const title =
+            document.createElement("h3");
+
+        title.textContent = item.month;
+
+        section.appendChild(title);
+
+        const details = [
+
+            [
+                "🚽 Stoelgangen",
+                item.stools
+            ],
+
+            [
+                "📝 Registraties",
+                item.registrations
+            ],
+
+            [
+                "🚨 Urgentie",
+                item.urgency
+            ],
+
+            [
+                "⚠️ Valse aandrang",
+                item.tenesmus
+            ],
+
+            [
+                "💧 Ongevallen",
+                item.accidents
+            ],
+
+            [
+                "💨 Windverlies",
+                item.gas
+            ],
+
+            [
+                "💧 Slijmverlies",
+                item.mucus
+            ],
+
+            [
+                "🚽 Stoelgangverlies",
+                item.stool
+            ],
+
+            [
+                "🌙 Nachtelijk verlies",
+                item.night
+            ],
+
+            [
+                "📅 Geregistreerde dagen",
+                item.registeredDays
+            ],
+
+            [
+                "🟢 Dagen zonder incident",
+                item.safeDays
+            ],
+
+            [
+                "🟢 Incidentvrij percentage",
+                item.toiletFreedom + "%"
+            ]
+
+        ];
+
+        details.forEach(([label, value]) => {
+
+            const row =
+                document.createElement("p");
+
+            row.textContent =
+                label + ": " + value;
+
+            section.appendChild(row);
+
+        });
+
+        card.appendChild(section);
+
+    });
+
+    container.appendChild(card);
+
+    // =====================================
+    // CONTROLE CHART.JS
+    // =====================================
+
+    if (typeof Chart === "undefined") {
+
+        const warning =
+            document.createElement("p");
+
+        warning.textContent =
+            "Chart.js is niet geladen. " +
+            "De maandelijkse tellers blijven beschikbaar.";
+
+        container.appendChild(warning);
+
+        return;
+    }
+
+    // =====================================
+    // GRAFIEKEN CONTAINER
+    // =====================================
+
+    const grid =
+        document.createElement("div");
+
+    grid.style.cssText = `
+        display:grid;
+        grid-template-columns:
+            repeat(
+                auto-fit,
+                minmax(min(100%,320px),1fr)
+            );
+        gap:15px;
+        margin-top:20px;
+    `;
+
+    const chartDefinitions = [
+
+        {
+            id: "bowelStoolChart",
+            title: "🚽 Stoelgangen per maand"
+        },
+
+        {
+            id: "bowelUrgencyChart",
+            title: "🚨 Urgentie per ernstniveau"
+        },
+
+        {
+            id: "bowelTenesmusChart",
+            title: "⚠️ Valse aandrang"
+        },
+
+        {
+            id: "bowelAccidentsChart",
+            title: "💧 Ongevallen per type"
+        },
+
+        {
+            id: "bowelFreedomChart",
+            title: "🟢 Incidentvrije dagen (%)"
+        },
+
+        {
+            id: "bowelDistributionChart",
+            title: "📊 Verdeling ongevallen"
+        }
+
+    ];
+
+    chartDefinitions.forEach(definition => {
+
+        const chartCard =
+            document.createElement("div");
+
+        chartCard.className = "card";
+
+        const title =
+            document.createElement("h3");
+
+        title.textContent =
+            definition.title;
+
+        const wrapper =
+            document.createElement("div");
+
+        wrapper.style.cssText = `
+            position:relative;
+            width:100%;
+            height:280px;
+            margin-top:15px;
+        `;
+
+        const canvas =
+            document.createElement("canvas");
+
+        canvas.id = definition.id;
+
+        canvas.setAttribute(
+            "role",
+            "img"
+        );
+
+        canvas.setAttribute(
+            "aria-label",
+            definition.title
+        );
+
+        wrapper.appendChild(canvas);
+
+        chartCard.appendChild(title);
+        chartCard.appendChild(wrapper);
+
+        grid.appendChild(chartCard);
+
+    });
+
+    container.appendChild(grid);
+
+    // =====================================
+    // GEGEVENS VOOR GRAFIEKEN
+    // =====================================
+
+    const labels =
+        data.map(item => item.month);
+
+    const dataset = (
+        label,
+        values,
+        color
+    ) => ({
+
+        label,
+
+        data: values,
+
+        backgroundColor: color,
+
+        borderColor: color,
+
+        borderWidth: 2,
+
+        tension: 0.3
+
+    });
+
+    // =====================================
+    // CENTRALE GRAFIEKFUNCTIE
+    // =====================================
+
+    const createChart = (
+        canvasId,
+        type,
+        datasets,
+        options = {}
+    ) => {
+
+        const canvas =
+            document.getElementById(
+                canvasId
+            );
+
+        if (!canvas) return;
+
+        const existing =
+            Chart.getChart(canvas);
+
+        if (existing) {
+            existing.destroy();
+        }
+
+        const chart =
+            new Chart(canvas, {
+
+                type,
+
+                data: {
+
+                    labels,
+
+                    datasets
+
+                },
+
+                options: {
+
+                    responsive: true,
+
+                    maintainAspectRatio: false,
+
+                    plugins: {
+
+                        legend: {
+
+                            display:
+                                datasets.length > 1,
+
+                            position: "bottom"
+
+                        }
+
+                    },
+
+                    scales: {
+
+                        y: {
+                            beginAtZero: true
+                        }
+
+                    },
+
+                    ...options
+
+                }
+
+            });
+
+        this.charts.push(chart);
+
+    };
+
+    // =====================================
+    // 1. STOELGANGEN
+    // =====================================
+
+    createChart(
+
+        "bowelStoolChart",
+
+        "bar",
+
+        [
+
+            dataset(
+                "Stoelgangen",
+                data.map(x => x.stools),
+                "#6366f1"
+            )
+
+        ]
+
+    );
+
+    // =====================================
+    // 2. URGENTIE
+    // =====================================
+
+    createChart(
+
+        "bowelUrgencyChart",
+
+        "bar",
+
+        [
+
+            dataset(
+                "Licht",
+                data.map(x => x.urgency1),
+                "#22c55e"
+            ),
+
+            dataset(
+                "Matig",
+                data.map(x => x.urgency2),
+                "#eab308"
+            ),
+
+            dataset(
+                "Sterk",
+                data.map(x => x.urgency3),
+                "#f97316"
+            ),
+
+            dataset(
+                "Onmiddellijk",
+                data.map(x => x.urgency4),
+                "#dc2626"
+            )
+
+        ],
+
+        {
+
+            scales: {
+
+                x: {
+                    stacked: true
+                },
+
+                y: {
+                    beginAtZero: true,
+                    stacked: true
+                }
+
+            }
+
+        }
+
+    );
+
+    // =====================================
+    // 3. VALSE AANDRANG
+    // =====================================
+
+    createChart(
+
+        "bowelTenesmusChart",
+
+        "bar",
+
+        [
+
+            dataset(
+                "Valse aandrang",
+                data.map(x => x.tenesmus),
+                "#f59e0b"
+            )
+
+        ]
+
+    );
+
+    // =====================================
+    // 4. ONGEVALLEN
+    // =====================================
+
+    createChart(
+
+        "bowelAccidentsChart",
+
+        "bar",
+
+        [
+
+            dataset(
+                "Wind",
+                data.map(x => x.gas),
+                "#38bdf8"
+            ),
+
+            dataset(
+                "Slijm",
+                data.map(x => x.mucus),
+                "#a78bfa"
+            ),
+
+            dataset(
+                "Stoelgang",
+                data.map(x => x.stool),
+                "#ef4444"
+            ),
+
+            dataset(
+                "Nachtelijk",
+                data.map(x => x.night),
+                "#64748b"
+            )
+
+        ],
+
+        {
+
+            scales: {
+
+                x: {
+                    stacked: true
+                },
+
+                y: {
+                    beginAtZero: true,
+                    stacked: true
+                }
+
+            }
+
+        }
+
+    );
+
+    // =====================================
+    // 5. TOILETVRIJHEID
+    // =====================================
+
+    createChart(
+
+        "bowelFreedomChart",
+
+        "line",
+
+        [
+
+            dataset(
+                "Incidentvrije dagen (%)",
+                data.map(
+                    x => x.toiletFreedom
+                ),
+                "#10b981"
+            )
+
+        ],
+
+        {
+
+            scales: {
+
+                y: {
+
+                    min: 0,
+
+                    max: 100
+
+                }
+
+            }
+
+        }
+
+    );
+
+    // =====================================
+    // 6. VERDELING ONGEVALLEN
+    // =====================================
+
+    const totals = {
+
+        gas: 0,
+
+        mucus: 0,
+
+        stool: 0,
+
+        night: 0
+
+    };
+
+    data.forEach(item => {
+
+        totals.gas += item.gas;
+
+        totals.mucus += item.mucus;
+
+        totals.stool += item.stool;
+
+        totals.night += item.night;
+
+    });
+
+    const totalAccidents =
+        totals.gas +
+        totals.mucus +
+        totals.stool +
+        totals.night;
+
+    const distributionCanvas =
+        document.getElementById(
+            "bowelDistributionChart"
+        );
+
+    if (
+        distributionCanvas &&
+        totalAccidents > 0
+    ) {
+
+        const distributionChart =
+            new Chart(
+                distributionCanvas,
+                {
+
+                    type: "doughnut",
+
+                    data: {
+
+                        labels: [
+
+                            "Wind",
+
+                            "Slijm",
+
+                            "Stoelgang",
+
+                            "Nachtelijk"
+
+                        ],
+
+                        datasets: [{
+
+                            label: "Ongevallen",
+
+                            data: [
+
+                                totals.gas,
+
+                                totals.mucus,
+
+                                totals.stool,
+
+                                totals.night
+
+                            ],
+
+                            backgroundColor: [
+
+                                "#38bdf8",
+
+                                "#a78bfa",
+
+                                "#ef4444",
+
+                                "#64748b"
+
+                            ]
+
+                        }]
+
+                    },
+
+                    options: {
+
+                        responsive: true,
+
+                        maintainAspectRatio: false,
+
+                        plugins: {
+
+                            legend: {
+
+                                display: true,
+
+                                position: "bottom"
+
+                            },
+
+                            tooltip: {
+
+                                callbacks: {
+
+                                    label: context => {
+
+                                        const value =
+                                            Number(
+                                                context.raw
+                                            ) || 0;
+
+                                        const percentage =
+                                            totalAccidents
+                                            ? (
+                                                value /
+                                                totalAccidents *
+                                                100
+                                            ).toFixed(1)
+                                            : "0";
+
+                                        return (
+                                            context.label +
+                                            ": " +
+                                            value +
+                                            " (" +
+                                            percentage +
+                                            "%)"
+                                        );
+
+                                    }
+
+                                }
+
+                            }
+
+                        }
+
+                    }
+
+                }
+            );
+
+        this.charts.push(
+            distributionChart
+        );
+
+    }
+    else if (distributionCanvas) {
+
+        distributionCanvas.replaceWith(
+            document.createTextNode(
+                "Geen ongevallen geregistreerd."
+            )
+        );
+
+    }
+
+    console.log(
+        "✅ BowelAnalytics grafieken geladen",
+        {
+            months: data.length,
+            totalAccidents
+        }
+    );
+
+}
 };
 
 function renderStoolTracker()

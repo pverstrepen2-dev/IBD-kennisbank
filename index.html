@@ -792,7 +792,9 @@ health.symptoms ??= [];
 
     health.bloodResults ??= [];
     health.exams ??= [];
-
+health.medicalDocuments ??= [];
+health.medicalFindings ??= [];
+health.medicalImportHistory ??= [];
     migrateLegacyStoolEntries();
 
 return health;
@@ -10489,7 +10491,28 @@ Medicatie-effecten
 
             Scopieën & onderzoeken
         </div>
+<div
+    class="card"
+    style="cursor:pointer;"
+    onclick="renderMedicalDocumentImport()">
 
+    <h2>
+        🏥 Medisch Dossier
+    </h2>
+
+    <br>
+
+    📂 Medische documenten
+
+    <br><br>
+
+    🔍 Documentanalyse
+
+    <br><br>
+
+    ✅ Gegevens controleren
+
+</div>
         <div
 class="card"
 style="
@@ -27149,6 +27172,724 @@ border-bottom:1px solid #ddd;
 `;
 }
 
+const MedicalDocumentEngine = {
+
+    pending: null,
+
+    ensureStructure() {
+        HealthService.ensureStructure();
+
+        const health =
+            DatabaseService.cache.healthData;
+
+        health.medicalDocuments ||= [];
+        health.medicalFindings ||= [];
+        health.medicalImportHistory ||= [];
+
+        return health;
+    },
+
+    async calculateHash(file) {
+
+        const buffer =
+            await file.arrayBuffer();
+
+        const hash =
+            await crypto.subtle.digest(
+                "SHA-256",
+                buffer
+            );
+
+        return Array.from(
+            new Uint8Array(hash)
+        )
+        .map(x =>
+            x.toString(16).padStart(2, "0")
+        )
+        .join("");
+    },
+
+    async readDocument(file) {
+
+        const extension =
+            file.name.split(".").pop().toLowerCase();
+
+        if (extension === "txt") {
+            return await file.text();
+        }
+
+        if (extension === "docx") {
+
+            if (typeof mammoth === "undefined") {
+                throw new Error(
+                    "Mammoth is niet geladen."
+                );
+            }
+
+            const result =
+                await mammoth.extractRawText({
+                    arrayBuffer:
+                        await file.arrayBuffer()
+                });
+
+            return result.value;
+        }
+
+        if (extension === "pdf") {
+
+            if (typeof pdfjsLib === "undefined") {
+                throw new Error(
+                    "PDF.js is niet geladen."
+                );
+            }
+
+            const pdf =
+                await pdfjsLib.getDocument({
+                    data: await file.arrayBuffer()
+                }).promise;
+
+            let text = "";
+
+            for (
+                let pageNumber = 1;
+                pageNumber <= pdf.numPages;
+                pageNumber++
+            ) {
+                const page =
+                    await pdf.getPage(pageNumber);
+
+                const content =
+                    await page.getTextContent();
+
+                text += content.items
+                    .map(x => x.str)
+                    .join(" ") + "\n";
+            }
+
+            return text;
+        }
+
+        throw new Error(
+            "Dit bestandstype wordt nog niet ondersteund."
+        );
+    },
+
+    detectDocumentType(text) {
+
+        const content =
+            text.toLowerCase();
+
+        if (
+            /colonoscopie|coloscopie|endoscopie/.test(content)
+        ) {
+            return "endoscopy";
+        }
+
+        if (
+            /histologie|biopsie|pathologie/.test(content)
+        ) {
+            return "pathology";
+        }
+
+        if (
+            /\bmri\b|\bct\b|radiologie/.test(content)
+        ) {
+            return "imaging";
+        }
+
+        if (
+            /\bcrp\b|ferritine|hemoglobine|calprotectine/.test(content)
+        ) {
+            return "laboratory";
+        }
+
+        return "other";
+    },
+
+    extractFindings(text) {
+
+        const definitions = [
+            {
+                parameter: "CRP",
+                regex: /\bCRP\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*(mg\/L)/i
+            },
+            {
+                parameter: "Ferritine",
+                regex: /\bFerritine\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*(µg\/L|ug\/L|ng\/mL)/i
+            },
+            {
+                parameter: "Hemoglobine",
+                regex: /\bHemoglobine\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*(g\/dL|g\/L|mmol\/L)/i
+            },
+            {
+                parameter: "Calprotectine",
+                regex: /\bCalprotectine\s*[:=]?\s*(\d+(?:[,.]\d+)?)\s*(µg\/g|ug\/g|mg\/kg)/i
+            }
+        ];
+
+        const findings = [];
+
+        definitions.forEach(definition => {
+
+            const match =
+                text.match(definition.regex);
+
+            if (!match) return;
+
+            const value =
+                Number(
+                    match[1].replace(",", ".")
+                );
+
+            if (!Number.isFinite(value)) {
+                return;
+            }
+
+            findings.push({
+
+                parameter:
+                    definition.parameter,
+
+                value,
+
+                unit: match[2],
+
+                referenceMin: null,
+                referenceMax: null,
+
+                sourceText: match[0],
+
+                accepted: false
+            });
+        });
+
+        return findings;
+    },
+
+    async prepareImport(file) {
+
+        if (!file) {
+            throw new Error(
+                "Selecteer eerst een document."
+            );
+        }
+
+        this.ensureStructure();
+
+        const hash =
+            await this.calculateHash(file);
+
+        const health =
+            this.ensureStructure();
+
+        const duplicate =
+            health.medicalDocuments.some(
+                x => x.documentHash === hash
+            );
+
+        if (duplicate) {
+            throw new Error(
+                "Dit document werd al eerder verwerkt."
+            );
+        }
+
+        const text =
+            await this.readDocument(file);
+
+        if (!text.trim()) {
+            throw new Error(
+                "Geen leesbare tekst gevonden. " +
+                "Voor gescande documenten is OCR nodig."
+            );
+        }
+
+        this.pending = {
+
+            fileName: file.name,
+            fileType: file.type,
+            fileSize: file.size,
+
+            documentHash: hash,
+
+            documentType:
+                this.detectDocumentType(text),
+
+            examinationDate: "",
+
+            findings:
+                this.extractFindings(text)
+        };
+
+        return this.pending;
+    }
+};
+
+function renderMedicalDocumentImport()
+{
+    document.getElementById(
+        "ccvContent"
+    ).innerHTML = `
+
+        <div class="page-title">
+            🏥 Medisch Dossier
+        </div>
+
+        <button
+            class="action-btn"
+            onclick="renderHealthDashboard()">
+            ⬅ Terug
+        </button>
+
+        <br><br>
+
+        <div class="card">
+
+            <h2>
+                📂 Medisch document importeren
+            </h2>
+
+            <p>
+                Selecteer een onderzoeksverslag.
+                De herkende informatie wordt
+                eerst ter controle getoond.
+            </p>
+
+            <input
+                type="file"
+                id="medicalDocumentFile"
+                accept=".pdf,.docx,.txt">
+
+            <br><br>
+
+            <button
+                class="action-btn"
+                onclick="analyzeMedicalDocument()">
+                🔍 Document analyseren
+            </button>
+
+        </div>
+
+        <div
+            id="medicalDocumentReview"
+            style="margin-top:20px;">
+        </div>
+
+    `;
+}
+
+async function analyzeMedicalDocument()
+{
+    const file =
+        document.getElementById(
+            "medicalDocumentFile"
+        )?.files?.[0];
+
+    const container =
+        document.getElementById(
+            "medicalDocumentReview"
+        );
+
+    if (!container) return;
+
+    container.textContent =
+        "Document wordt onderzocht...";
+
+    try {
+
+        const result =
+            await MedicalDocumentEngine
+                .prepareImport(file);
+
+        renderMedicalDocumentReview(result);
+
+    }
+    catch (error) {
+
+        container.textContent =
+            "Import niet mogelijk: " +
+            error.message;
+    }
+}
+
+function renderMedicalDocumentReview(result)
+{
+    const container =
+        document.getElementById(
+            "medicalDocumentReview"
+        );
+
+    if (!container) return;
+
+    container.replaceChildren();
+
+    const card =
+        document.createElement("div");
+
+    card.className = "card";
+
+    const title =
+        document.createElement("h2");
+
+    title.textContent =
+        "✅ Controle medische gegevens";
+
+    card.appendChild(title);
+
+    const fileInfo =
+        document.createElement("p");
+
+    fileInfo.textContent =
+        "Document: " + result.fileName;
+
+    card.appendChild(fileInfo);
+
+    const typeInfo =
+        document.createElement("p");
+
+    typeInfo.textContent =
+        "Onderzoekstype: " +
+        result.documentType;
+
+    card.appendChild(typeInfo);
+
+    const dateLabel =
+        document.createElement("label");
+
+    dateLabel.textContent =
+        "Onderzoeksdatum";
+
+    const dateInput =
+        document.createElement("input");
+
+    dateInput.type = "date";
+    dateInput.id = "medicalExaminationDate";
+
+    dateLabel.appendChild(dateInput);
+    card.appendChild(dateLabel);
+
+    const heading =
+        document.createElement("h3");
+
+    heading.textContent =
+        "Herkende meetwaarden";
+
+    card.appendChild(heading);
+
+    if (!result.findings.length) {
+
+        const notice =
+            document.createElement("p");
+
+        notice.textContent =
+            "Geen automatisch herkenbare " +
+            "meetwaarden gevonden. " +
+            "Controleer het oorspronkelijke verslag.";
+
+        card.appendChild(notice);
+    }
+
+    result.findings.forEach((finding, index) => {
+
+        const row =
+            document.createElement("div");
+
+        row.className = "medical-review-row";
+
+        row.style.cssText = `
+            display:flex;
+            flex-wrap:wrap;
+            align-items:center;
+            gap:10px;
+            padding:12px;
+            border-bottom:1px solid #ddd;
+        `;
+
+        const checkbox =
+            document.createElement("input");
+
+        checkbox.type = "checkbox";
+        checkbox.checked = false;
+        checkbox.dataset.index = index;
+        checkbox.className = "medicalAccept";
+
+        const label =
+            document.createElement("span");
+
+        label.textContent =
+            finding.parameter;
+
+        const value =
+            document.createElement("input");
+
+        value.type = "number";
+        value.step = "any";
+        value.value = finding.value;
+        value.className = "medicalValue";
+        value.dataset.index = index;
+
+        const unit =
+            document.createElement("input");
+
+        unit.type = "text";
+        unit.value = finding.unit;
+        unit.className = "medicalUnit";
+        unit.dataset.index = index;
+
+        row.append(
+            checkbox,
+            label,
+            value,
+            unit
+        );
+
+        card.appendChild(row);
+    });
+
+    const saveButton =
+        document.createElement("button");
+
+    saveButton.className = "action-btn";
+
+    saveButton.textContent =
+        "💾 Goedgekeurde gegevens opslaan";
+
+    saveButton.addEventListener(
+        "click",
+        saveReviewedMedicalDocument
+    );
+
+    card.appendChild(saveButton);
+    container.appendChild(card);
+}
+
+async function saveReviewedMedicalDocument()
+{
+    const pending =
+        MedicalDocumentEngine.pending;
+
+    if (!pending) {
+        alert("Geen document beschikbaar.");
+        return;
+    }
+
+    const examinationDate =
+        document.getElementById(
+            "medicalExaminationDate"
+        )?.value;
+
+    if (!examinationDate) {
+        alert("Vul de onderzoeksdatum in.");
+        return;
+    }
+
+    const health =
+        MedicalDocumentEngine.ensureStructure();
+
+    if (
+        health.medicalDocuments.some(
+            x =>
+                x.documentHash ===
+                pending.documentHash
+        )
+    ) {
+        alert("Document bestaat al.");
+        return;
+    }
+
+    const approvedFindings = [];
+
+    document.querySelectorAll(
+        ".medicalAccept:checked"
+    ).forEach(checkbox => {
+
+        const index =
+            Number(checkbox.dataset.index);
+
+        const original =
+            pending.findings[index];
+
+        if (!original) return;
+
+        const valueElement =
+            document.querySelector(
+                `.medicalValue[data-index="${index}"]`
+            );
+
+        const unitElement =
+            document.querySelector(
+                `.medicalUnit[data-index="${index}"]`
+            );
+
+        const rawValue =
+            valueElement?.value;
+
+        const value =
+            Number(rawValue);
+
+        const unit =
+            unitElement?.value.trim();
+
+        if (
+            rawValue === "" ||
+            !Number.isFinite(value) ||
+            !unit
+        ) {
+            return;
+        }
+
+        approvedFindings.push({
+            parameter: original.parameter,
+            value,
+            unit,
+            sourceText: original.sourceText
+        });
+    });
+
+    const id =
+        "med_doc_" + crypto.randomUUID();
+
+    const documentRecord = {
+
+        id,
+
+        fileName: pending.fileName,
+        fileType: pending.fileType,
+        fileSize: pending.fileSize,
+
+        documentHash:
+            pending.documentHash,
+
+        documentType:
+            pending.documentType,
+
+        examinationDate,
+
+        importedAt:
+            new Date().toISOString(),
+
+        status: "reviewed",
+
+        source: "manual-upload",
+
+        oneDriveItemId: null,
+
+        findingIds: []
+    };
+
+    const findings =
+        approvedFindings.map(item => ({
+            id:
+                "med_finding_" +
+                crypto.randomUUID(),
+
+            documentId: id,
+
+            examinationDate,
+
+            parameter: item.parameter,
+
+            value: item.value,
+            unit: item.unit,
+
+            referenceMin: null,
+            referenceMax: null,
+
+            status: "verified",
+
+            sourceText:
+                item.sourceText
+        }));
+
+    documentRecord.findingIds =
+        findings.map(x => x.id);
+
+    const importRecord = {
+
+        id:
+            "med_import_" +
+            crypto.randomUUID(),
+
+        documentId: id,
+
+        fileName:
+            pending.fileName,
+
+        importedAt:
+            new Date().toISOString(),
+
+        findingsDetected:
+            pending.findings.length,
+
+        findingsAccepted:
+            findings.length,
+
+        findingsRejected:
+            pending.findings.length -
+            findings.length,
+
+        status: "completed"
+    };
+
+    // Bewaar de vorige toestand voor herstel.
+    const previous = {
+        documents:
+            [...health.medicalDocuments],
+
+        findings:
+            [...health.medicalFindings],
+
+        history:
+            [...health.medicalImportHistory]
+    };
+
+    health.medicalDocuments.push(
+        documentRecord
+    );
+
+    health.medicalFindings.push(
+        ...findings
+    );
+
+    health.medicalImportHistory.push(
+        importRecord
+    );
+
+    try {
+
+        await DatabaseService.save();
+
+        MedicalDocumentEngine.pending = null;
+
+        alert(
+            "Medische gegevens opgeslagen."
+        );
+
+        renderMedicalDocumentImport();
+
+    }
+    catch (error) {
+
+        health.medicalDocuments =
+            previous.documents;
+
+        health.medicalFindings =
+            previous.findings;
+
+        health.medicalImportHistory =
+            previous.history;
+
+        console.error(
+            "Medische opslag mislukt",
+            error
+        );
+
+        alert(
+            "Opslaan mislukt. " +
+            "De wijzigingen zijn lokaal teruggedraaid."
+        );
+    }
+}
+
 function renderBloodReportUpload()
 {
     document.getElementById(
@@ -27582,6 +28323,29 @@ function renderExamTracker()
 <div class="page-title">
 
 🏥 Onderzoeken
+
+</div>
+
+<div
+    class="card"
+    style="cursor:pointer;"
+    onclick="renderMedicalDocumentImport()">
+
+    <h2>
+        🏥 Medisch Dossier
+    </h2>
+
+    <br>
+
+    📂 Medische documenten
+
+    <br><br>
+
+    🔍 Documentanalyse
+
+    <br><br>
+
+    ✅ Gegevens controleren
 
 </div>
 

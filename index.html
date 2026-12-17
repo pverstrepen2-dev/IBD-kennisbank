@@ -744,10 +744,20 @@ db.healthData.medicationInsights ||= [];
 db.healthData.medicationReminders ||= [];
 
 db.healthData.medicationRiskProfiles ||= [];
-    db.healthData.bloodResults ||= [];
-    db.healthData.exams ||= [];
+   db.healthData.bloodResults ||= [];
+db.healthData.exams ||= [];
 
-    return db.healthData;
+// =====================================
+// MEDISCH DOSSIER V1
+// =====================================
+
+db.healthData.medicalDocuments ||= [];
+
+db.healthData.medicalFindings ||= [];
+
+db.healthData.medicalImportHistory ||= [];
+
+return db.healthData;
 }
 };
 
@@ -792,6 +802,7 @@ health.symptoms ??= [];
 
     health.bloodResults ??= [];
     health.exams ??= [];
+    
 health.medicalDocuments ??= [];
 health.medicalFindings ??= [];
 health.medicalImportHistory ??= [];

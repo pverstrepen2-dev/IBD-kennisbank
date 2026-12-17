@@ -8949,23 +8949,25 @@ async function saveDatabaseJson()
     // 7. ANDERE HTTP-FOUTEN
     // =====================================
 
-    if (!response.ok)
-    {
-        const errorText =
-            await response.text();
+    if (!response.ok) {
 
-        console.error(
-            "DATABASE SAVE FOUT",
-            response.status,
-            errorText
-        );
+    const errorText =
+        await response.text();
 
-        throw new Error(
-            "OneDrive-opslag mislukt. " +
-            "HTTP-status: " +
-            response.status
-        );
-    }
+    console.error(
+        "DATABASE SAVE FOUT",
+        {
+            status: response.status,
+            message: errorText
+        }
+    );
+
+    throw new Error(
+        "OneDrive-opslag mislukt. " +
+        "HTTP-status: " +
+        response.status
+    );
+}
 
     // =====================================
     // 8. SUCCESVOLLE HTTP-REACTIE
@@ -9015,7 +9017,8 @@ const DatabaseService = {
 
     loaded : false,
 
-    saving : false
+    saving : false,
+    saveQueue: Promise.resolve()
 
 };
 
@@ -25914,8 +25917,33 @@ function renderHealthTimelineOverview()
         ?.healthData || {};
 
     const allEvents = [];
+    const medicalTimelineEvents =
+    (health.medicalFindings || [])
+    .filter(x =>
+        x.status === "verified" &&
+        x.examinationDate
+    )
+    .map(x => ({
+
+        id: x.id,
+
+        date: x.examinationDate,
+
+        type: "medical",
+
+        title:
+            x.parameter +
+            ": " +
+            x.value +
+            " " +
+            x.unit,
+
+        documentId: x.documentId
+
+    }));
 
     [
+        ...medicalTimelineEvents,
         ...(health.stoolEntries || []),
         ...(health.sleepEntries || []),
         ...(health.stressEntries || []),
@@ -25926,6 +25954,7 @@ function renderHealthTimelineOverview()
         ...(health.medicationLogs || []),
         ...(health.exerciseEntries || []),
         ...(health.garminImports || [])
+
     ]
     .forEach(item =>
     {
@@ -27317,6 +27346,42 @@ const MedicalDocumentEngine = {
         );
     },
 
+    detectExaminationDate(text) {
+
+    const content = String(text || "");
+
+    const match = content.match(
+        /(?:Onderzoeksdatum|Datum onderzoek|Afname(?:datum)?)\s*:\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/i
+    );
+
+    if (!match) {
+        return "";
+    }
+
+    const day = Number(match[1]);
+    const month = Number(match[2]);
+    const year = Number(match[3]);
+
+    const date = new Date(
+        Date.UTC(year, month - 1, day)
+    );
+
+    if (
+        date.getUTCFullYear() !== year ||
+        date.getUTCMonth() !== month - 1 ||
+        date.getUTCDate() !== day
+    ) {
+        return "";
+    }
+
+    return [
+        year,
+        String(month).padStart(2, "0"),
+        String(day).padStart(2, "0")
+    ].join("-");
+},
+
+
     detectDocumentType(text) {
 
         const content =
@@ -27437,6 +27502,41 @@ const MedicalDocumentEngine = {
     return findings;
 },
 
+findingExists(finding, examinationDate) {
+
+    const health =
+        this.ensureStructure();
+
+    const normalize = value =>
+        String(value ?? "")
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, "")
+            .replace(/μ/g, "µ");
+
+    return health.medicalFindings.some(
+        existing =>
+
+            existing.examinationDate ===
+                examinationDate
+
+            &&
+
+            normalize(existing.parameter) ===
+                normalize(finding.parameter)
+
+            &&
+
+            Number(existing.value) ===
+                Number(finding.value)
+
+            &&
+
+            normalize(existing.unit) ===
+                normalize(finding.unit)
+    );
+},
+
     async prepareImport(file) {
 
         if (!file) {
@@ -27485,7 +27585,8 @@ const MedicalDocumentEngine = {
             documentType:
                 this.detectDocumentType(text),
 
-            examinationDate: "",
+            examinationDate:
+    this.detectExaminationDate(text),
 
             findings:
                 this.extractFindings(text)
@@ -27545,7 +27646,25 @@ function renderMedicalDocumentImport()
             style="margin-top:20px;">
         </div>
 
-    `;
+        <div class="card"
+     style="margin-top:20px;">
+
+    <h2>
+        📈 Medische meetwaarden
+    </h2>
+
+    <div style="
+        position:relative;
+        height:300px;
+    ">
+        <canvas id="medicalTrendChart"></canvas>
+    </div>
+
+</div>
+
+        `;
+
+    renderMedicalTrendChart();
 }
 
 async function analyzeMedicalDocument()
@@ -27630,10 +27749,15 @@ function renderMedicalDocumentReview(result)
         "Onderzoeksdatum";
 
     const dateInput =
-        document.createElement("input");
+    document.createElement("input");
 
-    dateInput.type = "date";
-    dateInput.id = "medicalExaminationDate";
+dateInput.type = "date";
+
+dateInput.id =
+    "medicalExaminationDate";
+
+dateInput.value =
+    result.examinationDate || "";
 
     dateLabel.appendChild(dateInput);
     card.appendChild(dateLabel);
@@ -27735,6 +27859,11 @@ function renderMedicalDocumentReview(result)
 
 async function saveReviewedMedicalDocument()
 {
+    // Voorkom dubbele klikken.
+    if (saveReviewedMedicalDocument.isSaving) {
+        return;
+    }
+
     const pending =
         MedicalDocumentEngine.pending;
 
@@ -27748,30 +27877,49 @@ async function saveReviewedMedicalDocument()
             "medicalExaminationDate"
         )?.value;
 
-    if (!examinationDate) {
-        alert("Vul de onderzoeksdatum in.");
+    if (
+        !examinationDate ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(examinationDate) ||
+        Number.isNaN(Date.parse(examinationDate))
+    ) {
+        alert("Controleer de onderzoeksdatum.");
         return;
     }
 
     const health =
         MedicalDocumentEngine.ensureStructure();
 
-    if (
+    // Controleer of het document al bestaat.
+    const documentExists =
         health.medicalDocuments.some(
             x =>
                 x.documentHash ===
                 pending.documentHash
-        )
-    ) {
-        alert("Document bestaat al.");
+        );
+
+    if (documentExists) {
+        alert(
+            "Dit document werd al eerder geïmporteerd."
+        );
         return;
     }
 
     const approvedFindings = [];
 
-    document.querySelectorAll(
-        ".medicalAccept:checked"
-    ).forEach(checkbox => {
+    const checkboxes =
+        document.querySelectorAll(
+            ".medicalAccept:checked"
+        );
+
+    if (!checkboxes.length) {
+        alert(
+            "Selecteer minstens één meetwaarde."
+        );
+        return;
+    }
+
+    // Verzamel en valideer alle geselecteerde waarden.
+    for (const checkbox of checkboxes) {
 
         const index =
             Number(checkbox.dataset.index);
@@ -27779,7 +27927,10 @@ async function saveReviewedMedicalDocument()
         const original =
             pending.findings[index];
 
-        if (!original) return;
+        if (!original) {
+            alert("Ongeldige meetwaarde geselecteerd.");
+            return;
+        }
 
         const valueElement =
             document.querySelector(
@@ -27792,19 +27943,28 @@ async function saveReviewedMedicalDocument()
             );
 
         const rawValue =
-            valueElement?.value;
+            String(valueElement?.value ?? "")
+                .trim()
+                .replace(",", ".");
 
         const value =
             Number(rawValue);
 
         const unit =
-            unitElement?.value.trim();
+            String(unitElement?.value ?? "")
+                .trim()
+                .replace(/μ/g, "µ");
 
         if (
             rawValue === "" ||
             !Number.isFinite(value) ||
             !unit
         ) {
+            alert(
+                "Controleer de waarde en eenheid van " +
+                original.parameter
+            );
+
             return;
         }
 
@@ -27814,46 +27974,87 @@ async function saveReviewedMedicalDocument()
             unit,
             sourceText: original.sourceText
         });
-    });
+    }
 
-    const id =
-        "med_doc_" + crypto.randomUUID();
+    // Controleer dubbele resultaten.
+    const uniqueFindings = [];
 
-    const documentRecord = {
+    let duplicateCount = 0;
 
-        id,
+    const normalize = value =>
+        String(value ?? "")
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, "")
+            .replace(/μ/g, "µ");
 
-        fileName: pending.fileName,
-        fileType: pending.fileType,
-        fileSize: pending.fileSize,
+    for (const finding of approvedFindings) {
 
-        documentHash:
-            pending.documentHash,
+        const exists =
+            MedicalDocumentEngine.findingExists(
+                finding,
+                examinationDate
+            );
 
-        documentType:
-            pending.documentType,
+        const existsInSelection =
+            uniqueFindings.some(x =>
+                normalize(x.parameter) ===
+                    normalize(finding.parameter)
 
-        examinationDate,
+                &&
 
-        importedAt:
-            new Date().toISOString(),
+                Number(x.value) ===
+                    Number(finding.value)
 
-        status: "reviewed",
+                &&
 
-        source: "manual-upload",
+                normalize(x.unit) ===
+                    normalize(finding.unit)
+            );
 
-        oneDriveItemId: null,
+        if (exists || existsInSelection) {
+            duplicateCount++;
+            continue;
+        }
 
-        findingIds: []
-    };
+        uniqueFindings.push(finding);
+    }
+
+    if (!uniqueFindings.length) {
+        alert(
+            "Alle geselecteerde meetwaarden bestaan al."
+        );
+        return;
+    }
+
+    if (duplicateCount > 0) {
+
+        const proceed = confirm(
+            duplicateCount +
+            " dubbele meetwaarde(n) gevonden.\n\n" +
+            "Deze worden niet opnieuw toegevoegd.\n\n" +
+            "Doorgaan met de overige waarden?"
+        );
+
+        if (!proceed) {
+            return;
+        }
+    }
+
+    const documentId =
+        "med_doc_" +
+        crypto.randomUUID();
+
+    const importedAt =
+        new Date().toISOString();
 
     const findings =
-        approvedFindings.map(item => ({
+        uniqueFindings.map(item => ({
             id:
                 "med_finding_" +
                 crypto.randomUUID(),
 
-            documentId: id,
+            documentId,
 
             examinationDate,
 
@@ -27867,26 +28068,47 @@ async function saveReviewedMedicalDocument()
 
             status: "verified",
 
-            sourceText:
-                item.sourceText
+            sourceText: item.sourceText
         }));
 
-    documentRecord.findingIds =
-        findings.map(x => x.id);
+    const documentRecord = {
+        id: documentId,
+
+        fileName: pending.fileName,
+        fileType: pending.fileType,
+        fileSize: pending.fileSize,
+
+        documentHash:
+            pending.documentHash,
+
+        documentType:
+            pending.documentType,
+
+        examinationDate,
+        importedAt,
+
+        status: "reviewed",
+
+        source: "manual-upload",
+
+        originalFileStored: false,
+
+        oneDriveItemId: null,
+
+        findingIds:
+            findings.map(x => x.id)
+    };
 
     const importRecord = {
-
         id:
             "med_import_" +
             crypto.randomUUID(),
 
-        documentId: id,
+        documentId,
 
-        fileName:
-            pending.fileName,
+        fileName: pending.fileName,
 
-        importedAt:
-            new Date().toISOString(),
+        importedAt,
 
         findingsDetected:
             pending.findings.length,
@@ -27896,12 +28118,15 @@ async function saveReviewedMedicalDocument()
 
         findingsRejected:
             pending.findings.length -
-            findings.length,
+            approvedFindings.length,
+
+        findingsSkippedAsDuplicate:
+            duplicateCount,
 
         status: "completed"
     };
 
-    // Bewaar de vorige toestand voor herstel.
+    // Bewaar de vorige toestand.
     const previous = {
         documents:
             [...health.medicalDocuments],
@@ -27913,30 +28138,47 @@ async function saveReviewedMedicalDocument()
             [...health.medicalImportHistory]
     };
 
-    health.medicalDocuments.push(
-        documentRecord
-    );
+    const saveButton =
+        document.querySelector(
+            "#medicalDocumentReview button.action-btn"
+        );
 
-    health.medicalFindings.push(
-        ...findings
-    );
+    saveReviewedMedicalDocument.isSaving = true;
 
-    health.medicalImportHistory.push(
-        importRecord
-    );
+    if (saveButton) {
+        saveButton.disabled = true;
+        saveButton.textContent =
+            "⏳ Medische gegevens opslaan...";
+    }
 
     try {
 
+        health.medicalDocuments.push(
+            documentRecord
+        );
+
+        health.medicalFindings.push(
+            ...findings
+        );
+
+        health.medicalImportHistory.push(
+            importRecord
+        );
+
+        // Opslaan via de bestaande databasewachtrij.
         await DatabaseService.save();
 
         MedicalDocumentEngine.pending = null;
 
         alert(
-            "Medische gegevens opgeslagen."
+            "✅ Medische gegevens opgeslagen.\n\n" +
+            findings.length +
+            " nieuwe meetwaarden.\n" +
+            duplicateCount +
+            " dubbels overgeslagen."
         );
 
         renderMedicalDocumentImport();
-
     }
     catch (error) {
 
@@ -27950,15 +28192,142 @@ async function saveReviewedMedicalDocument()
             previous.history;
 
         console.error(
-            "Medische opslag mislukt",
+            "MEDISCHE OPSLAG MISLUKT",
             error
         );
 
         alert(
-            "Opslaan mislukt. " +
-            "De wijzigingen zijn lokaal teruggedraaid."
+            "Opslaan naar OneDrive is mislukt.\n\n" +
+            "Controleer de opslagstatus voordat je opnieuw probeert."
         );
     }
+    finally {
+
+        saveReviewedMedicalDocument.isSaving = false;
+
+        if (saveButton?.isConnected) {
+            saveButton.disabled = false;
+
+            saveButton.textContent =
+                "💾 Goedgekeurde gegevens opslaan";
+        }
+    }
+}
+
+let medicalTrendChart = null;
+
+function renderMedicalTrendChart()
+{
+    const canvas =
+        document.getElementById(
+            "medicalTrendChart"
+        );
+
+    if (!canvas) return;
+
+    if (typeof Chart === "undefined") {
+        return;
+    }
+
+    const findings =
+        DatabaseService.cache
+        ?.healthData
+        ?.medicalFindings || [];
+
+    if (medicalTrendChart) {
+        medicalTrendChart.destroy();
+        medicalTrendChart = null;
+    }
+
+    const sorted = findings
+        .filter(x =>
+            x.status === "verified" &&
+            x.examinationDate &&
+            Number.isFinite(Number(x.value))
+        )
+        .slice()
+        .sort((a, b) =>
+            a.examinationDate.localeCompare(
+                b.examinationDate
+            )
+        );
+
+    const parameters = [
+        "CRP",
+        "Ferritine",
+        "Hemoglobine",
+        "Calprotectine"
+    ];
+
+    const colors = [
+        "#dc2626",
+        "#2563eb",
+        "#16a34a",
+        "#9333ea"
+    ];
+
+    const datasets = parameters.map(
+        (parameter, index) => ({
+
+            label: parameter,
+
+            data: sorted
+                .filter(x =>
+                    x.parameter === parameter
+                )
+                .map(x => ({
+                    x: x.examinationDate,
+                    y: Number(x.value)
+                })),
+
+            borderColor: colors[index],
+
+            backgroundColor: colors[index],
+
+            tension: 0.3,
+
+            showLine: true
+        })
+    );
+
+    medicalTrendChart = new Chart(
+        canvas,
+        {
+            type: "scatter",
+
+            data: {
+                datasets
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+
+                plugins: {
+                    legend: {
+                        position: "bottom"
+                    }
+                },
+
+                scales: {
+                    x: {
+                        type: "category",
+                        labels: [
+                            ...new Set(
+                                sorted.map(
+                                    x => x.examinationDate
+                                )
+                            )
+                        ]
+                    },
+
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        }
+    );
 }
 
 function renderBloodReportUpload()

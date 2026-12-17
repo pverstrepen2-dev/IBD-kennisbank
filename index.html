@@ -27315,14 +27315,15 @@ ${
             drawEnergyTrendChart();
         }
 
-        // =========================================
-// STRESSGRAFIEK IN GEZONDHEIDSTIJDLIJN
-// =========================================
-
 if (typeof drawStressChart === "function") {
     drawStressChart("healthStressChart");
 }
 
+if (
+    typeof drawStoolTrendChart === "function"
+) {
+    drawStoolTrendChart();
+    }
     }
 
 }

@@ -10919,125 +10919,207 @@ const BowelAnalytics = {
 
     getMonthlyData() {
 
-        const entries = this.getEntries();
-        const grouped = {};
+    const entries = this.getEntries();
+    const grouped = {};
 
-        entries.forEach(entry => {
+    entries.forEach(entry => {
 
-            const month =
-                String(entry.date).slice(0, 7);
+        const date = String(entry.date || "");
+        const month = date.slice(0, 7);
 
-            if (!/^\d{4}-\d{2}$/.test(month)) {
-                return;
-            }
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+            return;
+        }
 
-            if (!grouped[month]) {
-                grouped[month] = {
-                    month,
+        if (!grouped[month]) {
 
-                    registrations: 0,
-                    stools: 0,
+            grouped[month] = {
 
-                    urgency: 0,
-                    urgency1: 0,
-                    urgency2: 0,
-                    urgency3: 0,
-                    urgency4: 0,
+                month,
 
-                    tenesmus: 0,
+                registrations: 0,
+                stools: 0,
 
-                    accidents: 0,
-                    gas: 0,
-                    mucus: 0,
-                    stool: 0,
-                    night: 0,
+                urgency: 0,
+                urgency1: 0,
+                urgency2: 0,
+                urgency3: 0,
+                urgency4: 0,
 
-                    days: {}
-                };
-            }
+                tenesmus: 0,
 
-            const item = grouped[month];
+                accidents: 0,
+                gas: 0,
+                mucus: 0,
+                stool: 0,
+                night: 0,
 
-            const urgency =
-                Number(entry.urgency) || 0;
+                // Nieuwe tellers
+                duringUrination: 0,
+                otherStoolLoss: 0,
 
-            const tenesmus =
-                Number(entry.tenesmus) || 0;
+                days: {}
+            };
+        }
 
-            const accident =
-                String(entry.accident || "none")
+        const item = grouped[month];
+
+        const eventType =
+            String(entry.eventType || "");
+
+        const urgency =
+            Number(entry.urgency) || 0;
+
+        const tenesmus =
+            Number(entry.tenesmus) || 0;
+
+        const accident =
+            String(entry.accident || "none")
                 .toLowerCase();
 
-            const hasAccident =
-                ["gas", "mucus", "stool", "night"]
+        const hasAccident =
+            ["gas", "mucus", "stool", "night"]
                 .includes(accident);
 
-            item.registrations++;
+        // =====================================
+        // REGISTRATIES EN STOELGANGEN
+        // =====================================
 
-            item.stools += Math.max(
-                0,
-                Number(entry.count) || 0
-            );
+        item.registrations++;
 
-            if (urgency > 0) item.urgency++;
+        const count = Number(entry.count);
 
-            if (urgency === 1) item.urgency1++;
-            if (urgency === 2) item.urgency2++;
-            if (urgency === 3) item.urgency3++;
-            if (urgency === 4) item.urgency4++;
+        const validCount =
+            Number.isFinite(count)
+                ? Math.max(0, count)
+                : 0;
 
-            if (tenesmus > 0) item.tenesmus++;
+        const nonStoolEvent = [
+            "duringUrination",
+            "accidentalLoss",
+            "urgencyOnly",
+            "mucusOnly"
+        ].includes(eventType);
 
-            if (hasAccident) item.accidents++;
+        // Nieuwe verliesregistraties tellen
+        // niet als gewone stoelgang.
 
-            if (accident === "gas") item.gas++;
-            if (accident === "mucus") item.mucus++;
-            if (accident === "stool") item.stool++;
-            if (accident === "night") item.night++;
+        // Oude registraties behouden
+        // hun oorspronkelijke berekening.
 
-            const day =
-                String(entry.date).slice(0, 10);
+        if (!nonStoolEvent) {
+            item.stools += validCount;
+        }
 
-            const hasIncident =
-                urgency > 0 ||
-                tenesmus > 0 ||
-                hasAccident;
+        // =====================================
+        // URGENTIE
+        // =====================================
 
-            item.days[day] =
-                Boolean(item.days[day]) ||
-                hasIncident;
-        });
+        if (urgency > 0) item.urgency++;
 
-        return Object.values(grouped)
-            .sort((a, b) =>
-                a.month.localeCompare(b.month)
-            )
-            .map(item => {
+        if (urgency === 1) item.urgency1++;
+        if (urgency === 2) item.urgency2++;
+        if (urgency === 3) item.urgency3++;
+        if (urgency === 4) item.urgency4++;
 
-                const registeredDays =
-                    Object.keys(item.days).length;
+        // =====================================
+        // TENESMUS
+        // =====================================
 
-                const safeDays =
-                    Object.values(item.days)
+        if (tenesmus > 0) {
+            item.tenesmus++;
+        }
+
+        // =====================================
+        // ONGEVALLEN
+        // =====================================
+
+        if (hasAccident) {
+            item.accidents++;
+        }
+
+        if (accident === "gas") item.gas++;
+        if (accident === "mucus") item.mucus++;
+        if (accident === "stool") item.stool++;
+        if (accident === "night") item.night++;
+
+        // =====================================
+        // VERLIES TIJDENS PLASSEN
+        // =====================================
+
+        if (eventType === "duringUrination") {
+            item.duringUrination++;
+        }
+
+        // =====================================
+        // ANDER STOELGANGVERLIES
+        // =====================================
+
+        if (
+            accident === "stool" &&
+            eventType !== "duringUrination"
+        ) {
+            item.otherStoolLoss++;
+        }
+
+        // =====================================
+        // TOILETVRIJHEID
+        // =====================================
+
+        const day = date.slice(0, 10);
+
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+            return;
+        }
+
+        const hasIncident =
+            urgency > 0 ||
+            tenesmus > 0 ||
+            hasAccident ||
+            eventType === "duringUrination" ||
+            eventType === "accidentalLoss";
+
+        item.days[day] =
+            Boolean(item.days[day]) ||
+            hasIncident;
+    });
+
+    // =====================================
+    // MAANDRESULTATEN
+    // =====================================
+
+    return Object.values(grouped)
+        .sort((a, b) =>
+            a.month.localeCompare(b.month)
+        )
+        .map(item => {
+
+            const registeredDays =
+                Object.keys(item.days).length;
+
+            const safeDays =
+                Object.values(item.days)
                     .filter(value => !value)
                     .length;
 
-                return {
-                    ...item,
+            return {
 
-                    registeredDays,
-                    safeDays,
+                ...item,
 
-                    toiletFreedom:
-                        registeredDays
-                            ? Math.round(
-                                safeDays /
-                                registeredDays * 100
-                            )
-                            : null
-                };
-            });
-    },
+                registeredDays,
+                safeDays,
+
+                toiletFreedom:
+                    registeredDays
+                        ? Math.round(
+                            safeDays /
+                            registeredDays * 100
+                        )
+                        : null
+            };
+        });
+
+},
 
     render(containerId = "bowelAnalytics") {
 

@@ -27225,9 +27225,41 @@ const MedicalDocumentEngine = {
         const extension =
             file.name.split(".").pop().toLowerCase();
 
-        if (extension === "txt") {
-            return await file.text();
-        }
+       if (extension === "txt") {
+
+    const buffer =
+        await file.arrayBuffer();
+
+    let decoder;
+
+    try {
+        // Eerst UTF-8 proberen.
+        decoder = new TextDecoder(
+            "utf-8",
+            {
+                fatal: true
+            }
+        );
+
+        return decoder.decode(buffer);
+    }
+    catch (error) {
+
+        // Oudere Windows-tekstbestanden
+        // kunnen Windows-1252 gebruiken.
+
+        console.warn(
+            "TXT-bestand is geen geldige UTF-8. " +
+            "Windows-1252 wordt geprobeerd."
+        );
+
+        decoder = new TextDecoder(
+            "windows-1252"
+        );
+
+        return decoder.decode(buffer);
+    }
+}
 
         if (extension === "docx") {
 

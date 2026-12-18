@@ -30147,216 +30147,443 @@ function validateMedicalDate(dateValue)
     };
 }
 
-function renderMedicalDocumentReview(result)
-{
+function renderMedicalDocumentReview(result) {
+
     const container =
         document.getElementById(
             "medicalDocumentReview"
         );
 
-    if (!container) return;
+    if (!container) {
+        console.warn(
+            "medicalDocumentReview ontbreekt."
+        );
+        return;
+    }
 
     container.replaceChildren();
 
-    const card =
-        document.createElement("div");
+    const findings = Array.isArray(result.findings)
+        ? result.findings
+        : [];
 
+    const conditions = Array.isArray(result.conditions)
+        ? result.conditions
+        : [];
+
+    const treatments = Array.isArray(result.treatments)
+        ? result.treatments
+        : [];
+
+    const events = Array.isArray(result.events)
+        ? result.events
+        : [];
+
+    // =====================================
+    // HOOFDKAART
+    // =====================================
+
+    const card = document.createElement("div");
     card.className = "card";
 
-    const title =
-        document.createElement("h2");
-
-    title.textContent =
-        "✅ Controle medische gegevens";
+    const title = document.createElement("h2");
+    title.textContent = "✅ Controle medische gegevens";
 
     card.appendChild(title);
 
-    const fileInfo =
-        document.createElement("p");
-
+    const fileInfo = document.createElement("p");
     fileInfo.textContent =
-        "Document: " + result.fileName;
+        "Document: " + (result.fileName || "Onbekend");
 
     card.appendChild(fileInfo);
 
-    const typeInfo =
-        document.createElement("p");
-
+    const typeInfo = document.createElement("p");
     typeInfo.textContent =
-        "Onderzoekstype: " +
-        result.documentType;
+        "Documenttype: " +
+        (result.documentType || "Onbekend");
 
     card.appendChild(typeInfo);
 
-    const dateLabel =
-        document.createElement("label");
+    // =====================================
+    // ONDERZOEKSDATUM
+    // =====================================
 
-    dateLabel.textContent =
-        "Onderzoeksdatum";
+    const dateLabel = document.createElement("label");
 
-    const dateInput =
-    document.createElement("input");
+    dateLabel.textContent = "Onderzoeksdatum";
 
-dateInput.type = "date";
+    const dateInput = document.createElement("input");
 
-dateInput.id =
-    "medicalExaminationDate";
+    dateInput.type = "date";
+    dateInput.id = "medicalExaminationDate";
+    dateInput.value = result.examinationDate || "";
+    dateInput.required = findings.length > 0;
 
-dateInput.value =
-    result.examinationDate || "";
+    const dateMessage = document.createElement("div");
 
-dateInput.required = true;
+    dateMessage.style.cssText = `
+        margin-top:6px;
+        font-size:13px;
+    `;
 
-const dateMessage =
-    document.createElement("div");
+    function updateMedicalDateValidation() {
 
-dateMessage.style.cssText = `
-    margin-top:6px;
-    font-size:13px;
-`;
+        if (!findings.length && !dateInput.value) {
+            dateMessage.textContent =
+                "Geen onderzoeksdatum vereist voor deze conceptweergave.";
+            dateMessage.style.color = "#64748b";
+            return;
+        }
 
-function updateMedicalDateValidation()
-{
-    const result =
-        validateMedicalDate(
-            dateInput.value
-        );
+        const validation =
+            validateMedicalDate(dateInput.value);
 
-    if (!result.valid) {
+        if (!validation.valid) {
+
+            dateMessage.textContent =
+                "❌ " + validation.message;
+
+            dateMessage.style.color = "#dc2626";
+
+            return;
+        }
+
+        if (validation.warning) {
+
+            dateMessage.textContent =
+                "⚠️ " + validation.warning;
+
+            dateMessage.style.color = "#b45309";
+
+            return;
+        }
 
         dateMessage.textContent =
-            "❌ " + result.message;
+            "✅ Geldige onderzoeksdatum";
 
-        dateMessage.style.color =
-            "#dc2626";
-
-        return;
+        dateMessage.style.color = "#15803d";
     }
 
-    if (result.warning) {
-
-        dateMessage.textContent =
-            "⚠️ " + result.warning;
-
-        dateMessage.style.color =
-            "#b45309";
-
-        return;
-    }
-
-    dateMessage.textContent =
-        "✅ Geldige onderzoeksdatum";
-
-    dateMessage.style.color =
-        "#15803d";
-}
-
-dateInput.addEventListener(
-    "change",
-    updateMedicalDateValidation
-);
+    dateInput.addEventListener(
+        "change",
+        updateMedicalDateValidation
+    );
 
     dateLabel.appendChild(dateInput);
 
-card.appendChild(dateLabel);
+    card.appendChild(dateLabel);
+    card.appendChild(dateMessage);
 
-card.appendChild(dateMessage);
+    updateMedicalDateValidation();
 
-updateMedicalDateValidation();
+    // =====================================
+    // HULPFUNCTIES
+    // =====================================
 
+    function addHeading(text) {
 
-    const heading =
-        document.createElement("h3");
+        const heading = document.createElement("h3");
 
-    heading.textContent =
-        "Herkende meetwaarden";
+        heading.textContent = text;
 
-    card.appendChild(heading);
+        heading.style.margin = "22px 0 12px";
 
-    if (!result.findings.length) {
+        card.appendChild(heading);
+    }
 
-        const notice =
-            document.createElement("p");
+    function addNotice(text) {
 
-        notice.textContent =
-            "Geen automatisch herkenbare " +
-            "meetwaarden gevonden. " +
-            "Controleer het oorspronkelijke verslag.";
+        const notice = document.createElement("p");
+
+        notice.textContent = text;
+
+        notice.style.cssText = `
+            padding:10px;
+            background:#f8fafc;
+            border-radius:8px;
+            margin-bottom:12px;
+            color:#475569;
+        `;
 
         card.appendChild(notice);
     }
 
-    result.findings.forEach((finding, index) => {
+    function addPreview(items, formatter) {
 
-        const row =
-            document.createElement("div");
+        items.forEach((item, index) => {
 
-        row.className = "medical-review-row";
+            const row = document.createElement("div");
 
-        row.style.cssText = `
-            display:flex;
-            flex-wrap:wrap;
-            align-items:center;
-            gap:10px;
-            padding:12px;
-            border-bottom:1px solid #ddd;
-        `;
+            row.className = "medical-history-preview";
 
-        const checkbox =
-            document.createElement("input");
+            row.style.cssText = `
+                padding:12px;
+                margin-bottom:10px;
+                border:1px solid #e2e8f0;
+                border-left:4px solid #f59e0b;
+                border-radius:8px;
+                background:#fffbeb;
+            `;
 
-        checkbox.type = "checkbox";
-        checkbox.checked = false;
-        checkbox.dataset.index = index;
-        checkbox.className = "medicalAccept";
+            const heading = document.createElement("strong");
 
-        const label =
-            document.createElement("span");
+            heading.textContent =
+                (index + 1) + ". " + formatter(item);
 
-        label.textContent =
-            finding.parameter;
+            row.appendChild(heading);
 
-        const value =
-            document.createElement("input");
+            const date = document.createElement("div");
 
-        value.type = "number";
-        value.step = "any";
-        value.value = finding.value;
-        value.className = "medicalValue";
-        value.dataset.index = index;
+            date.textContent =
+                "📅 Datum: " +
+                (item.eventDate || "Onbekend") +
+                " (" +
+                (item.datePrecision || "unknown") +
+                ")";
 
-        const unit =
-            document.createElement("input");
+            date.style.marginTop = "6px";
 
-        unit.type = "text";
-        unit.value = finding.unit;
-        unit.className = "medicalUnit";
-        unit.dataset.index = index;
+            row.appendChild(date);
 
-        row.append(
-            checkbox,
-            label,
-            value,
-            unit
+            const status = document.createElement("div");
+
+            status.textContent =
+                "Status: nog te controleren";
+
+            status.style.cssText = `
+                color:#92400e;
+                font-size:12px;
+                margin-top:6px;
+            `;
+
+            row.appendChild(status);
+
+            const details = document.createElement("details");
+
+            const summary = document.createElement("summary");
+
+            summary.textContent = "Oorspronkelijke tekst bekijken";
+
+            details.appendChild(summary);
+
+            const source = document.createElement("p");
+
+            source.textContent =
+                item.sourceText || "Geen brontekst beschikbaar";
+
+            source.style.cssText = `
+                margin-top:8px;
+                white-space:pre-wrap;
+                overflow-wrap:anywhere;
+            `;
+
+            details.appendChild(source);
+
+            row.appendChild(details);
+
+            card.appendChild(row);
+        });
+    }
+
+    // =====================================
+    // 1. MEDISCHE MEETWAARDEN
+    // =====================================
+
+    addHeading("🧪 Herkende meetwaarden");
+
+    if (!findings.length) {
+
+        addNotice(
+            "Geen automatisch herkenbare meetwaarden gevonden."
         );
 
-        card.appendChild(row);
-    });
+    } else {
 
-    const saveButton =
-        document.createElement("button");
+        findings.forEach((finding, index) => {
 
-    saveButton.className = "action-btn";
+            const row = document.createElement("div");
 
-    saveButton.textContent =
-        "💾 Goedgekeurde gegevens opslaan";
+            row.className = "medical-review-row";
 
-    saveButton.addEventListener(
-        "click",
-        saveReviewedMedicalDocument
+            row.style.cssText = `
+                display:flex;
+                flex-wrap:wrap;
+                align-items:center;
+                gap:10px;
+                padding:12px;
+                border-bottom:1px solid #ddd;
+            `;
+
+            const checkbox = document.createElement("input");
+
+            checkbox.type = "checkbox";
+            checkbox.checked = false;
+            checkbox.dataset.index = index;
+            checkbox.className = "medicalAccept";
+
+            const label = document.createElement("span");
+
+            label.textContent = finding.parameter;
+
+            const value = document.createElement("input");
+
+            value.type = "number";
+            value.step = "any";
+            value.value = finding.value;
+            value.className = "medicalValue";
+            value.dataset.index = index;
+
+            const unit = document.createElement("input");
+
+            unit.type = "text";
+            unit.value = finding.unit;
+            unit.className = "medicalUnit";
+            unit.dataset.index = index;
+
+            row.append(
+                checkbox,
+                label,
+                value,
+                unit
+            );
+
+            card.appendChild(row);
+        });
+    }
+
+    // =====================================
+    // 2. DIAGNOSES
+    // =====================================
+
+    addHeading(
+        "🩺 Diagnoses en aandoeningen (" +
+        conditions.length + ")"
     );
 
-    card.appendChild(saveButton);
+    if (!conditions.length) {
+
+        addNotice(
+            "Geen diagnoses automatisch herkend."
+        );
+
+    } else {
+
+        addPreview(
+            conditions,
+            item => item.name || "Onbekende aandoening"
+        );
+    }
+
+    // =====================================
+    // 3. HISTORISCHE BEHANDELINGEN
+    // =====================================
+
+    addHeading(
+        "💊 Historische behandelingen (" +
+        treatments.length + ")"
+    );
+
+    if (!treatments.length) {
+
+        addNotice(
+            "Geen historische behandelingen herkend."
+        );
+
+    } else {
+
+        addPreview(
+            treatments,
+            item => {
+
+                const medication =
+                    item.medication || "Onbekende medicatie";
+
+                const action =
+                    item.action || "mentioned";
+
+                const dose = item.dose
+                    ? " | " +
+                      item.dose.value +
+                      " " +
+                      item.dose.unit
+                    : "";
+
+                return medication + " | " + action + dose;
+            }
+        );
+    }
+
+    // =====================================
+    // 4. MEDISCHE GEBEURTENISSEN
+    // =====================================
+
+    addHeading(
+        "📅 Medische gebeurtenissen (" +
+        events.length + ")"
+    );
+
+    if (!events.length) {
+
+        addNotice(
+            "Geen medische gebeurtenissen herkend."
+        );
+
+    } else {
+
+        addPreview(
+            events,
+            item => {
+
+                return (
+                    (item.category || "other") +
+                    " | " +
+                    (item.description || "Geen beschrijving")
+                );
+
+            }
+        );
+    }
+
+    // =====================================
+    // 5. OPSLAG
+    // =====================================
+
+    addHeading("💾 Opslaan");
+
+    addNotice(
+        "Let op: voorlopig worden alleen goedgekeurde " +
+        "medische meetwaarden opgeslagen. " +
+        "Diagnoses, behandelingen en gebeurtenissen " +
+        "zijn nog concepten en worden niet opgeslagen."
+    );
+
+    if (findings.length) {
+
+        const saveButton =
+            document.createElement("button");
+
+        saveButton.type = "button";
+        saveButton.className = "action-btn";
+
+        saveButton.textContent =
+            "💾 Goedgekeurde meetwaarden opslaan";
+
+        saveButton.addEventListener(
+            "click",
+            saveReviewedMedicalDocument
+        );
+
+        card.appendChild(saveButton);
+
+    } else {
+
+        addNotice(
+            "Opslag is nog niet beschikbaar voor documenten " +
+            "zonder meetwaarden. We breiden hiervoor " +
+            "de opslagfunctie afzonderlijk uit."
+        );
+    }
+
     container.appendChild(card);
 }
 

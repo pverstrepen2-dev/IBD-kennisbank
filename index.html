@@ -30425,309 +30425,7 @@ function renderMedicalDocumentReview(result) {
         card.appendChild(notice);
     }
 
-// =========================================
-// MEDICAL DOCUMENT ENGINE V2
-// GESELECTEERDE GEGEVENS VERZAMELEN
-// =========================================
 
-function collectReviewedMedicalHistory(pending) {
-
-    const approved = {
-        conditions: [],
-        treatments: [],
-        investigations: [],
-        procedures: []
-    };
-
-    const skipped = {
-        unsupported: 0,
-        duplicate: 0
-    };
-
-    const selected =
-        document.querySelectorAll(
-            "#medicalDocumentReview " +
-            ".medicalHistoryAccept:checked"
-        );
-
-    const normalize = value =>
-        String(value ?? "")
-            .trim()
-            .toLowerCase()
-            .replace(/\s+/g, " ");
-
-    const seen = new Set();
-
-    const health =
-        MedicalDocumentEngine.ensureStructure();
-
-    const collections = {
-
-        condition: {
-            source: pending.conditions || [],
-            storage: health.medicalConditions || [],
-            target: approved.conditions
-        },
-
-        treatment: {
-            source: pending.treatments || [],
-            storage: health.medicalTreatmentHistory || [],
-            target: approved.treatments
-        },
-
-        investigation: {
-            source: pending.events || [],
-            storage: health.medicalInvestigations || [],
-            target: approved.investigations
-        },
-
-        procedure: {
-            source: pending.events || [],
-            storage: health.medicalProcedures || [],
-            target: approved.procedures
-        }
-
-    };
-
-    const selectedEvents = new Set();
-
-    for (const checkbox of selected) {
-
-        const category =
-            checkbox.dataset.category;
-
-        const index =
-            Number(checkbox.dataset.index);
-
-        if (!Number.isInteger(index) || index < 0) {
-            throw new Error(
-                "Ongeldige selectie-index."
-            );
-        }
-
-        let targetCategory = category;
-
-        if (category === "event") {
-
-            const event =
-                pending.events?.[index];
-
-            if (!event) {
-                throw new Error(
-                    "Medische gebeurtenis ontbreekt."
-                );
-            }
-
-            if (event.category === "investigation") {
-                targetCategory = "investigation";
-            }
-
-            else if (event.category === "procedure") {
-                targetCategory = "procedure";
-            }
-
-            else {
-                // Treatment- en condition-events worden
-                // via hun eigen categorie verwerkt.
-
-                skipped.unsupported++;
-                continue;
-            }
-
-            selectedEvents.add(index);
-        }
-
-        const config =
-            collections[targetCategory];
-
-        if (!config) {
-            skipped.unsupported++;
-            continue;
-        }
-
-        const original =
-            config.source[index];
-
-        if (!original) {
-            throw new Error(
-                "Geselecteerd brongegeven ontbreekt."
-            );
-        }
-
-        const row =
-            document.querySelector(
-                `.medical-history-preview` +
-                `[data-category="${category}"]` +
-                `[data-index="${index}"]`
-            );
-
-        if (!row) {
-            throw new Error(
-                "Controlekaart ontbreekt."
-            );
-        }
-
-        const dateValue =
-            row.querySelector(
-                ".medicalHistoryDate"
-            )?.value ?? "";
-
-        const precision =
-            row.querySelector(
-                ".medicalHistoryPrecision"
-            )?.value ?? "unknown";
-
-        const validation =
-            validateMedicalHistoryDate(
-                dateValue,
-                precision
-            );
-
-        if (!validation.valid) {
-            throw new Error(
-                "Ongeldige datum bij: " +
-                (original.description ||
-                 original.name ||
-                 original.medication ||
-                 category)
-            );
-        }
-
-        const description =
-            row.querySelector(
-                ".medicalHistoryDescription"
-            )?.value.trim();
-
-        if (!description) {
-            throw new Error(
-                "Een geselecteerde beschrijving mag niet leeg zijn."
-            );
-        }
-
-        const conditionStatus =
-            category === "condition"
-                ? row.querySelector(
-                    ".medicalConditionStatus"
-                )?.value
-                : undefined;
-
-        if (
-            category === "condition" &&
-            ![
-                "unknown",
-                "active",
-                "historical",
-                "resolved"
-            ].includes(conditionStatus)
-        ) {
-            throw new Error(
-                "Ongeldige diagnosestatus."
-            );
-        }
-
-        // =====================================
-        // RECORD VOORBEREIDEN
-        // =====================================
-
-        const record = {
-
-            ...original,
-
-            id: crypto.randomUUID(),
-
-            category: targetCategory,
-
-            eventDate:
-                validation.date,
-
-            datePrecision:
-                validation.precision,
-
-            description,
-
-            sourceText:
-                original.sourceText || "",
-
-            status: "verified",
-
-            created:
-                new Date().toISOString()
-
-        };
-
-        if (category === "condition") {
-            record.conditionStatus =
-                conditionStatus;
-        }
-
-        if (category === "treatment") {
-            record.historical = true;
-        }
-
-        // =====================================
-        // DUPLICAATCONTROLE
-        // =====================================
-
-        const key = [
-            targetCategory,
-            normalize(
-                record.name ||
-                record.medication ||
-                record.description
-            ),
-            record.eventDate || "",
-            record.datePrecision,
-            normalize(record.action || ""),
-            normalize(
-                record.dose
-                    ? `${record.dose.value}${record.dose.unit}`
-                    : ""
-            )
-        ].join("|");
-
-        if (seen.has(key)) {
-            skipped.duplicate++;
-            continue;
-        }
-
-        const exists =
-            config.storage.some(existing => {
-
-                const existingKey = [
-                    targetCategory,
-                    normalize(
-                        existing.name ||
-                        existing.medication ||
-                        existing.description
-                    ),
-                    existing.eventDate || "",
-                    existing.datePrecision,
-                    normalize(existing.action || ""),
-                    normalize(
-                        existing.dose
-                            ? `${existing.dose.value}${existing.dose.unit}`
-                            : ""
-                    )
-                ].join("|");
-
-                return existingKey === key;
-            });
-
-        if (exists) {
-            skipped.duplicate++;
-            continue;
-        }
-
-        seen.add(key);
-
-        config.target.push(record);
-    }
-
-    return {
-        approved,
-        skipped
-    };
-}
 
     function addPreview(items, formatter, category) {
 
@@ -31307,6 +31005,310 @@ function collectReviewedMedicalHistory(pending) {
     }
 
     container.appendChild(card);
+}
+
+// =========================================
+// MEDICAL DOCUMENT ENGINE V2
+// GESELECTEERDE GEGEVENS VERZAMELEN
+// =========================================
+
+function collectReviewedMedicalHistory(pending) {
+
+    const approved = {
+        conditions: [],
+        treatments: [],
+        investigations: [],
+        procedures: []
+    };
+
+    const skipped = {
+        unsupported: 0,
+        duplicate: 0
+    };
+
+    const selected =
+        document.querySelectorAll(
+            "#medicalDocumentReview " +
+            ".medicalHistoryAccept:checked"
+        );
+
+    const normalize = value =>
+        String(value ?? "")
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, " ");
+
+    const seen = new Set();
+
+    const health =
+        MedicalDocumentEngine.ensureStructure();
+
+    const collections = {
+
+        condition: {
+            source: pending.conditions || [],
+            storage: health.medicalConditions || [],
+            target: approved.conditions
+        },
+
+        treatment: {
+            source: pending.treatments || [],
+            storage: health.medicalTreatmentHistory || [],
+            target: approved.treatments
+        },
+
+        investigation: {
+            source: pending.events || [],
+            storage: health.medicalInvestigations || [],
+            target: approved.investigations
+        },
+
+        procedure: {
+            source: pending.events || [],
+            storage: health.medicalProcedures || [],
+            target: approved.procedures
+        }
+
+    };
+
+    const selectedEvents = new Set();
+
+    for (const checkbox of selected) {
+
+        const category =
+            checkbox.dataset.category;
+
+        const index =
+            Number(checkbox.dataset.index);
+
+        if (!Number.isInteger(index) || index < 0) {
+            throw new Error(
+                "Ongeldige selectie-index."
+            );
+        }
+
+        let targetCategory = category;
+
+        if (category === "event") {
+
+            const event =
+                pending.events?.[index];
+
+            if (!event) {
+                throw new Error(
+                    "Medische gebeurtenis ontbreekt."
+                );
+            }
+
+            if (event.category === "investigation") {
+                targetCategory = "investigation";
+            }
+
+            else if (event.category === "procedure") {
+                targetCategory = "procedure";
+            }
+
+            else {
+                // Treatment- en condition-events worden
+                // via hun eigen categorie verwerkt.
+
+                skipped.unsupported++;
+                continue;
+            }
+
+            selectedEvents.add(index);
+        }
+
+        const config =
+            collections[targetCategory];
+
+        if (!config) {
+            skipped.unsupported++;
+            continue;
+        }
+
+        const original =
+            config.source[index];
+
+        if (!original) {
+            throw new Error(
+                "Geselecteerd brongegeven ontbreekt."
+            );
+        }
+
+        const row =
+            document.querySelector(
+                `.medical-history-preview` +
+                `[data-category="${category}"]` +
+                `[data-index="${index}"]`
+            );
+
+        if (!row) {
+            throw new Error(
+                "Controlekaart ontbreekt."
+            );
+        }
+
+        const dateValue =
+            row.querySelector(
+                ".medicalHistoryDate"
+            )?.value ?? "";
+
+        const precision =
+            row.querySelector(
+                ".medicalHistoryPrecision"
+            )?.value ?? "unknown";
+
+        const validation =
+            validateMedicalHistoryDate(
+                dateValue,
+                precision
+            );
+
+        if (!validation.valid) {
+            throw new Error(
+                "Ongeldige datum bij: " +
+                (original.description ||
+                 original.name ||
+                 original.medication ||
+                 category)
+            );
+        }
+
+        const description =
+            row.querySelector(
+                ".medicalHistoryDescription"
+            )?.value.trim();
+
+        if (!description) {
+            throw new Error(
+                "Een geselecteerde beschrijving mag niet leeg zijn."
+            );
+        }
+
+        const conditionStatus =
+            category === "condition"
+                ? row.querySelector(
+                    ".medicalConditionStatus"
+                )?.value
+                : undefined;
+
+        if (
+            category === "condition" &&
+            ![
+                "unknown",
+                "active",
+                "historical",
+                "resolved"
+            ].includes(conditionStatus)
+        ) {
+            throw new Error(
+                "Ongeldige diagnosestatus."
+            );
+        }
+
+        // =====================================
+        // RECORD VOORBEREIDEN
+        // =====================================
+
+        const record = {
+
+            ...original,
+
+            id: crypto.randomUUID(),
+
+            category: targetCategory,
+
+            eventDate:
+                validation.date,
+
+            datePrecision:
+                validation.precision,
+
+            description,
+
+            sourceText:
+                original.sourceText || "",
+
+            status: "verified",
+
+            created:
+                new Date().toISOString()
+
+        };
+
+        if (category === "condition") {
+            record.conditionStatus =
+                conditionStatus;
+        }
+
+        if (category === "treatment") {
+            record.historical = true;
+        }
+
+        // =====================================
+        // DUPLICAATCONTROLE
+        // =====================================
+
+        const key = [
+            targetCategory,
+            normalize(
+                record.name ||
+                record.medication ||
+                record.description
+            ),
+            record.eventDate || "",
+            record.datePrecision,
+            normalize(record.action || ""),
+            normalize(
+                record.dose
+                    ? `${record.dose.value}${record.dose.unit}`
+                    : ""
+            )
+        ].join("|");
+
+        if (seen.has(key)) {
+            skipped.duplicate++;
+            continue;
+        }
+
+        const exists =
+            config.storage.some(existing => {
+
+                const existingKey = [
+                    targetCategory,
+                    normalize(
+                        existing.name ||
+                        existing.medication ||
+                        existing.description
+                    ),
+                    existing.eventDate || "",
+                    existing.datePrecision,
+                    normalize(existing.action || ""),
+                    normalize(
+                        existing.dose
+                            ? `${existing.dose.value}${existing.dose.unit}`
+                            : ""
+                    )
+                ].join("|");
+
+                return existingKey === key;
+            });
+
+        if (exists) {
+            skipped.duplicate++;
+            continue;
+        }
+
+        seen.add(key);
+
+        config.target.push(record);
+    }
+
+    return {
+        approved,
+        skipped
+    };
 }
 
 async function saveReviewedMedicalDocument() {

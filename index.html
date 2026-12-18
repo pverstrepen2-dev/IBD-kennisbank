@@ -29065,6 +29065,45 @@ extractTreatmentHistory(text) {
 
     return treatments;
 },
+
+// =========================================
+// MEDICAL DOCUMENT ENGINE V2
+// Gezamenlijke analyse
+// =========================================
+
+analyzeMedicalHistory(text) {
+
+    if (
+        typeof text !== "string" ||
+        !text.trim()
+    ) {
+        return {
+            events: [],
+            conditions: [],
+            treatments: []
+        };
+    }
+
+    const events =
+        this.extractMedicalEvents(text);
+
+    const conditions =
+        this.extractMedicalConditions(text);
+
+    const treatments =
+        this.extractTreatmentHistory(text);
+
+    return {
+
+        events,
+
+        conditions,
+
+        treatments
+
+    };
+
+},
     pending: null,
 
     ensureStructure() {

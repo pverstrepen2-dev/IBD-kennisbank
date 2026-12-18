@@ -28763,6 +28763,308 @@ extractMedicalConditions(text) {
     return conditions;
 
 },
+
+// =========================================
+// MEDICAL DOCUMENT ENGINE V2
+// Historische medicatie herkennen
+// =========================================
+
+extractTreatmentHistory(text) {
+
+    if (
+        typeof text !== "string" ||
+        !text.trim()
+    ) {
+        return [];
+    }
+
+    const treatments = [];
+
+    // =====================================
+    // 1. HERKENBARE GENEESMIDDELEN
+    // =====================================
+
+    const medications = [
+        {
+            name: "Medrol",
+            pattern: /\bmedrol\b/i
+        },
+        {
+            name: "Imuran",
+            pattern: /\bimuran\b/i
+        },
+        {
+            name: "Azathioprine",
+            pattern: /\bazathioprine\b/i
+        },
+        {
+            name: "Remicade",
+            pattern: /\bremicade\b/i
+        },
+        {
+            name: "Infliximab",
+            pattern: /\binfliximab\b/i
+        },
+        {
+            name: "Diflucan",
+            pattern: /\bdiflucan\b/i
+        },
+        {
+            name: "Venofer",
+            pattern: /\bvenofer\b/i
+        }
+    ];
+
+    // =====================================
+    // 2. TEKSTREGELS
+    // =====================================
+
+    const lines = text
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(Boolean);
+
+    // =====================================
+    // 3. DATUMHERKENNING
+    // =====================================
+
+    function getDate(line) {
+
+        const match = line.match(
+            /^\s*(?:(\d{1,2})[/-](\d{1,2})[/-](\d{4})|(\d{1,2})[/-](\d{4})|(\d{4}))(?=\s|[:;,.]|$)/
+        );
+
+        if (!match) {
+            return {
+                eventDate: null,
+                datePrecision: "unknown"
+            };
+        }
+
+        const validDay = (year, month, day) => {
+
+            if (
+                year < 1900 ||
+                year > new Date().getFullYear() + 1
+            ) {
+                return false;
+            }
+
+            const date = new Date(
+                Date.UTC(year, month - 1, day)
+            );
+
+            return (
+                date.getUTCFullYear() === year &&
+                date.getUTCMonth() === month - 1 &&
+                date.getUTCDate() === day
+            );
+        };
+
+        if (match[1]) {
+
+            const day = Number(match[1]);
+            const month = Number(match[2]);
+            const year = Number(match[3]);
+
+            if (!validDay(year, month, day)) {
+                return {
+                    eventDate: null,
+                    datePrecision: "unknown"
+                };
+            }
+
+            return {
+                eventDate:
+                    `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+                datePrecision: "day"
+            };
+        }
+
+        if (match[4]) {
+
+            const month = Number(match[4]);
+            const year = Number(match[5]);
+
+            if (
+                month < 1 ||
+                month > 12 ||
+                year < 1900
+            ) {
+                return {
+                    eventDate: null,
+                    datePrecision: "unknown"
+                };
+            }
+
+            return {
+                eventDate:
+                    `${year}-${String(month).padStart(2, "0")}`,
+                datePrecision: "month"
+            };
+        }
+
+        return {
+            eventDate: match[6],
+            datePrecision: "year"
+        };
+    }
+
+    // =====================================
+    // 4. BEHANDELINGSGEBEURTENIS HERKENNEN
+    // =====================================
+
+    function detectAction(line) {
+
+        const value = line.toLowerCase();
+
+        if (
+            /\b(stop|gestopt|stopgezet|stopzetting|gestaakt)\b/.test(value)
+        ) {
+            return "stop";
+        }
+
+        if (
+            /\b(verhoogd|verhoging|opgehoogd)\b/.test(value)
+        ) {
+            return "dose_increase";
+        }
+
+        if (
+            /\b(verlaagd|verlaging|afgebouwd|afbouw)\b/.test(value)
+        ) {
+            return "dose_decrease";
+        }
+
+        if (
+            /\b(subcutaan|subcutane|intraveneus|toedieningsvorm)\b/.test(value)
+        ) {
+            return "route_change";
+        }
+
+        if (
+            /\b(wekelijks|tweewekelijks|maandelijks|frequentie)\b/.test(value)
+        ) {
+            return "frequency_change";
+        }
+
+        if (
+            /\b(start|gestart|opgestart|opstart|initiatie)\b/.test(value)
+        ) {
+            return "start";
+        }
+
+        return "mentioned";
+    }
+
+    // =====================================
+    // 5. DOSIS HERKENNEN
+    // =====================================
+
+    function extractDose(line) {
+
+        const match = line.match(
+            /\b(\d+(?:[.,]\d+)?)\s*(mg|g|µg|mcg)\b/i
+        );
+
+        if (!match) {
+            return null;
+        }
+
+        return {
+            value: Number(
+                match[1].replace(",", ".")
+            ),
+            unit: match[2].toLowerCase()
+        };
+    }
+
+    // =====================================
+    // 6. GEBEURTENISSEN VERZAMELEN
+    // =====================================
+
+    for (const line of lines) {
+
+        const dateInfo = getDate(line);
+
+        const action = detectAction(line);
+
+        const dose = extractDose(line);
+
+        // Voorkom dubbele herkenning van
+        // exact hetzelfde geneesmiddel.
+
+        const found = new Set();
+
+        for (const medication of medications) {
+
+            if (!medication.pattern.test(line)) {
+                continue;
+            }
+
+            if (found.has(medication.name)) {
+                continue;
+            }
+
+            found.add(medication.name);
+
+            treatments.push({
+
+                id:
+                    typeof crypto !== "undefined" &&
+                    typeof crypto.randomUUID === "function"
+                        ? crypto.randomUUID()
+                        : "treatment-" +
+                          Date.now() + "-" +
+                          Math.random()
+                              .toString(36)
+                              .slice(2),
+
+                category:
+                    "treatment",
+
+                medication:
+                    medication.name,
+
+                action,
+
+                dose,
+
+                eventDate:
+                    dateInfo.eventDate,
+
+                datePrecision:
+                    dateInfo.datePrecision,
+
+                description:
+                    line,
+
+                sourceText:
+                    line,
+
+                documentId:
+                    null,
+
+                status:
+                    "pending",
+
+                requiresReview:
+                    true,
+
+                historical:
+                    true,
+
+                created:
+                    new Date().toISOString()
+
+            });
+
+        }
+
+    }
+
+    return treatments;
+},
     pending: null,
 
     ensureStructure() {

@@ -28365,6 +28365,123 @@ border-bottom:1px solid #ddd;
 `;
 }
 
+// =========================================
+// MEDICAL DOCUMENT ENGINE V2
+// VALIDATIE HISTORISCHE DATUMS
+// =========================================
+
+function validateMedicalHistoryDate(value, precision) {
+
+    const text = String(value ?? "").trim();
+
+    if (precision === "unknown") {
+
+        return {
+            valid: text === "",
+            date: null,
+            precision: "unknown",
+            message: text === ""
+                ? ""
+                : "Kies eerst een datumnauwkeurigheid."
+        };
+    }
+
+    if (precision === "year") {
+
+        if (!/^\d{4}$/.test(text)) {
+            return {
+                valid: false,
+                message: "Gebruik JJJJ."
+            };
+        }
+
+        const year = Number(text);
+
+        if (year < 1900 || year > 2100) {
+            return {
+                valid: false,
+                message: "Controleer het jaartal."
+            };
+        }
+
+        return {
+            valid: true,
+            date: text,
+            precision: "year"
+        };
+    }
+
+    if (precision === "month") {
+
+        if (!/^\d{4}-\d{2}$/.test(text)) {
+            return {
+                valid: false,
+                message: "Gebruik JJJJ-MM."
+            };
+        }
+
+        const year = Number(text.slice(0, 4));
+        const month = Number(text.slice(5, 7));
+
+        if (
+            year < 1900 ||
+            year > 2100 ||
+            month < 1 ||
+            month > 12
+        ) {
+            return {
+                valid: false,
+                message: "Ongeldige maanddatum."
+            };
+        }
+
+        return {
+            valid: true,
+            date: text,
+            precision: "month"
+        };
+    }
+
+    if (precision === "day") {
+
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+            return {
+                valid: false,
+                message: "Gebruik JJJJ-MM-DD."
+            };
+        }
+
+        const year = Number(text.slice(0, 4));
+        const month = Number(text.slice(5, 7));
+        const day = Number(text.slice(8, 10));
+
+        const parsed = new Date(
+            Date.UTC(year, month - 1, day)
+        );
+
+        const valid =
+            year >= 1900 &&
+            year <= 2100 &&
+            parsed.getUTCFullYear() === year &&
+            parsed.getUTCMonth() + 1 === month &&
+            parsed.getUTCDate() === day;
+
+        return {
+            valid,
+            date: valid ? text : null,
+            precision: "day",
+            message: valid
+                ? ""
+                : "Ongeldige volledige datum."
+        };
+    }
+
+    return {
+        valid: false,
+        message: "Onbekende datumnauwkeurigheid."
+    };
+}
+
 const MedicalDocumentEngine = {
 
     // =========================================
@@ -30308,6 +30425,310 @@ function renderMedicalDocumentReview(result) {
         card.appendChild(notice);
     }
 
+// =========================================
+// MEDICAL DOCUMENT ENGINE V2
+// GESELECTEERDE GEGEVENS VERZAMELEN
+// =========================================
+
+function collectReviewedMedicalHistory(pending) {
+
+    const approved = {
+        conditions: [],
+        treatments: [],
+        investigations: [],
+        procedures: []
+    };
+
+    const skipped = {
+        unsupported: 0,
+        duplicate: 0
+    };
+
+    const selected =
+        document.querySelectorAll(
+            "#medicalDocumentReview " +
+            ".medicalHistoryAccept:checked"
+        );
+
+    const normalize = value =>
+        String(value ?? "")
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, " ");
+
+    const seen = new Set();
+
+    const health =
+        MedicalDocumentEngine.ensureStructure();
+
+    const collections = {
+
+        condition: {
+            source: pending.conditions || [],
+            storage: health.medicalConditions || [],
+            target: approved.conditions
+        },
+
+        treatment: {
+            source: pending.treatments || [],
+            storage: health.medicalTreatmentHistory || [],
+            target: approved.treatments
+        },
+
+        investigation: {
+            source: pending.events || [],
+            storage: health.medicalInvestigations || [],
+            target: approved.investigations
+        },
+
+        procedure: {
+            source: pending.events || [],
+            storage: health.medicalProcedures || [],
+            target: approved.procedures
+        }
+
+    };
+
+    const selectedEvents = new Set();
+
+    for (const checkbox of selected) {
+
+        const category =
+            checkbox.dataset.category;
+
+        const index =
+            Number(checkbox.dataset.index);
+
+        if (!Number.isInteger(index) || index < 0) {
+            throw new Error(
+                "Ongeldige selectie-index."
+            );
+        }
+
+        let targetCategory = category;
+
+        if (category === "event") {
+
+            const event =
+                pending.events?.[index];
+
+            if (!event) {
+                throw new Error(
+                    "Medische gebeurtenis ontbreekt."
+                );
+            }
+
+            if (event.category === "investigation") {
+                targetCategory = "investigation";
+            }
+
+            else if (event.category === "procedure") {
+                targetCategory = "procedure";
+            }
+
+            else {
+                // Treatment- en condition-events worden
+                // via hun eigen categorie verwerkt.
+
+                skipped.unsupported++;
+                continue;
+            }
+
+            selectedEvents.add(index);
+        }
+
+        const config =
+            collections[targetCategory];
+
+        if (!config) {
+            skipped.unsupported++;
+            continue;
+        }
+
+        const original =
+            config.source[index];
+
+        if (!original) {
+            throw new Error(
+                "Geselecteerd brongegeven ontbreekt."
+            );
+        }
+
+        const row =
+            document.querySelector(
+                `.medical-history-preview` +
+                `[data-category="${category}"]` +
+                `[data-index="${index}"]`
+            );
+
+        if (!row) {
+            throw new Error(
+                "Controlekaart ontbreekt."
+            );
+        }
+
+        const dateValue =
+            row.querySelector(
+                ".medicalHistoryDate"
+            )?.value ?? "";
+
+        const precision =
+            row.querySelector(
+                ".medicalHistoryPrecision"
+            )?.value ?? "unknown";
+
+        const validation =
+            validateMedicalHistoryDate(
+                dateValue,
+                precision
+            );
+
+        if (!validation.valid) {
+            throw new Error(
+                "Ongeldige datum bij: " +
+                (original.description ||
+                 original.name ||
+                 original.medication ||
+                 category)
+            );
+        }
+
+        const description =
+            row.querySelector(
+                ".medicalHistoryDescription"
+            )?.value.trim();
+
+        if (!description) {
+            throw new Error(
+                "Een geselecteerde beschrijving mag niet leeg zijn."
+            );
+        }
+
+        const conditionStatus =
+            category === "condition"
+                ? row.querySelector(
+                    ".medicalConditionStatus"
+                )?.value
+                : undefined;
+
+        if (
+            category === "condition" &&
+            ![
+                "unknown",
+                "active",
+                "historical",
+                "resolved"
+            ].includes(conditionStatus)
+        ) {
+            throw new Error(
+                "Ongeldige diagnosestatus."
+            );
+        }
+
+        // =====================================
+        // RECORD VOORBEREIDEN
+        // =====================================
+
+        const record = {
+
+            ...original,
+
+            id: crypto.randomUUID(),
+
+            category: targetCategory,
+
+            eventDate:
+                validation.date,
+
+            datePrecision:
+                validation.precision,
+
+            description,
+
+            sourceText:
+                original.sourceText || "",
+
+            status: "verified",
+
+            created:
+                new Date().toISOString()
+
+        };
+
+        if (category === "condition") {
+            record.conditionStatus =
+                conditionStatus;
+        }
+
+        if (category === "treatment") {
+            record.historical = true;
+        }
+
+        // =====================================
+        // DUPLICAATCONTROLE
+        // =====================================
+
+        const key = [
+            targetCategory,
+            normalize(
+                record.name ||
+                record.medication ||
+                record.description
+            ),
+            record.eventDate || "",
+            record.datePrecision,
+            normalize(record.action || ""),
+            normalize(
+                record.dose
+                    ? `${record.dose.value}${record.dose.unit}`
+                    : ""
+            )
+        ].join("|");
+
+        if (seen.has(key)) {
+            skipped.duplicate++;
+            continue;
+        }
+
+        const exists =
+            config.storage.some(existing => {
+
+                const existingKey = [
+                    targetCategory,
+                    normalize(
+                        existing.name ||
+                        existing.medication ||
+                        existing.description
+                    ),
+                    existing.eventDate || "",
+                    existing.datePrecision,
+                    normalize(existing.action || ""),
+                    normalize(
+                        existing.dose
+                            ? `${existing.dose.value}${existing.dose.unit}`
+                            : ""
+                    )
+                ].join("|");
+
+                return existingKey === key;
+            });
+
+        if (exists) {
+            skipped.duplicate++;
+            continue;
+        }
+
+        seen.add(key);
+
+        config.target.push(record);
+    }
+
+    return {
+        approved,
+        skipped
+    };
+}
+
     function addPreview(items, formatter, category) {
 
     items.forEach((item, index) => {
@@ -30316,45 +30737,33 @@ function renderMedicalDocumentReview(result) {
 
         row.className = "medical-history-preview";
 
+        row.dataset.category = category;
+        row.dataset.index = String(index);
+
         row.style.cssText = `
-            padding:12px;
-            margin-bottom:10px;
+            padding:15px;
+            margin-bottom:12px;
             border:1px solid #e2e8f0;
             border-left:4px solid #2563eb;
-            border-radius:8px;
+            border-radius:10px;
             background:#f8fafc;
         `;
 
         // =====================================
-        // SELECTIEVAKJE
+        // SELECTIE
         // =====================================
 
         const checkbox =
             document.createElement("input");
 
         checkbox.type = "checkbox";
-
         checkbox.checked = false;
 
         checkbox.className =
             "medicalHistoryAccept";
 
-        checkbox.dataset.category =
-            category;
-
-        checkbox.dataset.index =
-            index;
-
-        checkbox.setAttribute(
-            "aria-label",
-            "Goedkeuren: " + formatter(item)
-        );
-
-        row.appendChild(checkbox);
-
-        // =====================================
-        // BESCHRIJVING
-        // =====================================
+        checkbox.dataset.category = category;
+        checkbox.dataset.index = String(index);
 
         const heading =
             document.createElement("strong");
@@ -30362,210 +30771,310 @@ function renderMedicalDocumentReview(result) {
         heading.textContent =
             " " + formatter(item);
 
-        heading.style.marginLeft = "8px";
-
-        row.appendChild(heading);
+        row.append(checkbox, heading);
 
         // =====================================
-        // DATUM
+        // DIAGNOSESTATUS
         // =====================================
 
-        const date =
+        if (category === "condition") {
+
+            const label =
+                document.createElement("label");
+
+            label.textContent =
+                "🩺 Status aandoening";
+
+            label.style.cssText = `
+                display:block;
+                margin-top:12px;
+                font-weight:600;
+            `;
+
+            const select =
+                document.createElement("select");
+
+            select.className =
+                "medicalConditionStatus";
+
+            select.dataset.index = String(index);
+
+            const options = [
+                ["unknown", "❔ Onbekend"],
+                ["active", "🟢 Actief"],
+                ["historical", "📜 Historisch"],
+                ["resolved", "⚪ Niet meer van toepassing"]
+            ];
+
+            options.forEach(([value, text]) => {
+
+                const option =
+                    document.createElement("option");
+
+                option.value = value;
+                option.textContent = text;
+
+                select.appendChild(option);
+            });
+
+            select.value =
+                options.some(
+                    option =>
+                        option[0] === item.conditionStatus
+                )
+                    ? item.conditionStatus
+                    : "unknown";
+
+            select.style.cssText = `
+                display:block;
+                width:100%;
+                padding:9px;
+                margin-top:6px;
+            `;
+
+            label.appendChild(select);
+            row.appendChild(label);
+        }
+
+        // =====================================
+        // DATUMNAUWKEURIGHEID
+        // =====================================
+
+        const precisionLabel =
+            document.createElement("label");
+
+        precisionLabel.textContent =
+            "🗓️ Datumnauwkeurigheid";
+
+        precisionLabel.style.cssText = `
+            display:block;
+            margin-top:12px;
+        `;
+
+        const precisionSelect =
+            document.createElement("select");
+
+        precisionSelect.className =
+            "medicalHistoryPrecision";
+
+        precisionSelect.dataset.category = category;
+        precisionSelect.dataset.index = String(index);
+
+        [
+            ["unknown", "Onbekend"],
+            ["year", "Alleen jaar"],
+            ["month", "Maand en jaar"],
+            ["day", "Volledige datum"]
+        ].forEach(([value, text]) => {
+
+            const option =
+                document.createElement("option");
+
+            option.value = value;
+            option.textContent = text;
+
+            precisionSelect.appendChild(option);
+        });
+
+        precisionSelect.value =
+            ["unknown", "year", "month", "day"]
+                .includes(item.datePrecision)
+                    ? item.datePrecision
+                    : "unknown";
+
+        precisionLabel.appendChild(precisionSelect);
+
+        row.appendChild(precisionLabel);
+
+        // =====================================
+        // BEWERKBARE DATUM
+        // =====================================
+
+        const dateLabel =
+            document.createElement("label");
+
+        dateLabel.textContent =
+            "📅 Datum";
+
+        dateLabel.style.cssText = `
+            display:block;
+            margin-top:10px;
+        `;
+
+        const dateInput =
+            document.createElement("input");
+
+        dateInput.type = "text";
+
+        dateInput.className =
+            "medicalHistoryDate";
+
+        dateInput.dataset.category = category;
+        dateInput.dataset.index = String(index);
+
+        dateInput.value =
+            item.eventDate || "";
+
+        dateInput.style.cssText = `
+            width:100%;
+            padding:9px;
+            margin-top:5px;
+        `;
+
+        dateLabel.appendChild(dateInput);
+
+        row.appendChild(dateLabel);
+
+        // =====================================
+        // DATUMVALIDATIE
+        // =====================================
+
+        const dateMessage =
             document.createElement("div");
 
-        date.textContent =
-            "📅 Datum: " +
-            (item.eventDate || "Onbekend") +
-            " (" +
-            (item.datePrecision || "unknown") +
-            ")";
+        dateMessage.style.cssText = `
+            font-size:12px;
+            margin-top:5px;
+        `;
 
-        date.style.marginTop = "8px";
+        function validateDateInput() {
 
-        row.appendChild(date);
+            const validation =
+                validateMedicalHistoryDate(
+                    dateInput.value,
+                    precisionSelect.value
+                );
 
-        // =========================================
-// MEDICAL DOCUMENT ENGINE V2
-// DIAGNOSESTATUS
-// =========================================
+            dateMessage.textContent =
+                validation.valid
+                    ? "✅ Datum geldig"
+                    : "❌ " + validation.message;
 
-if (category === "condition") {
+            dateMessage.style.color =
+                validation.valid
+                    ? "#15803d"
+                    : "#dc2626";
 
-    // =====================================
-    // CONTAINER VOOR STATUS
-    // =====================================
-
-    const statusContainer =
-        document.createElement("div");
-
-    statusContainer.style.cssText = `
-        margin-top:12px;
-        padding:10px;
-        background:#eff6ff;
-        border:1px solid #bfdbfe;
-        border-radius:8px;
-    `;
-
-    // =====================================
-    // LABEL
-    // =====================================
-
-    const statusLabel =
-        document.createElement("label");
-
-    const selectId =
-        "medicalConditionStatus_" + index;
-
-    statusLabel.htmlFor = selectId;
-
-    statusLabel.textContent =
-        "🩺 Status van de aandoening";
-
-    statusLabel.style.cssText = `
-        display:block;
-        font-weight:600;
-        margin-bottom:6px;
-        color:#1e40af;
-    `;
-
-    // =====================================
-    // KEUZELIJST
-    // =====================================
-
-    const statusSelect =
-        document.createElement("select");
-
-    statusSelect.id = selectId;
-
-    statusSelect.className =
-        "medicalConditionStatus";
-
-    statusSelect.dataset.index =
-        String(index);
-
-    statusSelect.dataset.category =
-        "condition";
-
-    statusSelect.style.cssText = `
-        width:100%;
-        padding:9px;
-        border:1px solid #cbd5e1;
-        border-radius:6px;
-        background:white;
-        color:#111827;
-        font-size:14px;
-    `;
-
-    // =====================================
-    // MOGELIJKE STATUSSEN
-    // =====================================
-
-    const statusOptions = [
-
-        {
-            value: "unknown",
-            label: "❔ Onbekend"
-        },
-
-        {
-            value: "active",
-            label: "🟢 Actief"
-        },
-
-        {
-            value: "historical",
-            label: "📜 Historisch"
-        },
-
-        {
-            value: "resolved",
-            label: "⚪ Niet meer van toepassing"
+            return validation.valid;
         }
 
-    ];
+        precisionSelect.addEventListener(
+            "change",
+            () => {
+                dateInput.placeholder = {
+                    unknown: "",
+                    year: "JJJJ",
+                    month: "JJJJ-MM",
+                    day: "JJJJ-MM-DD"
+                }[precisionSelect.value];
 
-    statusOptions.forEach(optionData => {
+                validateDateInput();
+            }
+        );
 
-        const option =
-            document.createElement("option");
+        dateInput.addEventListener(
+            "input",
+            validateDateInput
+        );
 
-        option.value =
-            optionData.value;
+        precisionSelect.dispatchEvent(
+            new Event("change")
+        );
 
-        option.textContent =
-            optionData.label;
-
-        statusSelect.appendChild(option);
-
-    });
-
-    // =====================================
-    // BESTAANDE STATUS OVERNEMEN
-    // =====================================
-
-    const initialStatus =
-        statusOptions.some(
-            option =>
-                option.value === item.conditionStatus
-        )
-            ? item.conditionStatus
-            : "unknown";
-
-    statusSelect.value =
-        initialStatus;
-
-    // =====================================
-    // WIJZIGING REGISTREREN
-    // =====================================
-
-    statusSelect.addEventListener(
-        "change",
-        () => {
-
-            console.log(
-                "Diagnosestatus gewijzigd:",
-                {
-                    index,
-                    aandoening: item.name,
-                    status: statusSelect.value
-                }
-            );
-
-        }
-    );
-
-    // =====================================
-    // ELEMENTEN TOEVOEGEN
-    // =====================================
-
-    statusContainer.appendChild(
-        statusLabel
-    );
-
-    statusContainer.appendChild(
-        statusSelect
-    );
-
-    row.appendChild(
-        statusContainer
-    );
-
-}
+        row.appendChild(dateMessage);
 
         // =====================================
-        // CONTROLSTATUS
+        // BEWERKBARE BESCHRIJVING
+        // =====================================
+
+        const descriptionLabel =
+            document.createElement("label");
+
+        descriptionLabel.textContent =
+            "✏️ Beschrijving";
+
+        descriptionLabel.style.cssText = `
+            display:block;
+            margin-top:12px;
+        `;
+
+        const descriptionInput =
+            document.createElement("textarea");
+
+        descriptionInput.className =
+            "medicalHistoryDescription";
+
+        descriptionInput.dataset.category = category;
+        descriptionInput.dataset.index = String(index);
+
+        descriptionInput.value =
+            item.description ||
+            item.name ||
+            item.medication ||
+            "";
+
+        descriptionInput.rows = 3;
+
+        descriptionInput.style.cssText = `
+            width:100%;
+            padding:10px;
+            margin-top:6px;
+            border:1px solid #cbd5e1;
+            border-radius:8px;
+        `;
+
+        descriptionLabel.appendChild(
+            descriptionInput
+        );
+
+        row.appendChild(descriptionLabel);
+
+        // =====================================
+        // OORSPRONKELIJKE BRONTEKST
+        // =====================================
+
+        const details =
+            document.createElement("details");
+
+        details.style.marginTop = "12px";
+
+        const summary =
+            document.createElement("summary");
+
+        summary.textContent =
+            "📄 Oorspronkelijke tekst bekijken";
+
+        const source =
+            document.createElement("p");
+
+        source.textContent =
+            item.sourceText ||
+            "Geen oorspronkelijke tekst beschikbaar.";
+
+        source.style.cssText = `
+            margin-top:8px;
+            white-space:pre-wrap;
+            overflow-wrap:anywhere;
+        `;
+
+        details.append(summary, source);
+
+        row.appendChild(details);
+
+        // =====================================
+        // CONTROLESTATUS
         // =====================================
 
         const status =
             document.createElement("div");
 
         status.textContent =
-            "⚠️ Nog niet goedgekeurd";
+            "⚠️ Niet geselecteerd";
 
         status.style.cssText = `
+            margin-top:12px;
+            font-size:13px;
             color:#b45309;
-            font-size:12px;
-            margin-top:6px;
         `;
 
         checkbox.addEventListener(
@@ -30574,8 +31083,8 @@ if (category === "condition") {
 
                 status.textContent =
                     checkbox.checked
-                        ? "✅ Geselecteerd voor controle"
-                        : "⚠️ Nog niet goedgekeurd";
+                        ? "✅ Geselecteerd voor opslag"
+                        : "⚠️ Niet geselecteerd";
 
                 status.style.color =
                     checkbox.checked
@@ -30586,42 +31095,8 @@ if (category === "condition") {
 
         row.appendChild(status);
 
-        // =====================================
-        // OORSPRONKELIJKE TEKST
-        // =====================================
-
-        const details =
-            document.createElement("details");
-
-        const summary =
-            document.createElement("summary");
-
-        summary.textContent =
-            "Oorspronkelijke tekst bekijken";
-
-        details.appendChild(summary);
-
-        const source =
-            document.createElement("p");
-
-        source.textContent =
-            item.sourceText ||
-            "Geen brontekst beschikbaar";
-
-        source.style.cssText = `
-            margin-top:8px;
-            white-space:pre-wrap;
-            overflow-wrap:anywhere;
-        `;
-
-        details.appendChild(source);
-
-        row.appendChild(details);
-
         card.appendChild(row);
-
     });
-
 }
 
     // =====================================
@@ -30799,7 +31274,12 @@ if (category === "condition") {
         "zijn nog concepten en worden niet opgeslagen."
     );
 
-    if (findings.length) {
+    if (
+    findings.length ||
+    conditions.length ||
+    treatments.length ||
+    events.length
+) {
 
         const saveButton =
             document.createElement("button");
@@ -30829,9 +31309,8 @@ if (category === "condition") {
     container.appendChild(card);
 }
 
-async function saveReviewedMedicalDocument()
-{
-    // Voorkom dubbele klikken.
+async function saveReviewedMedicalDocument() {
+
     if (saveReviewedMedicalDocument.isSaving) {
         return;
     }
@@ -30840,138 +31319,118 @@ async function saveReviewedMedicalDocument()
         MedicalDocumentEngine.pending;
 
     if (!pending) {
-        alert("Geen document beschikbaar.");
+        alert("Geen document voorbereid voor opslag.");
         return;
     }
-
-    const examinationDate =
-        document.getElementById(
-            "medicalExaminationDate"
-        )?.value;
-
-    const dateValidation =
-    validateMedicalDate(
-        examinationDate
-    );
-
-if (!dateValidation.valid) {
-
-    alert(
-        "❌ Ongeldige onderzoeksdatum\n\n" +
-        dateValidation.message
-    );
-
-    return;
-}
-
-// Waarschuw bij toekomstige datums.
-if (dateValidation.warning) {
-
-    const proceed = confirm(
-        "⚠️ Controle onderzoeksdatum\n\n" +
-        dateValidation.warning +
-        "\n\nWil je toch doorgaan?"
-    );
-
-    if (!proceed) {
-        return;
-    }
-}
 
     const health =
         MedicalDocumentEngine.ensureStructure();
 
-    // Controleer of het document al bestaat.
-    const documentExists =
+    const existingDocument =
         health.medicalDocuments.some(
-            x =>
-                x.documentHash ===
-                pending.documentHash
+            item =>
+                item.documentHash === pending.documentHash
         );
 
-    if (documentExists) {
-        alert(
-            "Dit document werd al eerder geïmporteerd."
-        );
+    if (existingDocument) {
+        alert("Dit document werd al eerder geïmporteerd.");
         return;
     }
+
+    // =====================================
+    // BEPAAL GESELECTEERDE MEETWAARDEN
+    // =====================================
+
+    const selectedFindings =
+        document.querySelectorAll(
+            "#medicalDocumentReview .medicalAccept:checked"
+        );
 
     const approvedFindings = [];
 
-    const checkboxes =
-        document.querySelectorAll(
-            ".medicalAccept:checked"
-        );
+    const examinationDate =
+        document.getElementById(
+            "medicalExaminationDate"
+        )?.value || "";
 
-    if (!checkboxes.length) {
-        alert(
-            "Selecteer minstens één meetwaarde."
-        );
-        return;
-    }
+    if (selectedFindings.length) {
 
-    // Verzamel en valideer alle geselecteerde waarden.
-    for (const checkbox of checkboxes) {
+        const validation =
+            validateMedicalDate(
+                examinationDate
+            );
 
-        const index =
-            Number(checkbox.dataset.index);
-
-        const original =
-            pending.findings[index];
-
-        if (!original) {
-            alert("Ongeldige meetwaarde geselecteerd.");
+        if (!validation.valid) {
+            alert(validation.message);
             return;
         }
 
-        const valueElement =
-            document.querySelector(
-                `.medicalValue[data-index="${index}"]`
-            );
+        if (validation.warning) {
 
-        const unitElement =
-            document.querySelector(
-                `.medicalUnit[data-index="${index}"]`
-            );
-
-        const rawValue =
-            String(valueElement?.value ?? "")
-                .trim()
-                .replace(",", ".");
-
-        const value =
-            Number(rawValue);
-
-        const unit =
-            String(unitElement?.value ?? "")
-                .trim()
-                .replace(/μ/g, "µ");
-
-        if (
-            rawValue === "" ||
-            !Number.isFinite(value) ||
-            !unit
-        ) {
-            alert(
-                "Controleer de waarde en eenheid van " +
-                original.parameter
-            );
-
-            return;
+            if (!confirm(
+                validation.warning +
+                "\n\nToch doorgaan?"
+            )) {
+                return;
+            }
         }
 
-        approvedFindings.push({
-            parameter: original.parameter,
-            value,
-            unit,
-            sourceText: original.sourceText
-        });
+        for (const checkbox of selectedFindings) {
+
+            const index =
+                Number(checkbox.dataset.index);
+
+            const original =
+                pending.findings?.[index];
+
+            if (!original) {
+                alert("Meetwaarde ontbreekt.");
+                return;
+            }
+
+            const rawValue =
+                document.querySelector(
+                    `.medicalValue[data-index="${index}"]`
+                )?.value ?? "";
+
+            const unit =
+                document.querySelector(
+                    `.medicalUnit[data-index="${index}"]`
+                )?.value.trim();
+
+            const value =
+                Number(
+                    String(rawValue).replace(",", ".")
+                );
+
+            if (
+                String(rawValue).trim() === "" ||
+                !Number.isFinite(value) ||
+                !unit
+            ) {
+                alert(
+                    "Controleer waarde en eenheid: " +
+                    original.parameter
+                );
+                return;
+            }
+
+            approvedFindings.push({
+                parameter: original.parameter,
+                value,
+                unit: unit.replace(/μ/g, "µ"),
+                sourceText: original.sourceText
+            });
+        }
     }
 
-    // Controleer dubbele resultaten.
+    // =====================================
+    // DUBBELE MEETWAARDEN CONTROLEREN
+    // =====================================
+
     const uniqueFindings = [];
 
-    let duplicateCount = 0;
+    let duplicateFindings = 0;
 
     const normalize = value =>
         String(value ?? "")
@@ -30982,50 +31441,83 @@ if (dateValidation.warning) {
 
     for (const finding of approvedFindings) {
 
-        const exists =
+        const existing =
             MedicalDocumentEngine.findingExists(
                 finding,
                 examinationDate
             );
 
-        const existsInSelection =
-            uniqueFindings.some(x =>
-                normalize(x.parameter) ===
-                    normalize(finding.parameter)
-
-                &&
-
-                Number(x.value) ===
-                    Number(finding.value)
-
-                &&
-
-                normalize(x.unit) ===
+        const duplicateSelection =
+            uniqueFindings.some(item =>
+                normalize(item.parameter) ===
+                    normalize(finding.parameter) &&
+                Number(item.value) ===
+                    Number(finding.value) &&
+                normalize(item.unit) ===
                     normalize(finding.unit)
             );
 
-        if (exists || existsInSelection) {
-            duplicateCount++;
+        if (existing || duplicateSelection) {
+            duplicateFindings++;
             continue;
         }
 
         uniqueFindings.push(finding);
     }
 
-    if (!uniqueFindings.length) {
+    // =====================================
+    // HISTORISCHE GEGEVENS VERZAMELEN
+    // =====================================
+
+    let historyResult;
+
+    try {
+
+        historyResult =
+            collectReviewedMedicalHistory(
+                pending
+            );
+
+    } catch (error) {
+
         alert(
-            "Alle geselecteerde meetwaarden bestaan al."
+            "Controle medische voorgeschiedenis:\n\n" +
+            error.message
+        );
+
+        return;
+    }
+
+    const history =
+        historyResult.approved;
+
+    const historyCount =
+        history.conditions.length +
+        history.treatments.length +
+        history.investigations.length +
+        history.procedures.length;
+
+    if (
+        !uniqueFindings.length &&
+        !historyCount
+    ) {
+        alert(
+            "Geen nieuwe goedgekeurde gegevens beschikbaar."
         );
         return;
     }
 
-    if (duplicateCount > 0) {
+    const totalDuplicates =
+        duplicateFindings +
+        historyResult.skipped.duplicate;
+
+    if (totalDuplicates > 0) {
 
         const proceed = confirm(
-            duplicateCount +
-            " dubbele meetwaarde(n) gevonden.\n\n" +
-            "Deze worden niet opnieuw toegevoegd.\n\n" +
-            "Doorgaan met de overige waarden?"
+            totalDuplicates +
+            " dubbele gegevens gevonden.\n\n" +
+            "Deze worden overgeslagen.\n\n" +
+            "Doorgaan?"
         );
 
         if (!proceed) {
@@ -31033,15 +31525,32 @@ if (dateValidation.warning) {
         }
     }
 
+    if (historyResult.skipped.unsupported > 0) {
+
+        alert(
+            historyResult.skipped.unsupported +
+            " geselecteerde gebeurtenissen hebben " +
+            "nog geen ondersteunde opslagcategorie.\n\n" +
+            "Deze worden niet opgeslagen. " +
+            "Controleer de selectie."
+        );
+
+        return;
+    }
+
+    // =====================================
+    // DOCUMENTIDENTIFICATIE
+    // =====================================
+
     const documentId =
-        "med_doc_" +
-        crypto.randomUUID();
+        "med_doc_" + crypto.randomUUID();
 
     const importedAt =
         new Date().toISOString();
 
     const findings =
         uniqueFindings.map(item => ({
+
             id:
                 "med_finding_" +
                 crypto.randomUUID(),
@@ -31053,6 +31562,7 @@ if (dateValidation.warning) {
             parameter: item.parameter,
 
             value: item.value,
+
             unit: item.unit,
 
             referenceMin: null,
@@ -31061,9 +31571,33 @@ if (dateValidation.warning) {
             status: "verified",
 
             sourceText: item.sourceText
+
         }));
 
+    const attachDocument = items =>
+        items.map(item => ({
+            ...item,
+            documentId
+        }));
+
+    const conditions =
+        attachDocument(history.conditions);
+
+    const treatments =
+        attachDocument(history.treatments);
+
+    const investigations =
+        attachDocument(history.investigations);
+
+    const procedures =
+        attachDocument(history.procedures);
+
+    // =====================================
+    // DOCUMENTRECORD
+    // =====================================
+
     const documentRecord = {
+
         id: documentId,
 
         fileName: pending.fileName,
@@ -31076,7 +31610,9 @@ if (dateValidation.warning) {
         documentType:
             pending.documentType,
 
-        examinationDate,
+        examinationDate:
+            examinationDate || null,
+
         importedAt,
 
         status: "reviewed",
@@ -31088,46 +31624,91 @@ if (dateValidation.warning) {
         oneDriveItemId: null,
 
         findingIds:
-            findings.map(x => x.id)
+            findings.map(x => x.id),
+
+        conditionIds:
+            conditions.map(x => x.id),
+
+        treatmentIds:
+            treatments.map(x => x.id),
+
+        investigationIds:
+            investigations.map(x => x.id),
+
+        procedureIds:
+            procedures.map(x => x.id)
     };
 
     const importRecord = {
+
         id:
             "med_import_" +
             crypto.randomUUID(),
 
         documentId,
-
         fileName: pending.fileName,
-
         importedAt,
 
         findingsDetected:
-            pending.findings.length,
+            pending.findings?.length || 0,
 
         findingsAccepted:
             findings.length,
 
         findingsRejected:
-            pending.findings.length -
-            approvedFindings.length,
+            Math.max(
+                0,
+                (pending.findings?.length || 0) -
+                approvedFindings.length
+            ),
 
         findingsSkippedAsDuplicate:
-            duplicateCount,
+            duplicateFindings,
+
+        conditionsAccepted:
+            conditions.length,
+
+        treatmentsAccepted:
+            treatments.length,
+
+        investigationsAccepted:
+            investigations.length,
+
+        proceduresAccepted:
+            procedures.length,
+
+        historySkippedAsDuplicate:
+            historyResult.skipped.duplicate,
 
         status: "completed"
     };
 
-    // Bewaar de vorige toestand.
+    // =====================================
+    // ROLLBACK: VORIGE TOESTAND
+    // =====================================
+
     const previous = {
-        documents:
+
+        medicalDocuments:
             [...health.medicalDocuments],
 
-        findings:
+        medicalFindings:
             [...health.medicalFindings],
 
-        history:
-            [...health.medicalImportHistory]
+        medicalImportHistory:
+            [...health.medicalImportHistory],
+
+        medicalConditions:
+            [...health.medicalConditions],
+
+        medicalInvestigations:
+            [...health.medicalInvestigations],
+
+        medicalTreatmentHistory:
+            [...health.medicalTreatmentHistory],
+
+        medicalProcedures:
+            [...health.medicalProcedures]
     };
 
     const saveButton =
@@ -31145,6 +31726,10 @@ if (dateValidation.warning) {
 
     try {
 
+        // =================================
+        // GEGEVENS TOEVOEGEN
+        // =================================
+
         health.medicalDocuments.push(
             documentRecord
         );
@@ -31153,35 +31738,56 @@ if (dateValidation.warning) {
             ...findings
         );
 
+        health.medicalConditions.push(
+            ...conditions
+        );
+
+        health.medicalTreatmentHistory.push(
+            ...treatments
+        );
+
+        health.medicalInvestigations.push(
+            ...investigations
+        );
+
+        health.medicalProcedures.push(
+            ...procedures
+        );
+
         health.medicalImportHistory.push(
             importRecord
         );
 
-        // Opslaan via de bestaande databasewachtrij.
+        // =================================
+        // ONEDRIVE OPSLAG
+        // =================================
+
         await DatabaseService.save();
 
         MedicalDocumentEngine.pending = null;
 
         alert(
             "✅ Medische gegevens opgeslagen.\n\n" +
-            findings.length +
-            " nieuwe meetwaarden.\n" +
-            duplicateCount +
-            " dubbels overgeslagen."
+            findings.length + " meetwaarden\n" +
+            conditions.length + " diagnoses\n" +
+            treatments.length + " behandelingen\n" +
+            investigations.length + " onderzoeken\n" +
+            procedures.length + " ingrepen/opnames"
         );
 
         renderMedicalDocumentImport();
-    }
-    catch (error) {
 
-        health.medicalDocuments =
-            previous.documents;
+    } catch (error) {
 
-        health.medicalFindings =
-            previous.findings;
+        // =================================
+        // ROLLBACK
+        // =================================
 
-        health.medicalImportHistory =
-            previous.history;
+        Object.entries(previous).forEach(
+            ([key, value]) => {
+                health[key] = value;
+            }
+        );
 
         console.error(
             "MEDISCHE OPSLAG MISLUKT",
@@ -31189,11 +31795,14 @@ if (dateValidation.warning) {
         );
 
         alert(
-            "Opslaan naar OneDrive is mislukt.\n\n" +
-            "Controleer de opslagstatus voordat je opnieuw probeert."
+            "Opslag mislukt.\n\n" +
+            "De lokale medische wijzigingen " +
+            "zijn teruggedraaid.\n\n" +
+            "Controleer de OneDrive-status " +
+            "voordat je opnieuw probeert."
         );
-    }
-    finally {
+
+    } finally {
 
         saveReviewedMedicalDocument.isSaving = false;
 

@@ -27349,7 +27349,9 @@ function renderTimelineEvent(item) {
         jointPain: "🦴",
 
         stress: "😟",
-        insight: "💡"
+        insight: "💡",
+
+        medical_history: "🏥"
 
     };
 
@@ -27376,22 +27378,127 @@ function renderTimelineEvent(item) {
         jointPain: "#c2410c",
 
         stress: "#db2777",
-        insight: "#7c3aed"
+insight: "#7c3aed",
+
+medical_history: "#0f766e"
 
     };
 
-    const icon =
-        icons[item.type] || "📌";
+    let icon =
+    icons[item.type] || "📌";
 
-    const color =
-        colors[item.type] || "#2563eb";
+let color =
+    colors[item.type] || "#2563eb";
+
+// =========================================
+// MEDISCHE VOORGESCHIEDENIS
+// PICTOGRAM EN KLEUR PER CATEGORIE
+// =========================================
+
+if (item.type === "medical_history") {
+
+    const category =
+        item.category ||
+        item.source?.category ||
+        "other";
+
+    const medicalStyles = {
+
+        condition: {
+            icon: "🩺",
+            color: "#2563eb"
+        },
+
+        investigation: {
+            icon: "🔬",
+            color: "#0891b2"
+        },
+
+        treatment: {
+            icon: "💊",
+            color: "#7c3aed"
+        },
+
+        procedure: {
+            icon: "🏥",
+            color: "#ea580c"
+        },
+
+        other: {
+            icon: "📋",
+            color: "#64748b"
+        }
+
+    };
+
+    const style =
+        medicalStyles[category] ||
+        medicalStyles.other;
+
+    icon = style.icon;
+    color = style.color;
+
+}
 
     // =========================================
     // DATUM EN TIJD
     // =========================================
 
-    const date =
-        item.date || "Geen datum";
+    let date =
+    item.date || "Geen datum";
+
+// =========================================
+// HISTORISCHE DATUMS WEERGEVEN
+// =========================================
+
+if (item.type === "medical_history") {
+
+    const value =
+        String(item.date || "");
+
+    const precision =
+        item.datePrecision || "unknown";
+
+    if (
+        precision === "day" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ) {
+
+        const [year, month, day] =
+            value.split("-");
+
+        date = `${day}/${month}/${year}`;
+
+    }
+
+    else if (
+        precision === "month" &&
+        /^\d{4}-\d{2}$/.test(value)
+    ) {
+
+        const [year, month] =
+            value.split("-");
+
+        date = `${month}/${year}`;
+
+    }
+
+    else if (
+        precision === "year" &&
+        /^\d{4}$/.test(value)
+    ) {
+
+        date = value;
+
+    }
+
+    else {
+
+        date = "Datum onbekend";
+
+    }
+
+}
 
     const time =
         item.time || item.source?.time || "";
@@ -27556,6 +27663,216 @@ function renderTimelineEvent(item) {
         );
 
     }
+
+    // =========================================
+// MEDICAL DOCUMENT ENGINE V2
+// MEDISCHE VOORGESCHIEDENIS
+// =========================================
+
+else if (item.type === "medical_history") {
+
+    const source = item.source || {};
+
+    const category =
+        item.category ||
+        source.category ||
+        "other";
+
+    // =====================================
+    // DIAGNOSES
+    // =====================================
+
+    if (category === "condition") {
+
+        addDetail(
+            "Categorie",
+            "Diagnose of aandoening"
+        );
+
+        addDetail(
+            "Aandoening",
+            source.name || item.title
+        );
+
+        const conditionStatuses = {
+            active: "Actief",
+            historical: "Historisch",
+            resolved: "Niet meer van toepassing",
+            unknown: "Onbekend"
+        };
+
+        const conditionStatus =
+            source.conditionStatus ||
+            item.conditionStatus ||
+            "unknown";
+
+        addDetail(
+            "Status aandoening",
+            conditionStatuses[conditionStatus] ||
+            "Onbekend"
+        );
+
+        if (source.possibleNegation) {
+
+            addDetail(
+                "Aandachtspunt",
+                "Het oorspronkelijke verslag bevat mogelijk een ontkenning."
+            );
+
+        }
+
+    }
+
+    // =====================================
+    // ONDERZOEKEN
+    // =====================================
+
+    else if (category === "investigation") {
+
+        addDetail(
+            "Categorie",
+            "Medisch onderzoek"
+        );
+
+        addDetail(
+            "Onderzoek",
+            source.description || item.title
+        );
+
+        addDetail(
+            "Bevindingen",
+            source.findings || null
+        );
+
+    }
+
+    // =====================================
+    // HISTORISCHE BEHANDELINGEN
+    // =====================================
+
+    else if (category === "treatment") {
+
+        addDetail(
+            "Categorie",
+            "Historische behandeling"
+        );
+
+        addDetail(
+            "Geneesmiddel",
+            source.medication
+        );
+
+        const actions = {
+            start: "Behandeling gestart",
+            stop: "Behandeling stopgezet",
+            dose_increase: "Dosis verhoogd",
+            dose_decrease: "Dosis verlaagd",
+            route_change: "Toedieningsvorm gewijzigd",
+            frequency_change: "Toedieningsfrequentie gewijzigd",
+            mentioned: "Behandeling vermeld"
+        };
+
+        addDetail(
+            "Wijziging",
+            actions[source.action] ||
+            source.action ||
+            "Niet gespecificeerd"
+        );
+
+        if (source.dose) {
+
+            addDetail(
+                "Vermelde dosis",
+                source.dose.value +
+                " " +
+                source.dose.unit
+            );
+
+        }
+
+        addDetail(
+            "Behandelingsstatus",
+            "Historische registratie"
+        );
+
+    }
+
+    // =====================================
+    // INGREPEN EN OPNAMES
+    // =====================================
+
+    else if (category === "procedure") {
+
+        addDetail(
+            "Categorie",
+            "Ingreep of ziekenhuisopname"
+        );
+
+        addDetail(
+            "Gebeurtenis",
+            source.description || item.title
+        );
+
+    }
+
+    // =====================================
+    // OVERIGE MEDISCHE GEBEURTENISSEN
+    // =====================================
+
+    else {
+
+        addDetail(
+            "Categorie",
+            "Andere medische gebeurtenis"
+        );
+
+        addDetail(
+            "Beschrijving",
+            source.description || item.title
+        );
+
+    }
+
+    // =====================================
+    // DATUMNAUWKEURIGHEID
+    // =====================================
+
+    const precisionLabels = {
+        day: "Dag, maand en jaar",
+        month: "Maand en jaar",
+        year: "Alleen jaartal",
+        unknown: "Onbekend"
+    };
+
+    addDetail(
+        "Datumnauwkeurigheid",
+        precisionLabels[item.datePrecision] ||
+        "Onbekend"
+    );
+
+    // =====================================
+    // BRONDOCUMENT
+    // =====================================
+
+    addDetail(
+        "Document-ID",
+        item.documentId
+    );
+
+    // =====================================
+    // OORSPRONKELIJKE BRONTEKST
+    // =====================================
+
+    if (source.sourceText) {
+
+        addDetail(
+            "Oorspronkelijke vermelding",
+            source.sourceText
+        );
+
+    }
+
+}
 
     // =========================================
     // ALGEMENE WEERGAVE

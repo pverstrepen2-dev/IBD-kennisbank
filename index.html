@@ -29752,15 +29752,39 @@ analyzeMedicalHistory(text) {
     const treatments =
         this.extractTreatmentHistory(text);
 
+    // =========================================
+// DEDUPLICATIE MEDISCHE GEBEURTENISSEN
+// =========================================
+
+const duplicateAnalysis =
+    MedicalHistoryDuplicateEngine.analyze(
+        events
+    );
+
     return {
 
-        events,
+    // Alle oorspronkelijke gebeurtenissen
+    events,
 
-        conditions,
+    // Diagnoses
+    conditions,
 
-        treatments
+    // Historische behandelingen
+    treatments,
 
-    };
+    // Gebeurtenissen zonder exacte dubbels
+    uniqueEvents:
+        duplicateAnalysis.unique,
+
+    // Exacte dubbels
+    exactDuplicates:
+        duplicateAnalysis.exactDuplicates,
+
+    // Mogelijke dubbels
+    possibleDuplicates:
+        duplicateAnalysis.possibleDuplicates
+
+};
 
 },
     pending: null,
@@ -30350,6 +30374,283 @@ const MedicalHistoryService = {
             return b.date.localeCompare(a.date);
 
         });
+    }
+
+};
+
+// =========================================
+// MEDICAL DOCUMENT ENGINE V2
+// DEDUPLICATIE MEDISCHE GEBEURTENISSEN
+// =========================================
+
+const MedicalHistoryDuplicateEngine = {
+
+    // =====================================
+    // TEKST NORMALISEREN
+    // =====================================
+
+    normalizeText(value) {
+
+        return String(value ?? "")
+            .normalize("NFKC")
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^\p{L}\p{N}]+/gu, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+
+    },
+
+    // =====================================
+    // UNIEKE VERGELIJKINGSSLEUTEL
+    // =====================================
+
+    createKey(item) {
+
+        const category =
+            String(item.category || "other");
+
+        const date =
+            String(item.eventDate || "");
+
+        const precision =
+            String(item.datePrecision || "unknown");
+
+        const description =
+            this.normalizeText(
+                item.description || ""
+            );
+
+        return [
+            category,
+            date,
+            precision,
+            description
+        ].join("|");
+
+    },
+
+    // =====================================
+    // GELIJKENIS TUSSEN BESCHRIJVINGEN
+    // =====================================
+
+    calculateSimilarity(textA, textB) {
+
+        const wordsA = new Set(
+            this.normalizeText(textA)
+                .split(" ")
+                .filter(Boolean)
+        );
+
+        const wordsB = new Set(
+            this.normalizeText(textB)
+                .split(" ")
+                .filter(Boolean)
+        );
+
+        if (!wordsA.size || !wordsB.size) {
+            return 0;
+        }
+
+        const intersection =
+            [...wordsA].filter(
+                word => wordsB.has(word)
+            ).length;
+
+        const union =
+            new Set([
+                ...wordsA,
+                ...wordsB
+            ]).size;
+
+        return union
+            ? intersection / union
+            : 0;
+
+    },
+
+    // =====================================
+    // DEDUPLICATIE UITVOEREN
+    // =====================================
+
+    analyze(events) {
+
+        if (!Array.isArray(events)) {
+
+            return {
+                unique: [],
+                exactDuplicates: [],
+                possibleDuplicates: [],
+                total: 0
+            };
+
+        }
+
+        const unique = [];
+
+        const exactDuplicates = [];
+
+        const possibleDuplicates = [];
+
+        const seen = new Map();
+
+        // =================================
+        // ALLE GEBEURTENISSEN DOORLOPEN
+        // =================================
+
+        events.forEach((item, index) => {
+
+            if (!item || typeof item !== "object") {
+                return;
+            }
+
+            const key =
+                this.createKey(item);
+
+            // =================================
+            // EXACTE DUBBELS
+            // =================================
+
+            if (seen.has(key)) {
+
+                const existing =
+                    seen.get(key);
+
+                exactDuplicates.push({
+
+                    index,
+
+                    originalIndex:
+                        existing.index,
+
+                    event:
+                        item,
+
+                    original:
+                        existing.item,
+
+                    reason:
+                        "Exacte overeenkomst"
+
+                });
+
+                return;
+            }
+
+            // =================================
+            // MOGELIJKE DUBBELS
+            // =================================
+
+            const possibleMatches = [];
+
+            unique.forEach(existing => {
+
+                // Alleen dezelfde categorie
+                if (
+                    existing.item.category !==
+                    item.category
+                ) {
+                    return;
+                }
+
+                // Datum moet overeenkomen
+                if (
+                    existing.item.eventDate !==
+                    item.eventDate
+                ) {
+                    return;
+                }
+
+                // Datumnauwkeurigheid moet
+                // eveneens overeenkomen.
+                if (
+                    existing.item.datePrecision !==
+                    item.datePrecision
+                ) {
+                    return;
+                }
+
+                const similarity =
+                    this.calculateSimilarity(
+                        existing.item.description,
+                        item.description
+                    );
+
+                // Drempel voor mogelijke dubbels
+                if (similarity >= 0.75) {
+
+                    possibleMatches.push({
+
+                        originalIndex:
+                            existing.index,
+
+                        similarity:
+                            Number(
+                                similarity.toFixed(2)
+                            ),
+
+                        original:
+                            existing.item
+
+                    });
+
+                }
+
+            });
+
+            if (possibleMatches.length) {
+
+                possibleDuplicates.push({
+
+                    index,
+
+                    event:
+                        item,
+
+                    matches:
+                        possibleMatches,
+
+                    reason:
+                        "Vergelijkbare medische gebeurtenis"
+
+                });
+
+            }
+
+            // =================================
+            // UNIEKE LIJST
+            // =================================
+
+            // Mogelijke dubbels blijven aanwezig.
+            // Alleen exacte dubbels worden
+            // uit deze afgeleide lijst gehouden.
+
+            const record = {
+                index,
+                item
+            };
+
+            unique.push(record);
+
+            seen.set(key, record);
+
+        });
+
+        return {
+
+            unique:
+                unique.map(record => record.item),
+
+            exactDuplicates,
+
+            possibleDuplicates,
+
+            total:
+                events.length
+
+        };
+
     }
 
 };

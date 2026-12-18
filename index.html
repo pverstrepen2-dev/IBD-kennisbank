@@ -28481,6 +28481,288 @@ extractMedicalEvents(text) {
     return events;
 },
 
+// =========================================
+// MEDICAL DOCUMENT ENGINE V2
+// Diagnoses en aandoeningen herkennen
+// =========================================
+
+extractMedicalConditions(text) {
+
+    if (
+        typeof text !== "string" ||
+        !text.trim()
+    ) {
+        return [];
+    }
+
+    const conditions = [];
+
+    // =====================================
+    // 1. HERKENBARE AANDOENINGEN
+    // =====================================
+
+    const conditionDefinitions = [
+
+        {
+            name: "Arteriële hypertensie",
+            patterns: [
+                /\barteri[eë]le hypertensie\b/i,
+                /\bhypertensie\b/i,
+                /\bhoge bloeddruk\b/i
+            ]
+        },
+
+        {
+            name: "Depressie",
+            patterns: [
+                /\bdepressie\b/i,
+                /\bdepressieve stoornis\b/i
+            ]
+        },
+
+        {
+            name: "Obesitas",
+            patterns: [
+                /\bobesitas\b/i
+            ]
+        },
+
+        {
+            name: "Colitis ulcerosa",
+            patterns: [
+                /\bcolitis ulcerosa\b/i,
+                /\bpancolitis ulcerosa\b/i
+            ]
+        },
+
+        {
+            name: "Lactose-intolerantie",
+            patterns: [
+                /\blactose[\s-]?intolerantie\b/i
+            ]
+        },
+
+        {
+            name: "Prikkelbaredarmsyndroom",
+            patterns: [
+                /\bIBS\b/i,
+                /\bPDS\b/i,
+                /\bprikkelbare[\s-]?darm(?:syndroom)?\b/i
+            ]
+        },
+
+        {
+            name: "Obstructief slaapapneu",
+            patterns: [
+                /\bobstructie(?:f|ve)\s+slaapapneu\b/i,
+                /\bOSAS\b/i,
+                /\bOSA\b/i
+            ]
+        }
+
+    ];
+
+    // =====================================
+    // 2. TEKST OPDELEN
+    // =====================================
+
+    const lines = text
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(Boolean);
+
+    // =====================================
+    // 3. DATUM HERKENNEN
+    // =====================================
+
+    function extractDate(line) {
+
+        const match = line.match(
+            /^\s*(?:(\d{1,2})[/-](\d{1,2})[/-](\d{4})|(\d{1,2})[/-](\d{4})|(\d{4}))(?=\s|[:;,.]|$)/
+        );
+
+        if (!match) {
+
+            return {
+                eventDate: null,
+                datePrecision: "unknown"
+            };
+
+        }
+
+        if (match[1]) {
+
+            const day = Number(match[1]);
+            const month = Number(match[2]);
+            const year = Number(match[3]);
+
+            const date = new Date(
+                Date.UTC(year, month - 1, day)
+            );
+
+            const valid =
+                date.getUTCFullYear() === year &&
+                date.getUTCMonth() === month - 1 &&
+                date.getUTCDate() === day;
+
+            if (!valid) {
+
+                return {
+                    eventDate: null,
+                    datePrecision: "unknown"
+                };
+
+            }
+
+            return {
+
+                eventDate:
+                    `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
+
+                datePrecision: "day"
+
+            };
+
+        }
+
+        if (match[4]) {
+
+            const month = Number(match[4]);
+            const year = Number(match[5]);
+
+            if (month < 1 || month > 12) {
+
+                return {
+                    eventDate: null,
+                    datePrecision: "unknown"
+                };
+
+            }
+
+            return {
+
+                eventDate:
+                    `${year}-${String(month).padStart(2, "0")}`,
+
+                datePrecision: "month"
+
+            };
+
+        }
+
+        return {
+
+            eventDate: match[6],
+
+            datePrecision: "year"
+
+        };
+
+    }
+
+    // =====================================
+    // 4. AANDOENINGEN HERKENNEN
+    // =====================================
+
+    for (const line of lines) {
+
+        const dateInfo = extractDate(line);
+
+        const foundInLine = new Set();
+
+        for (const definition of conditionDefinitions) {
+
+            const detected =
+                definition.patterns.some(
+                    pattern => pattern.test(line)
+                );
+
+            if (!detected) {
+                continue;
+            }
+
+            if (foundInLine.has(definition.name)) {
+                continue;
+            }
+
+            foundInLine.add(definition.name);
+
+            // =================================
+            // MOGELIJKE ONTKENNING HERKENNEN
+            // =================================
+
+            const negativeStatement =
+                /\b(?:geen|zonder|uitgesloten|niet aangetoond|verdenking verworpen)\b/i
+                    .test(line);
+
+            // =================================
+            // CONCEPTDIAGNOSE MAKEN
+            // =================================
+
+            conditions.push({
+
+                id:
+                    typeof crypto !== "undefined" &&
+                    typeof crypto.randomUUID === "function"
+                        ? crypto.randomUUID()
+                        : "condition-" +
+                          Date.now() + "-" +
+                          Math.random()
+                              .toString(36)
+                              .slice(2),
+
+                category:
+                    "condition",
+
+                name:
+                    definition.name,
+
+                eventDate:
+                    dateInfo.eventDate,
+
+                datePrecision:
+                    dateInfo.datePrecision,
+
+                // Status van controlescherm
+                status:
+                    "pending",
+
+                // Klinische status
+                conditionStatus:
+                    "unknown",
+
+                // Geen automatische bevestiging
+                reportedDiagnosis:
+                    true,
+
+                // Mogelijke ontkenning vereist controle
+                requiresReview:
+                    true,
+
+                possibleNegation:
+                    negativeStatement,
+
+                description:
+                    line,
+
+                sourceText:
+                    line,
+
+                documentId:
+                    null,
+
+                created:
+                    new Date().toISOString()
+
+            });
+
+        }
+
+    }
+
+    return conditions;
+
+},
     pending: null,
 
     ensureStructure() {

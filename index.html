@@ -28367,6 +28367,120 @@ border-bottom:1px solid #ddd;
 
 const MedicalDocumentEngine = {
 
+    // =========================================
+// MEDICAL DOCUMENT ENGINE V2
+// Medische gebeurtenissen herkennen
+// =========================================
+
+extractMedicalEvents(text) {
+
+    if (typeof text !== "string" || !text.trim()) {
+        return [];
+    }
+
+    const events = [];
+
+    const lines = text
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(Boolean);
+
+    const datePattern =
+        /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})\s*[:\-]?\s*(.*)$|^(\d{1,2})[/-](\d{4})\s*[:\-]?\s*(.*)$/;
+
+    for (const line of lines) {
+
+        const match = line.match(datePattern);
+
+        if (!match) {
+            continue;
+        }
+
+        let eventDate = null;
+        let datePrecision = null;
+        let description = "";
+
+        if (match[1]) {
+
+            const day = match[1].padStart(2, "0");
+            const month = match[2].padStart(2, "0");
+            const year = match[3];
+
+            eventDate = `${year}-${month}-${day}`;
+            datePrecision = "day";
+            description = match[4] || "";
+
+        } else {
+
+            const month = match[5].padStart(2, "0");
+            const year = match[6];
+
+            eventDate = `${year}-${month}`;
+            datePrecision = "month";
+            description = match[7] || "";
+        }
+
+        if (!description.trim()) {
+            continue;
+        }
+
+        const lower = description.toLowerCase();
+
+        let category = "other";
+
+        if (
+            /coloscopie|ileocoloscopie|rectoscopie|gastroscopie|biopsie|mri|ct-scan|echo|slaaponderzoek/.test(lower)
+        ) {
+            category = "investigation";
+        }
+
+        else if (
+            /medrol|imuran|remicade|infliximab|azathioprine|diflucan|venofer|medicatie|behandeling/.test(lower)
+        ) {
+            category = "treatment";
+        }
+
+        else if (
+            /operatie|cholecystectomie|littekenbreuk|chirurgie|ziekenhuisopname/.test(lower)
+        ) {
+            category = "procedure";
+        }
+
+        else if (
+            /colitis ulcerosa|hypertensie|depressie|obesitas|lactose-intolerantie|slaapapneu/.test(lower)
+        ) {
+            category = "condition";
+        }
+
+        events.push({
+
+            id:
+                crypto.randomUUID(),
+
+            category,
+
+            eventDate,
+
+            datePrecision,
+
+            description:
+                description.trim(),
+
+            sourceText:
+                line,
+
+            status:
+                "pending",
+
+            created:
+                new Date().toISOString()
+
+        });
+    }
+
+    return events;
+},
+
     pending: null,
 
     ensureStructure() {

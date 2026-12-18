@@ -24297,23 +24297,149 @@ const HealthTimelineEngine = {
 // =========================================
 // EINDE AANVULLENDE TIJDLIJNGEGEVENS
 // =========================================
-            events.forEach(event =>
-{
-    event.related = events.filter(other =>
-    {
-        if(other === event)
-        {
+
+// =========================================
+// MEDICAL DOCUMENT ENGINE V2
+// HISTORISCHE MEDISCHE GEBEURTENISSEN
+// =========================================
+
+if (
+    typeof MedicalHistoryService !== "undefined" &&
+    typeof MedicalHistoryService.getTimeline === "function"
+) {
+
+    const medicalHistoryEvents =
+        MedicalHistoryService.getTimeline();
+
+    // =====================================
+    // BESTAANDE IDENTIFICATIES CONTROLEREN
+    // =====================================
+
+    const existingIds = new Set(
+        events
+            .filter(item => item.id != null)
+            .map(item => String(item.id))
+    );
+
+    medicalHistoryEvents.forEach(item => {
+
+        if (!item || !item.id) {
+            return;
+        }
+
+        if (item.type !== "medical_history") {
+            return;
+        }
+
+        const uniqueId =
+            "medical_history_" + String(item.id);
+
+        // Voorkom dat hetzelfde historische
+        // record tweemaal wordt toegevoegd.
+
+        if (existingIds.has(uniqueId)) {
+            return;
+        }
+
+        existingIds.add(uniqueId);
+
+        events.push({
+
+            ...item,
+
+            id: uniqueId,
+
+            type: "medical_history",
+
+            date:
+                item.date || null,
+
+            datePrecision:
+                item.datePrecision || "unknown",
+
+            title:
+                item.title ||
+                "Medische gebeurtenis",
+
+            category:
+                item.category || "other",
+
+            documentId:
+                item.documentId || null,
+
+            source:
+                item.source || item
+
+        });
+
+    });
+
+}
+
+// =========================================
+// EINDE MEDISCHE VOORGESCHIEDENIS V2
+// =========================================
+
+// =========================================
+// GERELATEERDE GEZONDHEIDSGEBEURTENISSEN
+// Alleen volledige, geldige datums vergelijken
+// =========================================
+
+events.forEach(event => {
+
+    event.related = events.filter(other => {
+
+        if (other === event) {
+            return false;
+        }
+
+        // Historische gebeurtenissen met
+        // alleen jaar of maand niet gebruiken
+        // voor een exacte 14-dagenvergelijking.
+
+        const eventIsPartial =
+            event.datePrecision === "year" ||
+            event.datePrecision === "month" ||
+            event.datePrecision === "unknown";
+
+        const otherIsPartial =
+            other.datePrecision === "year" ||
+            other.datePrecision === "month" ||
+            other.datePrecision === "unknown";
+
+        if (eventIsPartial || otherIsPartial) {
+            return false;
+        }
+
+        const validFormat = /^\d{4}-\d{2}-\d{2}$/;
+
+        if (
+            !validFormat.test(String(event.date || "")) ||
+            !validFormat.test(String(other.date || ""))
+        ) {
+            return false;
+        }
+
+        const eventTime =
+            Date.parse(event.date + "T12:00:00Z");
+
+        const otherTime =
+            Date.parse(other.date + "T12:00:00Z");
+
+        if (
+            !Number.isFinite(eventTime) ||
+            !Number.isFinite(otherTime)
+        ) {
             return false;
         }
 
         const diff =
-            Math.abs(
-                new Date(other.date) -
-                new Date(event.date)
-            );
+            Math.abs(otherTime - eventTime);
 
-        return diff <= (14 * 86400000);
+        return diff <= 14 * 86400000;
+
     });
+
 });
 const insights = [];
 
@@ -24360,14 +24486,65 @@ bloodEvents.forEach(event => {
     }
 
 });
-        return events.sort(
+        // =========================================
+// CHRONOLOGISCH SORTEREN
+// Ondersteunt dag, maand en jaar
+// =========================================
 
-            (a,b) =>
+return events.sort((a, b) => {
 
-                new Date(b.date) -
-                new Date(a.date)
+    const getSortDate = item => {
 
-        );
+        const value =
+            String(item.date || "").trim();
+
+        if (!value) {
+            return "";
+        }
+
+        // Volledige datum
+        if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            return value;
+        }
+
+        // Alleen maand en jaar
+        if (/^\d{4}-\d{2}$/.test(value)) {
+            return value;
+        }
+
+        // Alleen jaartal
+        if (/^\d{4}$/.test(value)) {
+            return value;
+        }
+
+        // ISO-datums met tijdstip
+        if (/^\d{4}-\d{2}-\d{2}T/.test(value)) {
+            return value.slice(0, 10);
+        }
+
+        return "";
+    };
+
+    const dateA = getSortDate(a);
+    const dateB = getSortDate(b);
+
+    // Gebeurtenissen zonder datum onderaan.
+
+    if (!dateA && !dateB) {
+        return 0;
+    }
+
+    if (!dateA) {
+        return 1;
+    }
+
+    if (!dateB) {
+        return -1;
+    }
+
+    return dateB.localeCompare(dateA);
+
+});
     },
 
     calculateDiseaseActivity()

@@ -30384,6 +30384,174 @@ function renderMedicalDocumentReview(result) {
 
         row.appendChild(date);
 
+        // =========================================
+// MEDICAL DOCUMENT ENGINE V2
+// DIAGNOSESTATUS
+// =========================================
+
+if (category === "condition") {
+
+    // =====================================
+    // CONTAINER VOOR STATUS
+    // =====================================
+
+    const statusContainer =
+        document.createElement("div");
+
+    statusContainer.style.cssText = `
+        margin-top:12px;
+        padding:10px;
+        background:#eff6ff;
+        border:1px solid #bfdbfe;
+        border-radius:8px;
+    `;
+
+    // =====================================
+    // LABEL
+    // =====================================
+
+    const statusLabel =
+        document.createElement("label");
+
+    const selectId =
+        "medicalConditionStatus_" + index;
+
+    statusLabel.htmlFor = selectId;
+
+    statusLabel.textContent =
+        "🩺 Status van de aandoening";
+
+    statusLabel.style.cssText = `
+        display:block;
+        font-weight:600;
+        margin-bottom:6px;
+        color:#1e40af;
+    `;
+
+    // =====================================
+    // KEUZELIJST
+    // =====================================
+
+    const statusSelect =
+        document.createElement("select");
+
+    statusSelect.id = selectId;
+
+    statusSelect.className =
+        "medicalConditionStatus";
+
+    statusSelect.dataset.index =
+        String(index);
+
+    statusSelect.dataset.category =
+        "condition";
+
+    statusSelect.style.cssText = `
+        width:100%;
+        padding:9px;
+        border:1px solid #cbd5e1;
+        border-radius:6px;
+        background:white;
+        color:#111827;
+        font-size:14px;
+    `;
+
+    // =====================================
+    // MOGELIJKE STATUSSEN
+    // =====================================
+
+    const statusOptions = [
+
+        {
+            value: "unknown",
+            label: "❔ Onbekend"
+        },
+
+        {
+            value: "active",
+            label: "🟢 Actief"
+        },
+
+        {
+            value: "historical",
+            label: "📜 Historisch"
+        },
+
+        {
+            value: "resolved",
+            label: "⚪ Niet meer van toepassing"
+        }
+
+    ];
+
+    statusOptions.forEach(optionData => {
+
+        const option =
+            document.createElement("option");
+
+        option.value =
+            optionData.value;
+
+        option.textContent =
+            optionData.label;
+
+        statusSelect.appendChild(option);
+
+    });
+
+    // =====================================
+    // BESTAANDE STATUS OVERNEMEN
+    // =====================================
+
+    const initialStatus =
+        statusOptions.some(
+            option =>
+                option.value === item.conditionStatus
+        )
+            ? item.conditionStatus
+            : "unknown";
+
+    statusSelect.value =
+        initialStatus;
+
+    // =====================================
+    // WIJZIGING REGISTREREN
+    // =====================================
+
+    statusSelect.addEventListener(
+        "change",
+        () => {
+
+            console.log(
+                "Diagnosestatus gewijzigd:",
+                {
+                    index,
+                    aandoening: item.name,
+                    status: statusSelect.value
+                }
+            );
+
+        }
+    );
+
+    // =====================================
+    // ELEMENTEN TOEVOEGEN
+    // =====================================
+
+    statusContainer.appendChild(
+        statusLabel
+    );
+
+    statusContainer.appendChild(
+        statusSelect
+    );
+
+    row.appendChild(
+        statusContainer
+    );
+
+}
+
         // =====================================
         // CONTROLSTATUS
         // =====================================

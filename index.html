@@ -32056,33 +32056,35 @@ function collectReviewedMedicalHistory(pending) {
 
         if (category === "event") {
 
-            const event =
-                pending.events?.[index];
+    const event =
+        pending.events?.[index];
 
-            if (!event) {
-                throw new Error(
-                    "Medische gebeurtenis ontbreekt."
-                );
-            }
+    if (!event) {
+        throw new Error(
+            "Medische gebeurtenis ontbreekt."
+        );
+    }
 
-            if (event.category === "investigation") {
-                targetCategory = "investigation";
-            }
+    const supportedCategories = [
+        "condition",
+        "treatment",
+        "investigation",
+        "procedure"
+    ];
 
-            else if (event.category === "procedure") {
-                targetCategory = "procedure";
-            }
+    if (
+        !supportedCategories.includes(
+            event.category
+        )
+    ) {
+        skipped.unsupported++;
+        continue;
+    }
 
-            else {
-                // Treatment- en condition-events worden
-                // via hun eigen categorie verwerkt.
+    targetCategory = event.category;
 
-                skipped.unsupported++;
-                continue;
-            }
-
-            selectedEvents.add(index);
-        }
+    selectedEvents.add(index);
+}
 
         const config =
             collections[targetCategory];
@@ -32093,7 +32095,9 @@ function collectReviewedMedicalHistory(pending) {
         }
 
         const original =
-            config.source[index];
+    category === "event"
+        ? pending.events?.[index]
+        : config.source[index];
 
         if (!original) {
             throw new Error(
@@ -32202,14 +32206,18 @@ function collectReviewedMedicalHistory(pending) {
 
         };
 
-        if (category === "condition") {
-            record.conditionStatus =
-                conditionStatus;
-        }
+        if (targetCategory === "condition") {
 
-        if (category === "treatment") {
-            record.historical = true;
-        }
+    record.conditionStatus =
+        category === "condition"
+            ? conditionStatus
+            : "unknown";
+}
+
+if (targetCategory === "treatment") {
+
+    record.historical = true;
+}
 
         // =====================================
         // DUPLICAATCONTROLE

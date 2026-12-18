@@ -29432,63 +29432,145 @@ findingExists(finding, examinationDate) {
     );
 },
 
-    async prepareImport(file) {
+    // =========================================
+// MEDICAL DOCUMENT ENGINE V2
+// Documentimport met uitgebreide analyse
+// =========================================
 
-        if (!file) {
-            throw new Error(
-                "Selecteer eerst een document."
-            );
-        }
+async prepareImport(file) {
 
+    // =====================================
+    // 1. CONTROLEREN OF BESTAND BESTAAT
+    // =====================================
+
+    if (!file) {
+        throw new Error(
+            "Selecteer eerst een document."
+        );
+    }
+
+    // =====================================
+    // 2. DATASTRUCTUUR CONTROLEREN
+    // =====================================
+
+    const health =
         this.ensureStructure();
 
-        const hash =
-            await this.calculateHash(file);
+    // =====================================
+    // 3. DOCUMENTHASH BEREKENEN
+    // =====================================
 
-        const health =
-            this.ensureStructure();
+    const hash =
+        await this.calculateHash(file);
 
-        const duplicate =
-            health.medicalDocuments.some(
-                x => x.documentHash === hash
-            );
+    // =====================================
+    // 4. DUPLICAATCONTROLE
+    // =====================================
 
-        if (duplicate) {
-            throw new Error(
-                "Dit document werd al eerder verwerkt."
-            );
-        }
+    const duplicate =
+        health.medicalDocuments.some(
+            item => item.documentHash === hash
+        );
 
-        const text =
-            await this.readDocument(file);
-
-        if (!text.trim()) {
-            throw new Error(
-                "Geen leesbare tekst gevonden. " +
-                "Voor gescande documenten is OCR nodig."
-            );
-        }
-
-        this.pending = {
-
-            fileName: file.name,
-            fileType: file.type,
-            fileSize: file.size,
-
-            documentHash: hash,
-
-            documentType:
-                this.detectDocumentType(text),
-
-            examinationDate:
-    this.detectExaminationDate(text),
-
-            findings:
-                this.extractFindings(text)
-        };
-
-        return this.pending;
+    if (duplicate) {
+        throw new Error(
+            "Dit document werd al eerder verwerkt."
+        );
     }
+
+    // =====================================
+    // 5. DOCUMENTTEKST UITLEZEN
+    // =====================================
+
+    const text =
+        await this.readDocument(file);
+
+    if (
+        typeof text !== "string" ||
+        !text.trim()
+    ) {
+        throw new Error(
+            "Geen leesbare tekst gevonden. " +
+            "Voor gescande documenten is OCR nodig."
+        );
+    }
+
+    // =====================================
+    // 6. BESTAANDE MEDISCHE MEETWAARDEN
+    // =====================================
+
+    const findings =
+        this.extractFindings(text);
+
+    // =====================================
+    // 7. NIEUWE MEDISCHE VOORGESCHIEDENIS
+    // =====================================
+
+    const history =
+        this.analyzeMedicalHistory(text);
+
+    // =====================================
+    // 8. DOCUMENTTYPE HERKENNEN
+    // =====================================
+
+    let documentType =
+        this.detectDocumentType(text);
+
+    if (
+        history.conditions.length > 0 ||
+        history.treatments.length > 0 ||
+        history.events.length > 2
+    ) {
+        documentType =
+            "medical_history";
+    }
+
+    // =====================================
+    // 9. IMPORTRESULTAAT OPBOUWEN
+    // =====================================
+
+    this.pending = {
+
+        fileName:
+            file.name,
+
+        fileType:
+            file.type,
+
+        fileSize:
+            file.size,
+
+        documentHash:
+            hash,
+
+        documentType,
+
+        examinationDate:
+            this.detectExaminationDate(text),
+
+        // Bestaande laboratoriumwaarden
+        findings,
+
+        // Medische voorgeschiedenis
+        events:
+            history.events,
+
+        conditions:
+            history.conditions,
+
+        treatments:
+            history.treatments
+
+    };
+
+    // =====================================
+    // 10. RESULTAAT TERUGGEVEN
+    // =====================================
+
+    return this.pending;
+
+},
+
 };
 
 // =========================================

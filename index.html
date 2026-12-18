@@ -27441,15 +27441,11 @@ if (item.type === "medical_history") {
 }
 
     // =========================================
-    // DATUM EN TIJD
-    // =========================================
+// DATUM EN DATUMNAUWKEURIGHEID
+// =========================================
 
-    let date =
+let date =
     item.date || "Geen datum";
-
-// =========================================
-// HISTORISCHE DATUMS WEERGEVEN
-// =========================================
 
 if (item.type === "medical_history") {
 
@@ -27467,7 +27463,8 @@ if (item.type === "medical_history") {
         const [year, month, day] =
             value.split("-");
 
-        date = `${day}/${month}/${year}`;
+        date =
+            `📅 ${day}/${month}/${year}`;
 
     }
 
@@ -27479,7 +27476,38 @@ if (item.type === "medical_history") {
         const [year, month] =
             value.split("-");
 
-        date = `${month}/${year}`;
+        const monthNames = [
+            "januari",
+            "februari",
+            "maart",
+            "april",
+            "mei",
+            "juni",
+            "juli",
+            "augustus",
+            "september",
+            "oktober",
+            "november",
+            "december"
+        ];
+
+        const monthIndex =
+            Number(month) - 1;
+
+        if (
+            monthIndex >= 0 &&
+            monthIndex < 12
+        ) {
+
+            date =
+                `🗓️ ${monthNames[monthIndex]} ${year}` +
+                " (maand bekend)";
+
+        } else {
+
+            date = "❔ Datum onbekend";
+
+        }
 
     }
 
@@ -27488,13 +27516,15 @@ if (item.type === "medical_history") {
         /^\d{4}$/.test(value)
     ) {
 
-        date = value;
+        date =
+            `📆 ${value} (alleen jaar bekend)`;
 
     }
 
     else {
 
-        date = "Datum onbekend";
+        date =
+            "❔ Datum onbekend";
 
     }
 
@@ -27504,6 +27534,57 @@ if (item.type === "medical_history") {
         item.time || item.source?.time || "";
 
     let details = "";
+
+    // =========================================
+// MEDISCHE CATEGORIE TONEN
+// =========================================
+
+if (item.type === "medical_history") {
+
+    const category =
+        item.category ||
+        item.source?.category ||
+        "other";
+
+    const categoryLabels = {
+
+        condition: "Diagnose",
+
+        treatment: "Behandeling",
+
+        investigation: "Onderzoek",
+
+        procedure: "Ingreep",
+
+        other: "Medische gebeurtenis"
+
+    };
+
+    const categoryLabel =
+        categoryLabels[category] ||
+        categoryLabels.other;
+
+    details += `
+
+        <div style="
+            display:inline-block;
+            padding:5px 12px;
+            margin:5px 0 10px;
+            border-radius:8px;
+            background:${color}18;
+            border:1px solid ${color};
+            color:${color};
+            font-size:13px;
+            font-weight:600;
+        ">
+
+            ${escapeHtml(categoryLabel)}
+
+        </div>
+
+    `;
+
+}
 
     // =========================================
     // HULPFUNCTIE VOOR DETAILREGELS

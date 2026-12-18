@@ -30308,82 +30308,153 @@ function renderMedicalDocumentReview(result) {
         card.appendChild(notice);
     }
 
-    function addPreview(items, formatter) {
+    function addPreview(items, formatter, category) {
 
-        items.forEach((item, index) => {
+    items.forEach((item, index) => {
 
-            const row = document.createElement("div");
+        const row = document.createElement("div");
 
-            row.className = "medical-history-preview";
+        row.className = "medical-history-preview";
 
-            row.style.cssText = `
-                padding:12px;
-                margin-bottom:10px;
-                border:1px solid #e2e8f0;
-                border-left:4px solid #f59e0b;
-                border-radius:8px;
-                background:#fffbeb;
-            `;
+        row.style.cssText = `
+            padding:12px;
+            margin-bottom:10px;
+            border:1px solid #e2e8f0;
+            border-left:4px solid #2563eb;
+            border-radius:8px;
+            background:#f8fafc;
+        `;
 
-            const heading = document.createElement("strong");
+        // =====================================
+        // SELECTIEVAKJE
+        // =====================================
 
-            heading.textContent =
-                (index + 1) + ". " + formatter(item);
+        const checkbox =
+            document.createElement("input");
 
-            row.appendChild(heading);
+        checkbox.type = "checkbox";
 
-            const date = document.createElement("div");
+        checkbox.checked = false;
 
-            date.textContent =
-                "📅 Datum: " +
-                (item.eventDate || "Onbekend") +
-                " (" +
-                (item.datePrecision || "unknown") +
-                ")";
+        checkbox.className =
+            "medicalHistoryAccept";
 
-            date.style.marginTop = "6px";
+        checkbox.dataset.category =
+            category;
 
-            row.appendChild(date);
+        checkbox.dataset.index =
+            index;
 
-            const status = document.createElement("div");
+        checkbox.setAttribute(
+            "aria-label",
+            "Goedkeuren: " + formatter(item)
+        );
 
-            status.textContent =
-                "Status: nog te controleren";
+        row.appendChild(checkbox);
 
-            status.style.cssText = `
-                color:#92400e;
-                font-size:12px;
-                margin-top:6px;
-            `;
+        // =====================================
+        // BESCHRIJVING
+        // =====================================
 
-            row.appendChild(status);
+        const heading =
+            document.createElement("strong");
 
-            const details = document.createElement("details");
+        heading.textContent =
+            " " + formatter(item);
 
-            const summary = document.createElement("summary");
+        heading.style.marginLeft = "8px";
 
-            summary.textContent = "Oorspronkelijke tekst bekijken";
+        row.appendChild(heading);
 
-            details.appendChild(summary);
+        // =====================================
+        // DATUM
+        // =====================================
 
-            const source = document.createElement("p");
+        const date =
+            document.createElement("div");
 
-            source.textContent =
-                item.sourceText || "Geen brontekst beschikbaar";
+        date.textContent =
+            "📅 Datum: " +
+            (item.eventDate || "Onbekend") +
+            " (" +
+            (item.datePrecision || "unknown") +
+            ")";
 
-            source.style.cssText = `
-                margin-top:8px;
-                white-space:pre-wrap;
-                overflow-wrap:anywhere;
-            `;
+        date.style.marginTop = "8px";
 
-            details.appendChild(source);
+        row.appendChild(date);
 
-            row.appendChild(details);
+        // =====================================
+        // CONTROLSTATUS
+        // =====================================
 
-            card.appendChild(row);
-        });
-    }
+        const status =
+            document.createElement("div");
+
+        status.textContent =
+            "⚠️ Nog niet goedgekeurd";
+
+        status.style.cssText = `
+            color:#b45309;
+            font-size:12px;
+            margin-top:6px;
+        `;
+
+        checkbox.addEventListener(
+            "change",
+            () => {
+
+                status.textContent =
+                    checkbox.checked
+                        ? "✅ Geselecteerd voor controle"
+                        : "⚠️ Nog niet goedgekeurd";
+
+                status.style.color =
+                    checkbox.checked
+                        ? "#15803d"
+                        : "#b45309";
+            }
+        );
+
+        row.appendChild(status);
+
+        // =====================================
+        // OORSPRONKELIJKE TEKST
+        // =====================================
+
+        const details =
+            document.createElement("details");
+
+        const summary =
+            document.createElement("summary");
+
+        summary.textContent =
+            "Oorspronkelijke tekst bekijken";
+
+        details.appendChild(summary);
+
+        const source =
+            document.createElement("p");
+
+        source.textContent =
+            item.sourceText ||
+            "Geen brontekst beschikbaar";
+
+        source.style.cssText = `
+            margin-top:8px;
+            white-space:pre-wrap;
+            overflow-wrap:anywhere;
+        `;
+
+        details.appendChild(source);
+
+        row.appendChild(details);
+
+        card.appendChild(row);
+
+    });
+
+}
 
     // =====================================
     // 1. MEDISCHE MEETWAARDEN
@@ -30469,9 +30540,10 @@ function renderMedicalDocumentReview(result) {
     } else {
 
         addPreview(
-            conditions,
-            item => item.name || "Onbekende aandoening"
-        );
+    conditions,
+    item => item.name || "Onbekende aandoening",
+    "condition"
+);
     }
 
     // =====================================
@@ -30492,25 +30564,26 @@ function renderMedicalDocumentReview(result) {
     } else {
 
         addPreview(
-            treatments,
-            item => {
+    treatments,
+    item => {
 
-                const medication =
-                    item.medication || "Onbekende medicatie";
+        const medication =
+            item.medication || "Onbekende medicatie";
 
-                const action =
-                    item.action || "mentioned";
+        const action =
+            item.action || "mentioned";
 
-                const dose = item.dose
-                    ? " | " +
-                      item.dose.value +
-                      " " +
-                      item.dose.unit
-                    : "";
+        const dose = item.dose
+            ? " | " +
+              item.dose.value +
+              " " +
+              item.dose.unit
+            : "";
 
-                return medication + " | " + action + dose;
-            }
-        );
+        return medication + " | " + action + dose;
+    },
+    "treatment"
+);
     }
 
     // =====================================
@@ -30531,17 +30604,18 @@ function renderMedicalDocumentReview(result) {
     } else {
 
         addPreview(
-            events,
-            item => {
+    events,
+    item => {
 
-                return (
-                    (item.category || "other") +
-                    " | " +
-                    (item.description || "Geen beschrijving")
-                );
-
-            }
+        return (
+            (item.category || "other") +
+            " | " +
+            (item.description || "Geen beschrijving")
         );
+
+    },
+    "event"
+);
     }
 
     // =====================================

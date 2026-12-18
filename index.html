@@ -29035,33 +29035,81 @@ extractMedicalEvents(text) {
             continue;
         }
 
+// =========================================
+// ADMINISTRATIEVE TIJDSTIPPEN UITSLUITEN
+// =========================================
+
+const cleanDescription = description.trim();
+
+// Een regel waarvan de beschrijving uitsluitend
+// een tijdstip bevat, is geen medische gebeurtenis.
+
+if (
+    /^\d{1,2}:\d{2}(?::\d{2})?$/.test(cleanDescription)
+) {
+    continue;
+}
+
         const lower = description.toLowerCase();
 
-        let category = "other";
+        // =========================================
+// MEDICAL DOCUMENT ENGINE V2
+// VERBETERDE GEBEURTENISCLASSIFICATIE
+// =========================================
 
-        if (
-            /coloscopie|ileocoloscopie|rectoscopie|gastroscopie|biopsie|mri|ct-scan|echo|slaaponderzoek/.test(lower)
-        ) {
-            category = "investigation";
-        }
+let category = "other";
 
-        else if (
-            /medrol|imuran|remicade|infliximab|azathioprine|diflucan|venofer|medicatie|behandeling/.test(lower)
-        ) {
-            category = "treatment";
-        }
+// =====================================
+// 1. ZIEKENHUISOPNAMES EN OPERATIES
+// =====================================
 
-        else if (
-            /operatie|cholecystectomie|littekenbreuk|chirurgie|ziekenhuisopname/.test(lower)
-        ) {
-            category = "procedure";
-        }
+if (
+    /\b(opname|ziekenhuisopname|gehospitaliseerd|hospitalisatie|operatie|chirurgie|cholecystectomie|littekenbreukherstel)\b/i
+        .test(lower)
+) {
 
-        else if (
-            /colitis ulcerosa|hypertensie|depressie|obesitas|lactose-intolerantie|slaapapneu/.test(lower)
-        ) {
-            category = "condition";
-        }
+    category = "procedure";
+
+}
+
+// =====================================
+// 2. MEDISCHE ONDERZOEKEN
+// =====================================
+
+else if (
+    /(?:ileocoloscopie|coloscopie|colonoscopie|rectosigmoidoscopie|rectoscopie|gastroscopie|endoscopie|biopsie|slaaponderzoek|mri|ct.scan|radiografie)/i
+        .test(lower)
+) {
+
+    category = "investigation";
+
+}
+
+// =====================================
+// 3. HISTORISCHE BEHANDELINGEN
+// =====================================
+
+else if (
+    /(?:medrol|imuran|remicade|remsima|infliximab|azathioprine|diflucan|venofer|mesalamine|pentasa|medicatie|behandeling)/i
+        .test(lower)
+) {
+
+    category = "treatment";
+
+}
+
+// =====================================
+// 4. DIAGNOSES EN AANDOENINGEN
+// =====================================
+
+else if (
+    /(?:colitis ulcerosa|hypertensie|depressie|obesitas|lactose[\s-]?intolerantie|ibs|prikkelbare darm|slaapapneu|osas)/i
+        .test(lower)
+) {
+
+    category = "condition";
+
+}
 
         events.push({
 

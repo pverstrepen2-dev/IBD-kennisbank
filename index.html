@@ -29691,6 +29691,128 @@ async prepareImport(file) {
 };
 
 // =========================================
+// MEDICAL DOCUMENT ENGINE V2
+// CENTRALE DOSSIERGEGEVENS
+// =========================================
+
+const MedicalHistoryService = {
+
+    getData() {
+
+        const health =
+            DatabaseService.cache?.healthData || {};
+
+        const getVerified = key => {
+
+            const items = health[key];
+
+            if (!Array.isArray(items)) {
+                return [];
+            }
+
+            return items.filter(
+                item => item?.status === "verified"
+            );
+        };
+
+        return {
+
+            conditions:
+                getVerified("medicalConditions"),
+
+            investigations:
+                getVerified("medicalInvestigations"),
+
+            treatments:
+                getVerified("medicalTreatmentHistory"),
+
+            procedures:
+                getVerified("medicalProcedures")
+
+        };
+    },
+
+    // =====================================
+    // ALLE GEBEURTENISSEN SAMENBRENGEN
+    // =====================================
+
+    getTimeline() {
+
+        const data = this.getData();
+
+        const events = [];
+
+        const addEvents = (items, type) => {
+
+            items.forEach(item => {
+
+                const eventDate =
+                    item.eventDate || null;
+
+                const datePrecision =
+                    item.datePrecision || "unknown";
+
+                events.push({
+
+                    id: item.id,
+
+                    type: "medical_history",
+
+                    category: type,
+
+                    date: eventDate,
+
+                    datePrecision,
+
+                    title:
+                        item.description ||
+                        item.name ||
+                        item.medication ||
+                        "Medische gebeurtenis",
+
+                    documentId:
+                        item.documentId || null,
+
+                    conditionStatus:
+                        item.conditionStatus || null,
+
+                    source:
+                        item
+
+                });
+
+            });
+        };
+
+        addEvents(data.conditions, "condition");
+
+        addEvents(
+            data.investigations,
+            "investigation"
+        );
+
+        addEvents(data.treatments, "treatment");
+
+        addEvents(data.procedures, "procedure");
+
+        // =====================================
+        // CHRONOLOGISCH SORTEREN
+        // =====================================
+
+        return events.sort((a, b) => {
+
+            if (!a.date && !b.date) return 0;
+            if (!a.date) return 1;
+            if (!b.date) return -1;
+
+            return b.date.localeCompare(a.date);
+
+        });
+    }
+
+};
+
+// =========================================
 // MEDISCHE MEETWAARDEN OPHALEN
 // =========================================
 

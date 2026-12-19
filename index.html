@@ -31172,201 +31172,261 @@ formatDose(dose) {
 
     async save() {
 
-        if (this.busy || !this.current) {
-            return;
+    // =========================================
+    // 1. EDITORSTATUS CONTROLEREN
+    // =========================================
+
+    if (this.busy || !this.current) {
+        return;
+    }
+
+    const message =
+        document.getElementById(
+            "medicalEditorMessage"
+        );
+
+    const saveButton =
+        document.getElementById(
+            "medicalEditorSave"
+        );
+
+    const showMessage = text => {
+        if (message) {
+            message.textContent = text;
         }
+    };
 
-        const message =
-            document.getElementById(
-                "medicalEditorMessage"
-            );
+    let values;
+    let current;
+    let original;
+    let updated;
 
-        const saveButton =
-            document.getElementById(
-                "medicalEditorSave"
-            );
+    // =========================================
+    // 2. FORMULIER CONTROLEREN
+    // =========================================
 
-        let values;
+    try {
 
-        try {
+        values = this.getFormValues();
 
-            values = this.getFormValues();
+        this.validate(values);
 
-            this.validate(values);
+        current = this.current;
 
-        } catch (error) {
+        const result = this.findRecord(
+            current.type,
+            current.id
+        );
 
-            if (message) {
-                message.textContent =
-                    "❌ " + error.message;
-            }
-
-            return;
-
-        }
-
-        const current = this.current;
-
-        let result;
-
-        try {
-
-            result = this.findRecord(
-                current.type,
-                current.id
-            );
-
-        } catch (error) {
-
-            if (message) {
-                message.textContent = error.message;
-            }
-
-            return;
-
-        }
-
-        const original =
+        original =
             structuredClone(result.record);
 
-        // Controleren of de registratie ondertussen
-        // niet door een andere functie is aangepast.
+        // Registratie ondertussen gewijzigd?
+
         if (
             JSON.stringify(original) !==
             JSON.stringify(current.original)
         ) {
 
-            if (message) {
-                message.textContent =
-                    "De registratie is ondertussen gewijzigd. " +
-                    "Sluit het formulier en open ze opnieuw.";
-            }
-
-            return;
-
-        }
-
-        // =========================================
-// GEWIJZIGDE REGISTRATIE OPBOUWEN
-// =========================================
-
-const updated = {
-    ...original,
-    ...values
-};
-
-// =========================================
-// DOSERINGSSTRUCTUUR BESCHERMEN
-// =========================================
-
-if (current.type === "treatment") {
-
-    const originalDose = original.dose;
-
-    const enteredDose =
-        String(values.dose ?? "").trim();
-
-    // Gestructureerde dosering
-    if (
-        originalDose !== null &&
-        typeof originalDose === "object" &&
-        !Array.isArray(originalDose)
-    ) {
-
-        const originalDisplay =
-            this.formatDose(originalDose);
-
-        if (enteredDose === originalDisplay) {
-
-            // Oorspronkelijk object behouden
-            updated.dose =
-                structuredClone(originalDose);
-
-        } else {
-
-            if (message) {
-                message.textContent =
-                    "⚠️ Deze behandeling gebruikt een " +
-                    "gestructureerde dosering. " +
-                    "Wijzig de dosering voorlopig niet.";
-            }
+            showMessage(
+                "⚠️ Deze registratie is ondertussen " +
+                "gewijzigd. Sluit het formulier en " +
+                "open het opnieuw."
+            );
 
             return;
         }
 
-    }
+        // =====================================
+        // 3. GEWIJZIGDE REGISTRATIE OPBOUWEN
+        // =====================================
 
-    // Ontbrekende of lege dosering
-    else if (
-        originalDose === null ||
-        originalDose === undefined
-    ) {
+        updated = {
+            ...original,
+            ...values
+        };
 
-        if (enteredDose !== "") {
+        // =====================================
+        // 4. DOSERING BESCHERMEN
+        // =====================================
 
-            if (message) {
-                message.textContent =
-                    "⚠️ Een nieuwe dosering toevoegen " +
-                    "wordt voorlopig niet ondersteund.";
+        if (current.type === "treatment") {
+
+            const originalDose =
+                original.dose;
+
+            const enteredDose =
+                String(
+                    values.dose ?? ""
+                ).trim();
+
+            // Gestructureerde dosering
+
+            if (
+                originalDose !== null &&
+                typeof originalDose === "object" &&
+                !Array.isArray(originalDose)
+            ) {
+
+                const originalDisplay =
+                    this.formatDose(originalDose);
+
+                if (
+                    enteredDose !== originalDisplay
+                ) {
+
+                    showMessage(
+                        "⚠️ Deze behandeling gebruikt " +
+                        "een gestructureerde dosering. " +
+                        "Wijzig de dosering voorlopig niet."
+                    );
+
+                    return;
+                }
+
+                updated.dose =
+                    structuredClone(originalDose);
+
             }
 
-            return;
+            // Ontbrekende dosering
+
+            else if (
+                originalDose === null ||
+                originalDose === undefined
+            ) {
+
+                if (enteredDose !== "") {
+
+                    showMessage(
+                        "⚠️ Een nieuwe dosering toevoegen " +
+                        "wordt voorlopig niet ondersteund."
+                    );
+
+                    return;
+                }
+
+                if (
+                    originalDose === undefined
+                ) {
+
+                    delete updated.dose;
+
+                } else {
+
+                    updated.dose = null;
+                }
+
+            }
+
+            // Tekstdosering
+
+            else {
+
+                updated.dose =
+                    enteredDose;
+            }
         }
 
-        if (originalDose === undefined) {
-            delete updated.dose;
-        } else {
-            updated.dose = null;
-        }
+        // =====================================
+        // 5. CONTROLEREN OF IETS GEWIJZIGD IS
+        // =====================================
 
-    }
-
-    // Bestaande tekstdosering
-    else {
-
-        updated.dose = enteredDose;
-
-    }
-
-}
-
-        // Geen opslag wanneer niets gewijzigd is.
         if (
             JSON.stringify(updated) ===
             JSON.stringify(original)
         ) {
 
-            if (message) {
-                message.textContent =
-                    "Er zijn geen wijzigingen aangebracht.";
-            }
+            showMessage(
+                "Er zijn geen wijzigingen aangebracht."
+            );
 
             return;
-
         }
 
-        this.busy = true;
+    } catch (error) {
 
-        if (saveButton) {
-            saveButton.disabled = true;
+        console.error(
+            "Medische validatiefout:",
+            error
+        );
+
+        showMessage(
+            "❌ " + error.message
+        );
+
+        return;
+    }
+
+    // =========================================
+    // 6. EDITOR BLOKKEREN TIJDENS OPSLAG
+    // =========================================
+
+    this.busy = true;
+
+    if (saveButton) {
+        saveButton.disabled = true;
+    }
+
+    showMessage(
+        "Wijzigingen worden gecontroleerd..."
+    );
+
+    let change = null;
+    let cacheChanged = false;
+    let saveStarted = false;
+
+    try {
+
+        // =====================================
+        // 7. WACHTEN OP OPSLAGWACHTRIJ
+        // =====================================
+
+        await DatabaseService.saveQueue;
+
+        // =====================================
+        // 8. DATABASE OPNIEUW CONTROLEREN
+        // =====================================
+
+        if (
+            !DatabaseService.cache?.healthData
+        ) {
+
+            throw new Error(
+                "Medische database niet beschikbaar."
+            );
         }
 
-        if (message) {
-            message.textContent =
-                "Wijzigingen worden opgeslagen...";
+        const result = this.findRecord(
+            current.type,
+            current.id
+        );
+
+        if (
+            JSON.stringify(result.record) !==
+            JSON.stringify(original)
+        ) {
+
+            throw new Error(
+                "De registratie is tijdens het " +
+                "wachten gewijzigd. Open het " +
+                "formulier opnieuw."
+            );
         }
+
+        // =====================================
+        // 9. WIJZIGINGSGESCHIEDENIS VOORBEREIDEN
+        // =====================================
 
         const health =
             DatabaseService.cache.healthData;
 
         health.medicalChangeHistory ||= [];
 
-        const history = health.medicalChangeHistory;
+        const history =
+            health.medicalChangeHistory;
 
-        const historyLength =
-            history.length;
-
-        const change = {
+        change = {
 
             id:
                 "medical_change_" +
@@ -31392,104 +31452,160 @@ if (current.type === "treatment") {
 
             status:
                 "completed"
-
         };
 
-        try {
+        // =====================================
+        // 10. WIJZIGING IN CACHE TOEPASSEN
+        // =====================================
 
-            // Wachten op eerdere opslagacties.
-            await DatabaseService.saveQueue;
+        result.items[result.index] =
+            structuredClone(updated);
 
-            // Opnieuw controleren na het wachten.
-            result = this.findRecord(
-                current.type,
-                current.id
-            );
+        cacheChanged = true;
 
-            if (
-                JSON.stringify(result.record) !==
-                JSON.stringify(original)
-            ) {
-                throw new Error(
-                    "Registratie gewijzigd tijdens het wachten."
-                );
-            }
+        history.push(change);
 
-            // Wijziging in cache toepassen.
-            result.items[result.index] = updated;
+        // =====================================
+        // 11. OPSLAAN NAAR ONEDRIVE
+        // =====================================
 
-            // Wijzigingsgeschiedenis toevoegen.
-            history.push(change);
+        showMessage(
+            "Medische wijziging wordt opgeslagen..."
+        );
 
-            // Opslaan naar OneDrive.
-            await DatabaseService.save();
+        saveStarted = true;
 
-            console.log(
-                "Medische wijziging opgeslagen:",
-                change.id
-            );
+        await DatabaseService.save();
 
-            this.current = null;
+        // =====================================
+        // 12. OPSLAG GESLAAGD
+        // =====================================
 
-            document.getElementById(
-                "medicalRecordEditorOverlay"
-            )?.remove();
+        console.log(
+            "Medische wijziging opgeslagen:",
+            change.id
+        );
 
-            renderMedicalDossierOverview();
+        this.current = null;
 
-        } catch (error) {
+        document.getElementById(
+            "medicalRecordEditorOverlay"
+        )?.remove();
 
-            console.error(
-                "Medische wijziging mislukt:",
-                error
-            );
+        renderMedicalDossierOverview();
 
-            // Herstel uitsluitend wanneer deze
-            // bewerking de cache heeft aangepast.
-            const active = this.findRecord(
-                current.type,
-                current.id
-            );
+    } catch (error) {
 
-            if (
-                JSON.stringify(active.record) ===
-                JSON.stringify(updated)
-            ) {
-                active.items[active.index] =
-                    original;
-            }
+        console.error(
+            "Medische wijziging mislukt:",
+            error
+        );
 
-            // Eigen geschiedenisregistratie verwijderen.
-            const historyIndex =
-                history.findIndex(
-                    item => item.id === change.id
+        // =====================================
+        // 13. VOORZICHTIG HERSTELLEN
+        // =====================================
+
+        let restored = !cacheChanged;
+
+        if (cacheChanged) {
+
+            try {
+
+                const active = this.findRecord(
+                    current.type,
+                    current.id
                 );
 
-            if (historyIndex !== -1) {
-                history.splice(historyIndex, 1);
+                const unchangedSinceUpdate =
+                    JSON.stringify(active.record) ===
+                    JSON.stringify(updated);
+
+                if (unchangedSinceUpdate) {
+
+                    active.items[active.index] =
+                        structuredClone(original);
+
+                    restored = true;
+                }
+
+                // Alleen eigen geschiedenis verwijderen
+                // wanneer de eigen registratie hersteld is.
+
+                if (restored && change) {
+
+                    const history =
+                        DatabaseService.cache
+                            .healthData
+                            .medicalChangeHistory;
+
+                    const index =
+                        history.findIndex(
+                            item =>
+                                item.id === change.id
+                        );
+
+                    if (index !== -1) {
+
+                        history.splice(index, 1);
+                    }
+                }
+
+            } catch (restoreError) {
+
+                console.error(
+                    "Herstel medische registratie mislukt:",
+                    restoreError
+                );
+
+                restored = false;
             }
-
-            if (message) {
-
-                message.textContent =
-                    "❌ Opslaan mislukt. " +
-                    "De wijziging is in het geheugen " +
-                    "teruggedraaid. Controleer OneDrive " +
-                    "voordat je opnieuw probeert.";
-
-            }
-
-        } finally {
-
-            this.busy = false;
-
-            if (saveButton) {
-                saveButton.disabled = false;
-            }
-
         }
 
-    },
+        // =====================================
+        // 14. FOUTMELDING
+        // =====================================
+
+        if (!restored) {
+
+            showMessage(
+                "❌ Opslag mislukt en automatisch " +
+                "herstel kon niet veilig worden " +
+                "uitgevoerd. Herlaad de pagina niet. " +
+                "Controleer eerst de database."
+            );
+
+        } else if (saveStarted) {
+
+            showMessage(
+                "⚠️ De opslag kon niet worden bevestigd. " +
+                "De lokale wijziging is teruggedraaid. " +
+                "De toestand in OneDrive is onzeker. " +
+                "Controleer OneDrive voordat je " +
+                "opnieuw opslaat."
+            );
+
+        } else {
+
+            showMessage(
+                "❌ Wijziging niet opgeslagen. " +
+                "De registratie is ongewijzigd gebleven " +
+                "of lokaal hersteld."
+            );
+        }
+
+    } finally {
+
+        // =====================================
+        // 15. EDITOR OPNIEUW VRIJGEVEN
+        // =====================================
+
+        this.busy = false;
+
+        if (saveButton) {
+            saveButton.disabled = false;
+        }
+    }
+},
 
     // =====================================
     // 9. FORMULIER SLUITEN

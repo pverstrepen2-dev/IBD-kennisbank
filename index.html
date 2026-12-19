@@ -30461,53 +30461,48 @@ const MedicalHistoryService = {
 
 function renderMedicalDossierOverview() {
 
+    // =========================================
+    // 1. DATABASE
+    // =========================================
+
     const health =
         DatabaseService.cache?.healthData || {};
 
-    const sections = [
-        {
-            key: "medicalDocuments",
-            title: "📂 Medische documenten",
-            getTitle: item => item.fileName,
-            getDate: item => item.importedAt
-        },
-        {
-            key: "medicalConditions",
-            title: "🏥 Diagnoses",
-            getTitle: item =>
-                item.name || item.description,
-            getDate: item => item.eventDate
-        },
-        {
-            key: "medicalTreatmentHistory",
-            title: "💊 Behandelgeschiedenis",
-            getTitle: item =>
-                [item.action, item.medication]
-                    .filter(Boolean)
-                    .join(" - "),
-            getDate: item => item.eventDate
-        },
-        {
-            key: "medicalInvestigations",
-            title: "🔬 Onderzoeken",
-            getTitle: item =>
-                item.name || item.description,
-            getDate: item => item.eventDate
-        },
-        {
-            key: "medicalProcedures",
-            title: "🏥 Medische ingrepen",
-            getTitle: item =>
-                item.name || item.description,
-            getDate: item => item.eventDate
-        },
-        {
-            key: "medicalImportHistory",
-            title: "📥 Importgeschiedenis",
-            getTitle: item => item.fileName,
-            getDate: item => item.importedAt
-        }
-    ];
+    const container =
+        document.getElementById("medicalDossierOverview");
+
+    if (!container) {
+        console.warn(
+            "medicalDossierOverview ontbreekt."
+        );
+        return;
+    }
+
+    // =========================================
+    // 2. GEGEVENS
+    // =========================================
+
+    const documents =
+        health.medicalDocuments || [];
+
+    const conditions =
+        health.medicalConditions || [];
+
+    const treatments =
+        health.medicalTreatmentHistory || [];
+
+    const investigations =
+        health.medicalInvestigations || [];
+
+    const procedures =
+        health.medicalProcedures || [];
+
+    const imports =
+        health.medicalImportHistory || [];
+
+    // =========================================
+    // 3. HULPFUNCTIES
+    // =========================================
 
     const escapeHtml = value =>
         String(value ?? "")
@@ -30519,7 +30514,9 @@ function renderMedicalDossierOverview() {
 
     const formatDate = value => {
 
-        if (!value) return "Datum onbekend";
+        if (!value) {
+            return "Datum onbekend";
+        }
 
         const text = String(value);
 
@@ -30541,101 +30538,519 @@ function renderMedicalDossierOverview() {
         return date.toLocaleDateString("nl-BE");
     };
 
-    const container =
-        document.getElementById("medicalDossierOverview");
+    const normalize = value =>
+        String(value ?? "")
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/\s+/g, " ")
+            .trim();
 
-    if (!container) {
-        console.warn(
-            "medicalDossierOverview ontbreekt."
-        );
-        return;
-    }
+    const getDocument = documentId => {
 
-    container.innerHTML = sections.map(section => {
+        if (!documentId) return null;
 
-        const items = Array.isArray(health[section.key])
-            ? health[section.key]
-            : [];
+        return documents.find(
+            doc => String(doc.id) === String(documentId)
+        ) || null;
+    };
 
-        const sorted = [...items].sort((a, b) => {
+    const detail = (label, value) => {
 
-            const dateA = section.getDate(a) || "";
-            const dateB = section.getDate(b) || "";
-
-            return String(dateB).localeCompare(String(dateA));
-        });
+        if (
+            value === undefined ||
+            value === null ||
+            value === ""
+        ) {
+            return "";
+        }
 
         return `
-            <div class="card" style="margin-bottom:15px;">
+            <div style="margin-top:6px;">
+                <strong>${escapeHtml(label)}:</strong>
+                ${escapeHtml(value)}
+            </div>
+        `;
+    };
+
+    // =========================================
+    // 4. MOGELIJKE DUPLICATEN
+    // =========================================
+
+    const duplicateKeys = new Map();
+
+    const getDuplicateKey = (item, category) => {
+
+        const name = category === "condition"
+            ? item.name || item.description
+            : [
+                item.medication,
+                item.action,
+                item.dose
+              ].filter(Boolean).join(" ");
+
+        return [
+            category,
+            normalize(name),
+            normalize(item.eventDate)
+        ].join("|");
+    };
+
+    [
+        ...conditions.map(item => ({
+            ...item,
+            _category: "condition"
+        })),
+        ...treatments.map(item => ({
+            ...item,
+            _category: "treatment"
+        }))
+    ].forEach(item => {
+
+        const key = getDuplicateKey(
+            item,
+            item._category
+        );
+
+        if (!key) return;
+
+        duplicateKeys.set(
+            key,
+            (duplicateKeys.get(key) || 0) + 1
+        );
+    });
+
+    const isPossibleDuplicate = (item, category) => {
+
+        const key = getDuplicateKey(item, category);
+
+        return (duplicateKeys.get(key) || 0) > 1;
+    };
+
+    // =========================================
+    // 5. BRONDOCUMENT
+    // =========================================
+
+    const renderSource = item => {
+
+        if (!item.documentId) {
+            return detail(
+                "Brondocument",
+                "Niet gekoppeld"
+            );
+        }
+
+        const document = getDocument(item.documentId);
+
+        if (!document) {
+            return detail(
+                "Brondocument",
+                "Documentreferentie niet gevonden"
+            );
+        }
+
+        return `
+            <div style="
+                margin-top:10px;
+                padding:8px;
+                background:#eff6ff;
+                border-radius:6px;
+            ">
+                📂 <strong>Brondocument:</strong>
+                ${escapeHtml(
+                    document.fileName || "Onbekend document"
+                )}
+            </div>
+        `;
+    };
+
+    // =========================================
+    // 6. DIAGNOSEKAART
+    // =========================================
+
+    const renderCondition = item => {
+
+        const duplicate =
+            isPossibleDuplicate(item, "condition");
+
+        return `
+            <article class="medical-record"
+                data-category="condition"
+                data-search="${escapeHtml(
+                    normalize([
+                        item.name,
+                        item.description,
+                        item.eventDate,
+                        item.status,
+                        getDocument(item.documentId)?.fileName
+                    ].join(" "))
+                )}"
+                style="
+                    border:1px solid #e5e7eb;
+                    border-radius:10px;
+                    padding:15px;
+                    margin-bottom:12px;
+                    background:white;
+                ">
+
+                <h3 style="margin-bottom:10px;">
+                    🏥 ${escapeHtml(
+                        item.name || "Diagnose zonder naam"
+                    )}
+                </h3>
+
+                ${detail(
+                    "Diagnosedatum",
+                    formatDate(item.eventDate)
+                )}
+
+                ${detail(
+                    "Datumnauwkeurigheid",
+                    item.datePrecision
+                )}
+
+                ${detail(
+                    "Beschrijving",
+                    item.description
+                )}
+
+                ${detail(
+                    "Registratiestatus",
+                    item.status
+                )}
+
+                ${detail(
+                    "Diagnosestatus",
+                    item.conditionStatus
+                )}
+
+                ${renderSource(item)}
+
+                ${
+                    duplicate
+                    ? `
+                        <div style="
+                            margin-top:12px;
+                            padding:10px;
+                            background:#fff7ed;
+                            color:#9a3412;
+                            border-radius:6px;
+                        ">
+                            ⚠️ Mogelijk dubbele registratie
+                        </div>
+                    `
+                    : ""
+                }
+
+            </article>
+        `;
+    };
+
+    // =========================================
+    // 7. BEHANDELKAART
+    // =========================================
+
+    const renderTreatment = item => {
+
+        const duplicate =
+            isPossibleDuplicate(item, "treatment");
+
+        return `
+            <article class="medical-record"
+                data-category="treatment"
+                data-search="${escapeHtml(
+                    normalize([
+                        item.medication,
+                        item.action,
+                        item.dose,
+                        item.eventDate,
+                        item.description,
+                        getDocument(item.documentId)?.fileName
+                    ].join(" "))
+                )}"
+                style="
+                    border:1px solid #e5e7eb;
+                    border-radius:10px;
+                    padding:15px;
+                    margin-bottom:12px;
+                    background:white;
+                ">
+
+                <h3 style="margin-bottom:10px;">
+                    💊 ${escapeHtml(
+                        item.medication || "Behandeling"
+                    )}
+                </h3>
+
+                ${detail(
+                    "Actie",
+                    item.action
+                )}
+
+                ${detail(
+                    "Dosering",
+                    item.dose
+                )}
+
+                ${detail(
+                    "Datum",
+                    formatDate(item.eventDate)
+                )}
+
+                ${detail(
+                    "Datumnauwkeurigheid",
+                    item.datePrecision
+                )}
+
+                ${detail(
+                    "Beschrijving",
+                    item.description
+                )}
+
+                ${detail(
+                    "Registratiestatus",
+                    item.status
+                )}
+
+                ${detail(
+                    "Historische behandeling",
+                    item.historical === true
+                        ? "Ja"
+                        : item.historical === false
+                            ? "Nee"
+                            : null
+                )}
+
+                ${renderSource(item)}
+
+                ${
+                    duplicate
+                    ? `
+                        <div style="
+                            margin-top:12px;
+                            padding:10px;
+                            background:#fff7ed;
+                            color:#9a3412;
+                            border-radius:6px;
+                        ">
+                            ⚠️ Mogelijk dubbele registratie
+                        </div>
+                    `
+                    : ""
+                }
+
+            </article>
+        `;
+    };
+
+    // =========================================
+    // 8. ALGEMENE KAART
+    // =========================================
+
+    const renderGeneric = (item, category) => {
+
+        const title =
+            item.fileName ||
+            item.name ||
+            item.description ||
+            item.title ||
+            "Medische registratie";
+
+        const date =
+            item.eventDate ||
+            item.importedAt ||
+            item.documentDate ||
+            item.created ||
+            null;
+
+        return `
+            <article class="medical-record"
+                data-category="${escapeHtml(category)}"
+                data-search="${escapeHtml(
+                    normalize([
+                        title,
+                        item.description,
+                        date,
+                        item.status
+                    ].join(" "))
+                )}"
+                style="
+                    border:1px solid #e5e7eb;
+                    border-radius:10px;
+                    padding:15px;
+                    margin-bottom:12px;
+                    background:white;
+                ">
+
+                <strong>
+                    ${escapeHtml(title)}
+                </strong>
+
+                ${detail(
+                    "Datum",
+                    formatDate(date)
+                )}
+
+                ${detail(
+                    "Beschrijving",
+                    item.description
+                )}
+
+                ${detail(
+                    "Status",
+                    item.status
+                )}
+
+                ${
+                    category === "document"
+                    ? detail(
+                        "Oorspronkelijk bestand opgeslagen",
+                        item.originalFileStored === true
+                            ? "Ja"
+                            : item.originalFileStored === false
+                                ? "Nee"
+                                : "Onbekend"
+                    )
+                    : ""
+                }
+
+                ${
+                    category === "document"
+                    ? detail(
+                        "OneDrive-referentie",
+                        item.oneDriveItemId
+                            ? "Aanwezig"
+                            : "Niet aanwezig"
+                    )
+                    : ""
+                }
+
+            </article>
+        `;
+    };
+
+    // =========================================
+    // 9. SECTIES
+    // =========================================
+
+    const sections = [
+        {
+            title: "📂 Medische documenten",
+            category: "document",
+            items: documents,
+            render: item => renderGeneric(item, "document")
+        },
+        {
+            title: "🏥 Diagnoses",
+            category: "condition",
+            items: conditions,
+            render: renderCondition
+        },
+        {
+            title: "💊 Behandelgeschiedenis",
+            category: "treatment",
+            items: treatments,
+            render: renderTreatment
+        },
+        {
+            title: "🔬 Onderzoeken",
+            category: "investigation",
+            items: investigations,
+            render: item => renderGeneric(item, "investigation")
+        },
+        {
+            title: "🏥 Medische ingrepen",
+            category: "procedure",
+            items: procedures,
+            render: item => renderGeneric(item, "procedure")
+        },
+        {
+            title: "📥 Importgeschiedenis",
+            category: "import",
+            items: imports,
+            render: item => renderGeneric(item, "import")
+        }
+    ];
+
+    // =========================================
+    // 10. HTML OPBOUWEN
+    // =========================================
+
+    container.innerHTML = `
+
+        <div class="card" style="margin-bottom:20px;">
+
+            <h3>🔎 Zoeken in mijn medisch dossier</h3>
+
+            <br>
+
+            <input
+                type="search"
+                id="medicalDossierSearch"
+                placeholder="Zoek op diagnose, medicatie, datum..."
+                aria-label="Zoeken in medisch dossier"
+                style="
+                    width:100%;
+                    padding:12px;
+                    border:1px solid #cbd5e1;
+                    border-radius:8px;
+                "
+            >
+
+            <br><br>
+
+            <label for="medicalDossierFilter">
+                Filter op categorie
+            </label>
+
+            <select
+                id="medicalDossierFilter"
+                style="
+                    width:100%;
+                    padding:10px;
+                    margin-top:8px;
+                "
+            >
+                <option value="all">Alle categorieën</option>
+                <option value="document">Documenten</option>
+                <option value="condition">Diagnoses</option>
+                <option value="treatment">Behandelingen</option>
+                <option value="investigation">Onderzoeken</option>
+                <option value="procedure">Ingrepen</option>
+                <option value="import">Importgeschiedenis</option>
+            </select>
+
+            <p
+                id="medicalDossierSearchCount"
+                aria-live="polite"
+                style="margin-top:12px;color:#64748b;"
+            ></p>
+
+        </div>
+
+        ${sections.map(section => `
+
+            <div class="card medical-dossier-section"
+                data-section-category="${section.category}"
+                style="margin-bottom:15px;">
 
                 <details>
 
                     <summary style="
                         cursor:pointer;
-                        font-weight:600;
                         font-size:17px;
+                        font-weight:600;
                         padding:8px 0;
                     ">
                         ${section.title}
-                        (${items.length})
+                        (${section.items.length})
                     </summary>
 
                     <div style="margin-top:15px;">
 
                         ${
-                            sorted.length
-                            ? sorted.map(item => `
-
-                                <div style="
-                                    padding:12px;
-                                    margin-bottom:10px;
-                                    border:1px solid #e5e7eb;
-                                    border-radius:8px;
-                                ">
-
-                                    <strong>
-                                        ${escapeHtml(
-                                            section.getTitle(item) ||
-                                            "Zonder titel"
-                                        )}
-                                    </strong>
-
-                                    <div style="
-                                        color:#64748b;
-                                        font-size:13px;
-                                        margin-top:5px;
-                                    ">
-                                        📅 ${escapeHtml(
-                                            formatDate(
-                                                section.getDate(item)
-                                            )
-                                        )}
-                                    </div>
-
-                                    ${
-                                        item.description
-                                        ? `
-                                            <div style="margin-top:8px;">
-                                                ${escapeHtml(item.description)}
-                                            </div>
-                                        `
-                                        : ""
-                                    }
-
-                                    ${
-                                        item.status
-                                        ? `
-                                            <div style="margin-top:8px;">
-                                                Status:
-                                                ${escapeHtml(item.status)}
-                                            </div>
-                                        `
-                                        : ""
-                                    }
-
-                                </div>
-
-                            `).join("")
+                            section.items.length
+                            ? section.items.map(section.render).join("")
                             : `
                                 <p style="color:#64748b;">
                                     Nog geen gegevens beschikbaar.
@@ -30648,10 +31063,102 @@ function renderMedicalDossierOverview() {
                 </details>
 
             </div>
-        `;
 
-    }).join("");
+        `).join("")}
 
+    `;
+
+    // =========================================
+    // 11. ZOEKEN EN FILTEREN
+    // =========================================
+
+    const searchInput =
+        container.querySelector("#medicalDossierSearch");
+
+    const categoryFilter =
+        container.querySelector("#medicalDossierFilter");
+
+    const searchCount =
+        container.querySelector("#medicalDossierSearchCount");
+
+    const applyFilters = () => {
+
+        const search =
+            normalize(searchInput.value);
+
+        const category =
+            categoryFilter.value;
+
+        const records =
+            container.querySelectorAll(".medical-record");
+
+        let visible = 0;
+
+        records.forEach(record => {
+
+            const matchesSearch =
+                !search ||
+                record.dataset.search.includes(search);
+
+            const matchesCategory =
+                category === "all" ||
+                record.dataset.category === category;
+
+            const show =
+                matchesSearch && matchesCategory;
+
+            record.hidden = !show;
+
+            // De kaarten gebruiken inline CSS.
+            // Daarom expliciet de weergave aanpassen.
+            record.style.display = show ? "" : "none";
+
+            if (show) visible++;
+        });
+
+        container
+            .querySelectorAll(".medical-dossier-section")
+            .forEach(section => {
+
+                const matchesSection =
+                    category === "all" ||
+                    section.dataset.sectionCategory === category;
+
+                section.style.display =
+                    matchesSection ? "" : "none";
+
+                if (search || category !== "all") {
+                    section.querySelector("details").open = true;
+                }
+            });
+
+        searchCount.textContent =
+            `${visible} registraties gevonden`;
+    };
+
+    searchInput.addEventListener(
+        "input",
+        applyFilters
+    );
+
+    categoryFilter.addEventListener(
+        "change",
+        applyFilters
+    );
+
+    applyFilters();
+
+    console.log(
+        "Medisch dossieroverzicht geladen",
+        {
+            documenten: documents.length,
+            diagnoses: conditions.length,
+            behandelingen: treatments.length,
+            onderzoeken: investigations.length,
+            ingrepen: procedures.length,
+            imports: imports.length
+        }
+    );
 }
 
 // =========================================

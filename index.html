@@ -30600,6 +30600,42 @@ const MedicalRecordEditor = {
     },
 
     // =====================================
+// DOSERING LEESBAAR WEERGEVEN
+// =====================================
+
+formatDose(dose) {
+
+    if (dose === null || dose === undefined) {
+        return "";
+    }
+
+    if (typeof dose === "string") {
+        return dose;
+    }
+
+    if (typeof dose === "number") {
+        return String(dose);
+    }
+
+    if (
+        typeof dose === "object" &&
+        !Array.isArray(dose)
+    ) {
+
+        const value = dose.value ?? "";
+        const unit = dose.unit ?? "";
+
+        return [value, unit]
+            .filter(x => x !== "")
+            .join(" ");
+
+    }
+
+    return "";
+
+},
+
+    // =====================================
     // 3. REGISTRATIE OPZOEKEN
     // =====================================
 
@@ -30640,6 +30676,41 @@ const MedicalRecordEditor = {
         };
 
     },
+
+    // =====================================
+// DOSERING LEESBAAR WEERGEVEN
+// =====================================
+
+formatDose(dose) {
+
+    if (dose === null || dose === undefined) {
+        return "";
+    }
+
+    if (
+        typeof dose === "string" ||
+        typeof dose === "number"
+    ) {
+        return String(dose);
+    }
+
+    if (
+        typeof dose === "object" &&
+        !Array.isArray(dose)
+    ) {
+
+        const value = dose.value ?? "";
+        const unit = dose.unit ?? "";
+
+        return [value, unit]
+            .filter(x => x !== "")
+            .join(" ");
+
+    }
+
+    return "";
+
+},
 
     // =====================================
     // 4. FORMULIER OPENEN
@@ -30831,10 +30902,10 @@ const MedicalRecordEditor = {
             )}
 
             ${field(
-                "Dosering",
-                "dose",
-                record.dose
-            )}
+    "Dosering",
+    "dose",
+    this.formatDose(record.dose)
+)}
 
             ${field(
                 "Datum",
@@ -31175,10 +31246,89 @@ const MedicalRecordEditor = {
 
         }
 
-        const updated = {
-            ...original,
-            ...values
-        };
+        // =========================================
+// GEWIJZIGDE REGISTRATIE OPBOUWEN
+// =========================================
+
+const updated = {
+    ...original,
+    ...values
+};
+
+// =========================================
+// DOSERINGSSTRUCTUUR BESCHERMEN
+// =========================================
+
+if (current.type === "treatment") {
+
+    const originalDose = original.dose;
+
+    const enteredDose =
+        String(values.dose ?? "").trim();
+
+    // Gestructureerde dosering
+    if (
+        originalDose !== null &&
+        typeof originalDose === "object" &&
+        !Array.isArray(originalDose)
+    ) {
+
+        const originalDisplay =
+            this.formatDose(originalDose);
+
+        if (enteredDose === originalDisplay) {
+
+            // Oorspronkelijk object behouden
+            updated.dose =
+                structuredClone(originalDose);
+
+        } else {
+
+            if (message) {
+                message.textContent =
+                    "⚠️ Deze behandeling gebruikt een " +
+                    "gestructureerde dosering. " +
+                    "Wijzig de dosering voorlopig niet.";
+            }
+
+            return;
+        }
+
+    }
+
+    // Ontbrekende of lege dosering
+    else if (
+        originalDose === null ||
+        originalDose === undefined
+    ) {
+
+        if (enteredDose !== "") {
+
+            if (message) {
+                message.textContent =
+                    "⚠️ Een nieuwe dosering toevoegen " +
+                    "wordt voorlopig niet ondersteund.";
+            }
+
+            return;
+        }
+
+        if (originalDose === undefined) {
+            delete updated.dose;
+        } else {
+            updated.dose = null;
+        }
+
+    }
+
+    // Bestaande tekstdosering
+    else {
+
+        updated.dose = enteredDose;
+
+    }
+
+}
 
         // Geen opslag wanneer niets gewijzigd is.
         if (
@@ -31730,9 +31880,9 @@ function renderMedicalDossierOverview() {
                 )}
 
                 ${detail(
-                    "Dosering",
-                    item.dose
-                )}
+    "Dosering",
+    MedicalRecordEditor.formatDose(item.dose)
+)}
 
                 ${detail(
                     "Datum",

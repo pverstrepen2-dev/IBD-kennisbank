@@ -600,6 +600,95 @@ body{
     margin: 0;
 
 }
+
+/* =========================================
+   MEDICAL RECORD EDITOR V1
+========================================= */
+
+#medicalRecordEditorOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.65);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 15px;
+}
+
+.medical-editor-dialog {
+    background: #ffffff;
+    color: #111827;
+    width: 100%;
+    max-width: 650px;
+    max-height: 90vh;
+    overflow-y: auto;
+    border-radius: 12px;
+    padding: 25px;
+    box-shadow: 0 15px 40px rgba(0,0,0,.25);
+}
+
+.medical-edit-field {
+    display: block;
+    margin-top: 15px;
+}
+
+.medical-edit-field strong {
+    display: block;
+    margin-bottom: 6px;
+}
+
+.medical-edit-field input,
+.medical-edit-field select,
+.medical-edit-field textarea {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    font: inherit;
+}
+
+.medical-editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 20px;
+}
+
+#medicalEditorMessage {
+    margin-top: 15px;
+    font-weight: 600;
+}
+
+.medical-record-edit-btn {
+    margin-top: 12px;
+    padding: 8px 12px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+.medical-record-edit-btn:hover {
+    background: #1d4ed8;
+}
+
+.medical-record-edit-btn:focus-visible,
+.medical-editor-dialog button:focus-visible,
+.medical-editor-dialog input:focus-visible,
+.medical-editor-dialog select:focus-visible,
+.medical-editor-dialog textarea:focus-visible {
+    outline: 3px solid #60a5fa;
+    outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+    .medical-editor-dialog {
+        padding: 15px;
+    }
+}
 }
 
 </style>
@@ -30473,6 +30562,838 @@ const MedicalHistoryService = {
 
 };
 
+// =========================================
+// MEDICAL RECORD EDITOR V1
+// Diagnoses en behandelingen veilig bewerken
+// =========================================
+
+const MedicalRecordEditor = {
+
+    busy: false,
+    current: null,
+
+    // =====================================
+    // 1. INSTELLINGEN
+    // =====================================
+
+    collections: {
+
+        condition: "medicalConditions",
+
+        treatment: "medicalTreatmentHistory"
+
+    },
+
+    // =====================================
+    // 2. HTML VEILIG WEERGEVEN
+    // =====================================
+
+    escapeHtml(value) {
+
+        return String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+
+    },
+
+    // =====================================
+    // 3. REGISTRATIE OPZOEKEN
+    // =====================================
+
+    findRecord(type, id) {
+
+        const collection = this.collections[type];
+
+        if (!collection) {
+            throw new Error(
+                "Onbekend medisch registratietype."
+            );
+        }
+
+        const items =
+            DatabaseService.cache
+                ?.healthData?.[collection];
+
+        if (!Array.isArray(items)) {
+            throw new Error(
+                "Medische collectie niet beschikbaar."
+            );
+        }
+
+        const index = items.findIndex(
+            item => String(item.id) === String(id)
+        );
+
+        if (index === -1) {
+            throw new Error(
+                "Medische registratie niet gevonden."
+            );
+        }
+
+        return {
+            items,
+            index,
+            record: items[index]
+        };
+
+    },
+
+    // =====================================
+    // 4. FORMULIER OPENEN
+    // =====================================
+
+    open(type, id) {
+
+        if (this.busy) {
+            alert(
+                "Er wordt momenteel een wijziging opgeslagen."
+            );
+            return;
+        }
+
+        if (!this.collections[type]) {
+            console.error(
+                "Onbekend registratietype:",
+                type
+            );
+            return;
+        }
+
+        let result;
+
+        try {
+
+            result = this.findRecord(type, id);
+
+        } catch (error) {
+
+            alert(error.message);
+            return;
+
+        }
+
+        const record = result.record;
+
+        // Origineel bewaren voor vergelijking.
+        this.current = {
+            type,
+            id: String(id),
+            original: structuredClone(record)
+        };
+
+        const isCondition =
+            type === "condition";
+
+        const title = isCondition
+            ? "Diagnose bewerken"
+            : "Behandeling bewerken";
+
+        const field = (
+            label,
+            name,
+            value,
+            options = {}
+        ) => {
+
+            const safeValue =
+                this.escapeHtml(value);
+
+            if (options.textarea) {
+
+                return `
+                    <label class="medical-edit-field">
+                        <strong>${this.escapeHtml(label)}</strong>
+
+                        <textarea
+                            name="${name}"
+                            rows="4"
+                        >${safeValue}</textarea>
+                    </label>
+                `;
+
+            }
+
+            return `
+                <label class="medical-edit-field">
+
+                    <strong>
+                        ${this.escapeHtml(label)}
+                    </strong>
+
+                    <input
+                        type="text"
+                        name="${name}"
+                        value="${safeValue}"
+                    >
+
+                </label>
+            `;
+
+        };
+
+        const conditionFields = `
+
+            ${field(
+                "Diagnosenaam",
+                "name",
+                record.name
+            )}
+
+            ${field(
+                "Diagnosedatum",
+                "eventDate",
+                record.eventDate
+            )}
+
+            <label class="medical-edit-field">
+
+                <strong>Datumnauwkeurigheid</strong>
+
+                <select name="datePrecision">
+
+                    ${[
+                        "day",
+                        "month",
+                        "year",
+                        "unknown"
+                    ].map(value => `
+
+                        <option
+                            value="${value}"
+                            ${
+                                (record.datePrecision || "unknown") === value
+                                ? "selected"
+                                : ""
+                            }
+                        >
+                            ${value}
+                        </option>
+
+                    `).join("")}
+
+                </select>
+
+            </label>
+
+            ${field(
+                "Beschrijving",
+                "description",
+                record.description,
+                { textarea: true }
+            )}
+
+            <label class="medical-edit-field">
+
+                <strong>Diagnosestatus</strong>
+
+                <select name="conditionStatus">
+
+                    ${[
+                        "active",
+                        "resolved",
+                        "unknown"
+                    ].map(value => `
+
+                        <option
+                            value="${value}"
+                            ${
+                                (record.conditionStatus || "unknown") === value
+                                ? "selected"
+                                : ""
+                            }
+                        >
+                            ${value}
+                        </option>
+
+                    `).join("")}
+
+                </select>
+
+            </label>
+
+        `;
+
+        const treatmentFields = `
+
+            ${field(
+                "Medicatienaam",
+                "medication",
+                record.medication
+            )}
+
+            ${field(
+                "Actie",
+                "action",
+                record.action
+            )}
+
+            ${field(
+                "Dosering",
+                "dose",
+                record.dose
+            )}
+
+            ${field(
+                "Datum",
+                "eventDate",
+                record.eventDate
+            )}
+
+            ${field(
+                "Beschrijving",
+                "description",
+                record.description,
+                { textarea: true }
+            )}
+
+        `;
+
+        // Een eventueel vorig formulier verwijderen.
+        document.getElementById(
+            "medicalRecordEditorOverlay"
+        )?.remove();
+
+        const overlay =
+            document.createElement("div");
+
+        overlay.id =
+            "medicalRecordEditorOverlay";
+
+        overlay.innerHTML = `
+
+            <div
+                class="medical-editor-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="medicalEditorTitle"
+            >
+
+                <h2 id="medicalEditorTitle">
+                    ✏️ ${title}
+                </h2>
+
+                <p>
+                    Controleer de gegevens voordat
+                    je wijzigingen opslaat.
+                </p>
+
+                <form id="medicalRecordEditForm">
+
+                    ${
+                        isCondition
+                        ? conditionFields
+                        : treatmentFields
+                    }
+
+                    <div
+                        id="medicalEditorMessage"
+                        role="status"
+                        aria-live="polite"
+                    ></div>
+
+                    <div class="medical-editor-actions">
+
+                        <button
+                            type="button"
+                            id="medicalEditorCancel"
+                            class="action-btn"
+                        >
+                            Annuleren
+                        </button>
+
+                        <button
+                            type="submit"
+                            id="medicalEditorSave"
+                            class="action-btn"
+                        >
+                            💾 Wijzigingen opslaan
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+        `;
+
+        document.body.appendChild(overlay);
+
+        overlay.querySelector(
+            "#medicalEditorCancel"
+        ).addEventListener(
+            "click",
+            () => this.close()
+        );
+
+        overlay.querySelector(
+            "#medicalRecordEditForm"
+        ).addEventListener(
+            "submit",
+            event => {
+
+                event.preventDefault();
+
+                this.save();
+
+            }
+        );
+
+        overlay.querySelector(
+            "input, select, textarea"
+        )?.focus();
+
+    },
+
+    // =====================================
+    // 5. DATUM CONTROLEREN
+    // =====================================
+
+    validateDate(value, precision) {
+
+        if (!value) {
+            return true;
+        }
+
+        if (precision === "unknown") {
+            return false;
+        }
+
+        if (precision === "year") {
+            return /^\d{4}$/.test(value);
+        }
+
+        if (precision === "month") {
+
+            if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) {
+                return false;
+            }
+
+            return true;
+
+        }
+
+        if (precision === "day") {
+
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+                return false;
+            }
+
+            const date =
+                new Date(value + "T12:00:00Z");
+
+            return (
+                !Number.isNaN(date.getTime()) &&
+                date.toISOString().slice(0, 10) === value
+            );
+
+        }
+
+        return false;
+
+    },
+
+    // =====================================
+    // 6. FORMULIERGEGEVENS LEZEN
+    // =====================================
+
+    getFormValues() {
+
+        const form =
+            document.getElementById(
+                "medicalRecordEditForm"
+            );
+
+        if (!form) {
+            throw new Error(
+                "Bewerkingsformulier ontbreekt."
+            );
+        }
+
+        const data =
+            new FormData(form);
+
+        const values = {};
+
+        for (const [key, value] of data.entries()) {
+
+            values[key] =
+                String(value).trim();
+
+        }
+
+        return values;
+
+    },
+
+    // =====================================
+    // 7. VALIDATIE
+    // =====================================
+
+    validate(values) {
+
+        if (!this.current) {
+            throw new Error(
+                "Geen registratie geselecteerd."
+            );
+        }
+
+        if (this.current.type === "condition") {
+
+            if (!values.name) {
+                throw new Error(
+                    "Vul een diagnosenaam in."
+                );
+            }
+
+            if (
+                !this.validateDate(
+                    values.eventDate,
+                    values.datePrecision
+                )
+            ) {
+                throw new Error(
+                    "De diagnosedatum komt niet overeen " +
+                    "met de datumnauwkeurigheid."
+                );
+            }
+
+        }
+
+        if (this.current.type === "treatment") {
+
+            if (!values.medication) {
+                throw new Error(
+                    "Vul een medicatienaam in."
+                );
+            }
+
+            // De bestaande datumnauwkeurigheid
+            // blijft bij behandelingen behouden.
+            const precision =
+                this.current.original.datePrecision ||
+                "unknown";
+
+            if (
+                !this.validateDate(
+                    values.eventDate,
+                    precision
+                )
+            ) {
+                throw new Error(
+                    "De behandelingsdatum heeft niet " +
+                    "het verwachte formaat."
+                );
+            }
+
+        }
+
+        return true;
+
+    },
+
+    // =====================================
+    // 8. OPSLAAN
+    // =====================================
+
+    async save() {
+
+        if (this.busy || !this.current) {
+            return;
+        }
+
+        const message =
+            document.getElementById(
+                "medicalEditorMessage"
+            );
+
+        const saveButton =
+            document.getElementById(
+                "medicalEditorSave"
+            );
+
+        let values;
+
+        try {
+
+            values = this.getFormValues();
+
+            this.validate(values);
+
+        } catch (error) {
+
+            if (message) {
+                message.textContent =
+                    "❌ " + error.message;
+            }
+
+            return;
+
+        }
+
+        const current = this.current;
+
+        let result;
+
+        try {
+
+            result = this.findRecord(
+                current.type,
+                current.id
+            );
+
+        } catch (error) {
+
+            if (message) {
+                message.textContent = error.message;
+            }
+
+            return;
+
+        }
+
+        const original =
+            structuredClone(result.record);
+
+        // Controleren of de registratie ondertussen
+        // niet door een andere functie is aangepast.
+        if (
+            JSON.stringify(original) !==
+            JSON.stringify(current.original)
+        ) {
+
+            if (message) {
+                message.textContent =
+                    "De registratie is ondertussen gewijzigd. " +
+                    "Sluit het formulier en open ze opnieuw.";
+            }
+
+            return;
+
+        }
+
+        const updated = {
+            ...original,
+            ...values
+        };
+
+        // Geen opslag wanneer niets gewijzigd is.
+        if (
+            JSON.stringify(updated) ===
+            JSON.stringify(original)
+        ) {
+
+            if (message) {
+                message.textContent =
+                    "Er zijn geen wijzigingen aangebracht.";
+            }
+
+            return;
+
+        }
+
+        this.busy = true;
+
+        if (saveButton) {
+            saveButton.disabled = true;
+        }
+
+        if (message) {
+            message.textContent =
+                "Wijzigingen worden opgeslagen...";
+        }
+
+        const health =
+            DatabaseService.cache.healthData;
+
+        health.medicalChangeHistory ||= [];
+
+        const history = health.medicalChangeHistory;
+
+        const historyLength =
+            history.length;
+
+        const change = {
+
+            id:
+                "medical_change_" +
+                crypto.randomUUID(),
+
+            recordType:
+                current.type,
+
+            recordId:
+                current.id,
+
+            changedAt:
+                new Date().toISOString(),
+
+            action:
+                "update",
+
+            previousValues:
+                structuredClone(original),
+
+            newValues:
+                structuredClone(updated),
+
+            status:
+                "completed"
+
+        };
+
+        try {
+
+            // Wachten op eerdere opslagacties.
+            await DatabaseService.saveQueue;
+
+            // Opnieuw controleren na het wachten.
+            result = this.findRecord(
+                current.type,
+                current.id
+            );
+
+            if (
+                JSON.stringify(result.record) !==
+                JSON.stringify(original)
+            ) {
+                throw new Error(
+                    "Registratie gewijzigd tijdens het wachten."
+                );
+            }
+
+            // Wijziging in cache toepassen.
+            result.items[result.index] = updated;
+
+            // Wijzigingsgeschiedenis toevoegen.
+            history.push(change);
+
+            // Opslaan naar OneDrive.
+            await DatabaseService.save();
+
+            console.log(
+                "Medische wijziging opgeslagen:",
+                change.id
+            );
+
+            this.current = null;
+
+            document.getElementById(
+                "medicalRecordEditorOverlay"
+            )?.remove();
+
+            renderMedicalDossierOverview();
+
+        } catch (error) {
+
+            console.error(
+                "Medische wijziging mislukt:",
+                error
+            );
+
+            // Herstel uitsluitend wanneer deze
+            // bewerking de cache heeft aangepast.
+            const active = this.findRecord(
+                current.type,
+                current.id
+            );
+
+            if (
+                JSON.stringify(active.record) ===
+                JSON.stringify(updated)
+            ) {
+                active.items[active.index] =
+                    original;
+            }
+
+            // Eigen geschiedenisregistratie verwijderen.
+            const historyIndex =
+                history.findIndex(
+                    item => item.id === change.id
+                );
+
+            if (historyIndex !== -1) {
+                history.splice(historyIndex, 1);
+            }
+
+            if (message) {
+
+                message.textContent =
+                    "❌ Opslaan mislukt. " +
+                    "De wijziging is in het geheugen " +
+                    "teruggedraaid. Controleer OneDrive " +
+                    "voordat je opnieuw probeert.";
+
+            }
+
+        } finally {
+
+            this.busy = false;
+
+            if (saveButton) {
+                saveButton.disabled = false;
+            }
+
+        }
+
+    },
+
+    // =====================================
+    // 9. FORMULIER SLUITEN
+    // =====================================
+
+    close() {
+
+        if (this.busy) {
+            return;
+        }
+
+        this.current = null;
+
+        document.getElementById(
+            "medicalRecordEditorOverlay"
+        )?.remove();
+
+    },
+
+    // =====================================
+    // 10. WIJZIGINGSGESCHIEDENIS
+    // =====================================
+
+    getHistory(recordType = null, recordId = null) {
+
+        const history =
+            DatabaseService.cache
+                ?.healthData
+                ?.medicalChangeHistory || [];
+
+        return history.filter(item => {
+
+            if (
+                recordType &&
+                item.recordType !== recordType
+            ) {
+                return false;
+            }
+
+            if (
+                recordId &&
+                String(item.recordId) !== String(recordId)
+            ) {
+                return false;
+            }
+
+            return true;
+
+        });
+
+    }
+
+};
+
 function renderMedicalDossierOverview() {
 
     // =========================================
@@ -30755,7 +31676,14 @@ function renderMedicalDossierOverview() {
                     `
                     : ""
                 }
-
+<button
+    type="button"
+    class="medical-record-edit-btn"
+    data-medical-edit-type="condition"
+    data-medical-edit-id="${escapeHtml(item.id)}"
+>
+    ✏️ Diagnose bewerken
+</button>
             </article>
         `;
     };
@@ -30852,7 +31780,14 @@ function renderMedicalDossierOverview() {
                     `
                     : ""
                 }
-
+<button
+    type="button"
+    class="medical-record-edit-btn"
+    data-medical-edit-type="treatment"
+    data-medical-edit-id="${escapeHtml(item.id)}"
+>
+    ✏️ Behandeling bewerken
+</button>
             </article>
         `;
     };
@@ -31161,6 +32096,30 @@ function renderMedicalDossierOverview() {
     );
 
     applyFilters();
+
+    // =========================================
+// MEDISCHE BEWERKINGSKNOPPEN
+// =========================================
+
+container.addEventListener("click", event => {
+
+    const button = event.target.closest(
+        "[data-medical-edit-type]"
+    );
+
+    if (!button || !container.contains(button)) {
+        return;
+    }
+
+    const type =
+        button.dataset.medicalEditType;
+
+    const id =
+        button.dataset.medicalEditId;
+
+    MedicalRecordEditor.open(type, id);
+
+});
 
     console.log(
         "Medisch dossieroverzicht geladen",

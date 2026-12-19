@@ -30459,6 +30459,201 @@ const MedicalHistoryService = {
 
 };
 
+function renderMedicalDossierOverview() {
+
+    const health =
+        DatabaseService.cache?.healthData || {};
+
+    const sections = [
+        {
+            key: "medicalDocuments",
+            title: "📂 Medische documenten",
+            getTitle: item => item.fileName,
+            getDate: item => item.importedAt
+        },
+        {
+            key: "medicalConditions",
+            title: "🏥 Diagnoses",
+            getTitle: item =>
+                item.name || item.description,
+            getDate: item => item.eventDate
+        },
+        {
+            key: "medicalTreatmentHistory",
+            title: "💊 Behandelgeschiedenis",
+            getTitle: item =>
+                [item.action, item.medication]
+                    .filter(Boolean)
+                    .join(" - "),
+            getDate: item => item.eventDate
+        },
+        {
+            key: "medicalInvestigations",
+            title: "🔬 Onderzoeken",
+            getTitle: item =>
+                item.name || item.description,
+            getDate: item => item.eventDate
+        },
+        {
+            key: "medicalProcedures",
+            title: "🏥 Medische ingrepen",
+            getTitle: item =>
+                item.name || item.description,
+            getDate: item => item.eventDate
+        },
+        {
+            key: "medicalImportHistory",
+            title: "📥 Importgeschiedenis",
+            getTitle: item => item.fileName,
+            getDate: item => item.importedAt
+        }
+    ];
+
+    const escapeHtml = value =>
+        String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+
+    const formatDate = value => {
+
+        if (!value) return "Datum onbekend";
+
+        const text = String(value);
+
+        if (/^\d{4}$/.test(text)) {
+            return text;
+        }
+
+        if (/^\d{4}-\d{2}$/.test(text)) {
+            return text.slice(5, 7) + "/" +
+                   text.slice(0, 4);
+        }
+
+        const date = new Date(text);
+
+        if (Number.isNaN(date.getTime())) {
+            return text;
+        }
+
+        return date.toLocaleDateString("nl-BE");
+    };
+
+    const container =
+        document.getElementById("medicalDossierOverview");
+
+    if (!container) {
+        console.warn(
+            "medicalDossierOverview ontbreekt."
+        );
+        return;
+    }
+
+    container.innerHTML = sections.map(section => {
+
+        const items = Array.isArray(health[section.key])
+            ? health[section.key]
+            : [];
+
+        const sorted = [...items].sort((a, b) => {
+
+            const dateA = section.getDate(a) || "";
+            const dateB = section.getDate(b) || "";
+
+            return String(dateB).localeCompare(String(dateA));
+        });
+
+        return `
+            <div class="card" style="margin-bottom:15px;">
+
+                <details>
+
+                    <summary style="
+                        cursor:pointer;
+                        font-weight:600;
+                        font-size:17px;
+                        padding:8px 0;
+                    ">
+                        ${section.title}
+                        (${items.length})
+                    </summary>
+
+                    <div style="margin-top:15px;">
+
+                        ${
+                            sorted.length
+                            ? sorted.map(item => `
+
+                                <div style="
+                                    padding:12px;
+                                    margin-bottom:10px;
+                                    border:1px solid #e5e7eb;
+                                    border-radius:8px;
+                                ">
+
+                                    <strong>
+                                        ${escapeHtml(
+                                            section.getTitle(item) ||
+                                            "Zonder titel"
+                                        )}
+                                    </strong>
+
+                                    <div style="
+                                        color:#64748b;
+                                        font-size:13px;
+                                        margin-top:5px;
+                                    ">
+                                        📅 ${escapeHtml(
+                                            formatDate(
+                                                section.getDate(item)
+                                            )
+                                        )}
+                                    </div>
+
+                                    ${
+                                        item.description
+                                        ? `
+                                            <div style="margin-top:8px;">
+                                                ${escapeHtml(item.description)}
+                                            </div>
+                                        `
+                                        : ""
+                                    }
+
+                                    ${
+                                        item.status
+                                        ? `
+                                            <div style="margin-top:8px;">
+                                                Status:
+                                                ${escapeHtml(item.status)}
+                                            </div>
+                                        `
+                                        : ""
+                                    }
+
+                                </div>
+
+                            `).join("")
+                            : `
+                                <p style="color:#64748b;">
+                                    Nog geen gegevens beschikbaar.
+                                </p>
+                            `
+                        }
+
+                    </div>
+
+                </details>
+
+            </div>
+        `;
+
+    }).join("");
+
+}
+
 // =========================================
 // MEDICAL DOCUMENT ENGINE V2
 // DEDUPLICATIE MEDISCHE GEBEURTENISSEN
@@ -31082,18 +31277,44 @@ function renderMedicalDocumentImport()
 
         </div>
 
-        <div
+               <div
             id="medicalDocumentReview"
             style="margin-top:20px;">
         </div>
 
         <br><br>
 
-<div class="card">
+        <!-- =====================================
+             MEDISCH DOSSIEROVERZICHT
+        ====================================== -->
 
-    <h2>
-        📊 Medische meetwaarden
-    </h2>
+        <div class="card" style="margin-bottom:20px;">
+
+            <h2>
+                📋 Mijn Medisch Dossier
+            </h2>
+
+            <p>
+                Overzicht van geïmporteerde documenten,
+                diagnoses, behandelingen,
+                onderzoeken en medische ingrepen.
+            </p>
+
+        </div>
+
+        <div id="medicalDossierOverview"></div>
+
+        <br><br>
+
+        <!-- =====================================
+             MEDISCHE MEETWAARDEN
+        ====================================== -->
+
+        <div class="card">
+
+            <h2>
+                📊 Medische meetwaarden
+            </h2>
 
     <p>
         Evolutie van goedgekeurde onderzoeksresultaten.
@@ -31195,7 +31416,25 @@ function renderMedicalDocumentImport()
 
 </div>
         
-    `;
+       `;
+
+    // =====================================
+    // MEDISCH DOSSIEROVERZICHT
+    // =====================================
+
+    if (
+        typeof renderMedicalDossierOverview === "function"
+    ) {
+        renderMedicalDossierOverview();
+    } else {
+        console.warn(
+            "renderMedicalDossierOverview ontbreekt."
+        );
+    }
+
+    // =====================================
+    // MEDISCHE GRAFIEKEN
+    // =====================================
 
     MedicalTrendCharts.renderAll();
 }

@@ -10776,6 +10776,139 @@ function changeHealthHistoryPeriod(
     );
 }
 
+// =====================================================
+// CENTRALE GEZONDHEIDSHISTORIEK
+// =====================================================
+
+
+// -----------------------------------------------------
+// 1. CENTRALE HISTORIEKPAGINA
+// -----------------------------------------------------
+
+function renderCentralHealthHistory()
+{
+    const content =
+        document.getElementById(
+            "ccvContent"
+        );
+
+    if (!content) {
+        console.warn(
+            "ccvContent ontbreekt."
+        );
+        return;
+    }
+
+    const categories =
+        Object.entries(
+            HealthHistoryEngine.categories
+        );
+
+    const escapeHTML = value =>
+        String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+
+    content.innerHTML = `
+
+        <div class="page-title">
+            📚 Gezondheidshistoriek
+        </div>
+
+        <button
+            type="button"
+            class="action-btn"
+            onclick="renderHealthDashboard()"
+        >
+            ⬅ Terug
+        </button>
+
+        <div class="card" style="margin-top:15px;">
+
+            <label for="healthHistoryCategory">
+                Gezondheidscategorie
+            </label>
+
+            <select
+                id="healthHistoryCategory"
+                style="
+                    width:100%;
+                    padding:10px;
+                    margin-top:8px;
+                "
+            >
+
+                ${categories.map(([key, config]) => `
+
+                    <option value="${escapeHTML(key)}">
+                        ${escapeHTML(config.label || key)}
+                    </option>
+
+                `).join("")}
+
+            </select>
+
+        </div>
+
+        <div id="healthHistoryOverview"></div>
+
+    `;
+
+    const select =
+        document.getElementById(
+            "healthHistoryCategory"
+        );
+
+    select?.addEventListener(
+        "change",
+        () => {
+
+            renderHealthHistory(
+                select.value,
+                "month"
+            );
+
+        }
+    );
+
+    if (categories.length) {
+
+        renderHealthHistory(
+            categories[0][0],
+            "month"
+        );
+
+    } else {
+
+        const overview =
+            document.getElementById(
+                "healthHistoryOverview"
+            );
+
+        if (overview) {
+            overview.textContent =
+                "Er zijn nog geen historiekcategorieën geregistreerd.";
+        }
+    }
+}
+
+
+// -----------------------------------------------------
+// 2. CENTRALE HISTORIEK OPENEN
+// -----------------------------------------------------
+
+function openCentralHealthHistory()
+{
+    renderCentralHealthHistory();
+}
+
+
+// =====================================================
+// EINDE CENTRALE GEZONDHEIDSHISTORIEK
+// =====================================================
 
 // -----------------------------------------------------
 // 3. HISTORIEK IN GEWRICHTSPIJNSCHERM PLAATSEN
@@ -11275,6 +11408,42 @@ een arts of hulpverlener.
 
             AI-gedreven verbanden
         </div>
+
+        <!-- ===================================== -->
+<!-- CENTRALE GEZONDHEIDSHISTORIEK         -->
+<!-- ===================================== -->
+
+<div
+    class="card"
+    style="
+        cursor:pointer;
+        background:#eff6ff;
+        border:2px solid #bfdbfe;
+    "
+    onclick="openCentralHealthHistory()"
+>
+
+    <h2>
+        📚 Gezondheidshistoriek
+    </h2>
+
+    <br>
+
+    📅 Weekoverzicht
+
+    <br><br>
+
+    🗓️ Maandoverzicht
+
+    <br><br>
+
+    📆 Jaaroverzicht
+
+    <br><br>
+
+    📂 Alle gezondheidscategorieën
+
+</div>
 
         <div
         class="card"

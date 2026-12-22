@@ -10255,6 +10255,39 @@ const HealthHistoryEngine = {
 
 };
 
+// =============================================
+// HEALTH HISTORY: GEWRICHTSPIJN
+// =============================================
+
+HealthHistoryEngine.registerCategory(
+    "jointPain",
+    {
+        label: "🦴 Gewrichtspijn",
+
+        getEntries() {
+            return (
+                DatabaseService.cache
+                ?.healthData
+                ?.jointPainEntries || []
+            );
+        },
+
+        getDate(entry) {
+            return entry.date;
+        },
+
+        getValue(entry) {
+            return entry.level;
+        },
+
+        getNotes(entry) {
+            return entry.notes || "";
+        },
+
+        unit: "/10"
+    }
+);
+
 async function renderHealthDashboard()
 {
     console.log(

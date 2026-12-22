@@ -3476,6 +3476,72 @@ async function rebuildIndexes(
     }
 }
 
+// =============================================
+// MEDICATIEKENNIS INDEX
+// =============================================
+
+function buildMedicationKnowledgeIndex() {
+
+    if (
+        typeof MedicationKnowledge !== "object" ||
+        !MedicationKnowledge
+    ) {
+        return;
+    }
+
+    const source = "medicationKnowledge";
+
+    // Alleen eerder geïndexeerde medicatiekennis verwijderen.
+    // Andere indexbronnen blijven behouden.
+    for (let i = globalIndex.length - 1; i >= 0; i--) {
+        if (globalIndex[i]?.source === source) {
+            globalIndex.splice(i, 1);
+        }
+    }
+
+    Object.entries(MedicationKnowledge)
+        .forEach(([name, info]) => {
+
+            const id =
+                "medknowledge_" +
+                name.trim().toLowerCase();
+
+            const searchText = [
+                name,
+                info.activeIngredient,
+                info.category,
+                info.indication,
+                info.route,
+                info.defaultDose
+            ]
+                .filter(Boolean)
+                .join(" ")
+                .toLowerCase();
+
+            globalIndex.push({
+                id,
+                source,
+                title: name,
+                description:
+                    info.activeIngredient || "",
+                searchText,
+                medicationName: name,
+                category: info.category || "",
+                activeIngredient:
+                    info.activeIngredient || "",
+                sourceUrl: info.source || "",
+                relationships: []
+            });
+        });
+
+    console.log(
+        "Medicatiekennis geïndexeerd:",
+        globalIndex.filter(
+            item => item.source === source
+        ).length
+    );
+}
+
 async function buildSearchIndex(){
 
     globalIndex = [];
@@ -3578,6 +3644,8 @@ try{
 await buildBloodAnalysisIndex();
 
 await buildMedicationIndex();
+
+buildMedicationKnowledgeIndex();
 
 await buildExamIndex();
 
@@ -49077,6 +49145,11 @@ async function renderKnowledgeOverview(){
         x => x.source === "medication"
     ).length,
 
+medicationKnowledge:
+    filteredItems.filter(
+        x => x.source === "medicationKnowledge"
+    ).length,
+
 exam :
     filteredItems.filter(
         x => x.source === "exam"
@@ -49187,6 +49260,15 @@ Bloedanalyses
 
 <option value="medication">
 Medicatie
+</option>
+
+<option
+    value="medicationKnowledge"
+    ${sourceFilter === "medicationKnowledge"
+        ? "selected"
+        : ""}
+>
+    Medicatiekennis
 </option>
 
 <option value="exam">
@@ -49416,6 +49498,25 @@ renderKnowledgeOverview();
 ${counts.medication}
 
 </div>
+
+<div
+    class="card"
+    style="cursor:pointer"
+    onclick="
+        document.getElementById(
+            'aiSourceFilter'
+        ).value = 'medicationKnowledge';
+
+        renderKnowledgeOverview();
+    "
+>
+    <h3>📄 Medicatiekennis</h3>
+
+    <br>
+
+    ${counts.medicationKnowledge}
+</div>
+
 
 <div
 class="card"

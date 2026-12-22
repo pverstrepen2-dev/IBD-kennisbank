@@ -26152,156 +26152,364 @@ function renderMedicationAdherence()
     `;
 }
 
-function renderMedicationEffects()
-{
+function renderMedicationEffects() {
+
     const mental =
-        HealthAIEngine
-        .analyzeMedicationMentalImpact();
+        HealthAIEngine.analyzeMedicationMentalImpact();
 
     const physical =
-        HealthAIEngine
-        .analyzeMedicationPhysicalImpact();
+        HealthAIEngine.analyzeMedicationPhysicalImpact();
 
-    document.getElementById(
-        "ccvContent"
-    ).innerHTML = `
+    const effects =
+        HealthAIEngine.analyzeMedicationEffects();
 
-    <div class="page-title">
-        🧠 Medicatie-effecten
-    </div>
+    const content =
+        document.getElementById("ccvContent");
 
-    <button
-    class="action-btn"
-    onclick="
-        renderMedicationDashboard()
-    ">
-        ⬅ Terug
-    </button>
+    if (!content) return;
 
-    <br><br>
+    const escape = value =>
+        String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
 
-    <div class="card">
+    const renderList = items =>
+        items.length
+            ? items.map(item =>
+                `<p>${escape(item)}</p>`
+              ).join("")
+            : "<p>Geen signalen beschikbaar.</p>";
 
-        <h3>Mentale impact</h3>
+    const effectCards = effects.map(effect => {
 
-        ${mental.join("<br>")}
+        const sampleSize = effect.sampleSize || {};
 
-        <hr>
+        const observations = [
+            ...(effect.positive || []),
+            ...(effect.negative || [])
+        ];
 
-        <h3>Fysieke impact</h3>
-
-        ${physical.join("<br>")}
-
-    </div>
-    `;
-}
-
-function renderMedicationInteractions()
-{
-    const interactions =
-        HealthAIEngine
-        .analyzeMedicationInteractions();
-
-    document.getElementById(
-        "ccvContent"
-    ).innerHTML = `
-
-    <div class="page-title">
-        🚨 Medicatie-interacties
-    </div>
-
-    <button
-    class="action-btn"
-    onclick="
-        renderMedicationDashboard()
-    ">
-        ⬅ Terug
-    </button>
-
-    <br><br>
-
-    <div class="card">
-
-        ${
-            interactions.length
-
-            ?
-
-            interactions.map(x => `
-
-                ⚠ ${x.medicationA}
-                + ${x.medicationB}
-
-                <br>
-
-                ${x.description}
-
-                <hr>
-
-            `).join("")
-
-            :
-
-            "Geen interacties gevonden"
-
-        }
-
-    </div>
-    `;
-}
-
-function renderMedicationIBDImpact()
-{
-    const findings =
-        HealthAIEngine
-        .analyzeMedicationIBDImpact();
-
-    document.getElementById(
-        "ccvContent"
-    ).innerHTML = `
-
-    <div class="page-title">
-        🔥 Invloed op IBD
-    </div>
-
-    <button
-    class="action-btn"
-    onclick="
-        renderMedicationDashboard()
-    ">
-        ⬅ Terug
-    </button>
-
-    <br><br>
-
-    ${
-        findings.map(item => `
-
+        return `
             <div class="card">
 
                 <h3>
-                    💊 ${item.medication}
+                    💊 ${escape(effect.medication)}
                 </h3>
 
-                <br>
+                <p>
+                    Beschikbare registraties:
+                </p>
 
-                Positieve score:
+                <ul>
+                    <li>Slaap: ${sampleSize.sleep ?? 0}</li>
+                    <li>Stress: ${sampleSize.stress ?? 0}</li>
+                    <li>Energie: ${sampleSize.energy ?? 0}</li>
+                    <li>Buikpijn: ${sampleSize.pain ?? 0}</li>
+                    <li>Stoelgang: ${sampleSize.stool ?? 0}</li>
+                </ul>
 
-                <b>
-                    ${item.positiveScore}
-                </b>
+                <h4>Waargenomen veranderingen</h4>
 
-                <br><br>
+                ${
+                    observations.length
+                        ? observations.map(item => `
+                            <p>
+                                ${escape(item.factor)}:
+                                ${escape(item.effect)}%
+                                verandering
+                            </p>
+                        `).join("")
+                        : "<p>Geen vergelijkbare veranderingen gevonden.</p>"
+                }
 
-                ${item.factors.join("<br>")}
+                <small>
+                    Deze aantallen betreffen de beschikbare
+                    registraties, niet noodzakelijk het aantal
+                    metingen binnen beide behandelperiodes.
+                    Een verandering bewijst geen medicatie-effect.
+                </small>
 
             </div>
+        `;
+    }).join("");
 
-            <br>
+    content.innerHTML = `
 
-        `).join("")
-    }
+        <div class="page-title">
+            🧠 Medicatie-effecten
+        </div>
 
+        <button
+            class="action-btn"
+            onclick="renderMedicationDashboard()"
+        >
+            ⬅ Terug
+        </button>
+
+        <div class="card">
+
+            <h3>🧠 Mentale gezondheidssignalen</h3>
+
+            ${renderList(mental)}
+
+            <hr>
+
+            <h3>❤️ Fysieke gezondheidssignalen</h3>
+
+            ${renderList(physical)}
+
+        </div>
+
+        <h3>📊 Veranderingen tijdens behandelingen</h3>
+
+        ${
+            effectCards ||
+            "<p>Geen behandelvergelijkingen beschikbaar.</p>"
+        }
+
+        <div class="card">
+            ⚠️ Deze analyse is beschrijvend.
+            Ze toont geen bewezen oorzakelijke
+            medicatie-effecten.
+        </div>
+    `;
+}
+
+function renderMedicationInteractions() {
+
+    const interactions =
+        HealthAIEngine.analyzeMedicationInteractions();
+
+    const content =
+        document.getElementById("ccvContent");
+
+    if (!content) return;
+
+    const escape = value =>
+        String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+
+    const severityLabels = {
+        high: "🔴 Hoog",
+        medium: "🟠 Matig",
+        low: "🟡 Laag"
+    };
+
+    const cards = interactions.map(item => {
+
+        const severity =
+            severityLabels[item.severity] ||
+            "⚪ Niet beoordeeld";
+
+        return `
+            <div class="card">
+
+                <h3>
+                    ⚠️ ${escape(item.medicationA)}
+                    +
+                    ${escape(item.medicationB)}
+                </h3>
+
+                <p>
+                    <strong>Geregistreerde ernst:</strong>
+                    ${severity}
+                </p>
+
+                <p>
+                    <strong>Beschrijving:</strong><br>
+                    ${escape(
+                        item.summary ||
+                        item.description ||
+                        "Geen beschrijving beschikbaar."
+                    )}
+                </p>
+
+                <p>
+                    <strong>Aanbeveling uit de gegevens:</strong><br>
+                    ${escape(
+                        item.recommendation ||
+                        "Bespreek eventuele vragen met je apotheker."
+                    )}
+                </p>
+
+            </div>
+        `;
+    }).join("");
+
+    content.innerHTML = `
+
+        <div class="page-title">
+            🚨 Medicatie-interacties
+        </div>
+
+        <button
+            class="action-btn"
+            onclick="renderMedicationDashboard()"
+        >
+            ⬅ Terug
+        </button>
+
+        <div class="card">
+
+            <h3>🔍 Geregistreerde interacties</h3>
+
+            ${
+                cards ||
+                `<p>
+                    Geen overeenkomsten gevonden
+                    in de huidige lokale interactielijst.
+                </p>`
+            }
+
+        </div>
+
+        <div class="card">
+
+            <h3>📄 Officiële geneesmiddeleninformatie</h3>
+
+            <p>
+                Raadpleeg de officiële bijsluiters
+                en laat mogelijke interacties
+                controleren door je apotheker.
+            </p>
+
+            <a
+                class="action-btn"
+                href="https://bijsluiters.fagg-afmps.be/"
+                target="_blank"
+                rel="noopener noreferrer"
+            >
+                📄 FAGG-bijsluiters raadplegen
+            </a>
+
+            <p>
+                ⚠️ Geen gevonden interacties betekent
+                niet dat een geneesmiddelencombinatie veilig is.
+                Dit is geen volledige interactiecontrole.
+            </p>
+
+        </div>
+    `;
+}
+
+function renderMedicationIBDImpact() {
+
+    const findings =
+        HealthAIEngine.analyzeMedicationIBDImpact();
+
+    const content =
+        document.getElementById("ccvContent");
+
+    if (!content) return;
+
+    const escape = value =>
+        String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+
+    const cards = findings.map(item => {
+
+        const factors =
+            Array.isArray(item.factors)
+                ? item.factors
+                : [];
+
+        return `
+            <div class="card">
+
+                <h3>
+                    💊 ${escape(item.medication)}
+                </h3>
+
+                <h4>
+                    📊 Waargenomen veranderingen
+                </h4>
+
+                ${
+                    factors.length
+                        ? factors.map(factor => `
+                            <p>
+                                ✅ ${escape(factor)}
+                            </p>
+                        `).join("")
+                        : `
+                            <p>
+                                Geen positieve veranderingen
+                                geregistreerd door de
+                                huidige analysemethode.
+                            </p>
+                        `
+                }
+
+                <p>
+                    <small>
+                        De analyse vergelijkt geregistreerde
+                        gezondheidswaarden rond een behandeling.
+                        Dit bewijst geen behandelrespons.
+                    </small>
+                </p>
+
+            </div>
+        `;
+    }).join("");
+
+    content.innerHTML = `
+
+        <div class="page-title">
+            🔥 Medicatie en IBD
+        </div>
+
+        <button
+            class="action-btn"
+            onclick="renderMedicationDashboard()"
+        >
+            ⬅ Terug
+        </button>
+
+        <div class="card">
+
+            <h3>🏥 Behandeling en ziekteverloop</h3>
+
+            <p>
+                Dit overzicht toont mogelijke veranderingen
+                in geregistreerde klachten tijdens
+                medicatiegebruik.
+            </p>
+
+            <p>
+                Objectieve ontstekingswaarden en medische
+                onderzoeksresultaten worden hier nog niet
+                gezamenlijk beoordeeld.
+            </p>
+
+        </div>
+
+        ${
+            cards ||
+            `<div class="card">
+                Geen behandelvergelijkingen beschikbaar.
+            </div>`
+        }
+
+        <div class="card">
+
+            ⚠️ De resultaten zijn uitsluitend informatief.
+
+            Een verandering in symptomen bewijst niet
+            dat de ontstekingsactiviteit van Crohn
+            of colitis ulcerosa is veranderd.
+
+        </div>
     `;
 }
 

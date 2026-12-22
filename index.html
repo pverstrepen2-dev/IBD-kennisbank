@@ -2890,161 +2890,313 @@ const DatabaseRecoveryManager = {
 
     showComparison(version, previousData) {
 
-        const container =
-            document.getElementById(
-                "databaseRecoveryComparison"
-            );
+    const container = document.getElementById(
+        "databaseRecoveryComparison"
+    );
 
-        if (!container) {
-            return;
-        }
+    if (!container) return;
 
-        const current =
-            DatabaseService.cache?.healthData;
+    const current = DatabaseService.cache?.healthData;
+    const previous = previousData?.healthData;
 
-        const previous =
-            previousData.healthData;
-
-        if (!current) {
-            throw new Error(
-                "Huidige gezondheidsdatabase ontbreekt."
-            );
-        }
-
-        const collections = [
-            "medicalDocuments",
-            "medicalFindings",
-            "medicalConditions",
-            "medicalInvestigations",
-            "medicalTreatmentHistory",
-            "medicalProcedures",
-            "medicalChangeHistory",
-            "medicalImportHistory"
-        ];
-
-        const rows =
-            collections.map(name => {
-
-                const currentItems =
-                    current[name];
-
-                const previousItems =
-                    previous[name];
-
-                const currentCount =
-                    Array.isArray(currentItems)
-                        ? currentItems.length
-                        : null;
-
-                const previousCount =
-                    Array.isArray(previousItems)
-                        ? previousItems.length
-                        : null;
-
-                const difference =
-                    currentCount !== null &&
-                    previousCount !== null
-                        ? currentCount - previousCount
-                        : null;
-
-                return `
-
-                    <tr>
-
-                        <td>
-                            ${this.escapeHTML(name)}
-                        </td>
-
-                        <td>
-                            ${currentCount ?? "-"}
-                        </td>
-
-                        <td>
-                            ${previousCount ?? "-"}
-                        </td>
-
-                        <td>
-                            ${difference ?? "-"}
-                        </td>
-
-                    </tr>
-
-                `;
-
-            }).join("");
-
-        const date =
-            version.lastModifiedDateTime
-                ? new Date(
-                    version.lastModifiedDateTime
-                ).toLocaleString("nl-BE")
-                : "Onbekend";
-
-        container.innerHTML = `
-
-            <div class="card"
-                 style="margin-top:15px;">
-
-                <h2>
-                    🔍 Vergelijking databaseversies
-                </h2>
-
-                <p>
-                    Geselecteerde versie:
-                    <strong>
-                        ${this.escapeHTML(date)}
-                    </strong>
-                </p>
-
-                <div style="overflow-x:auto;">
-
-                    <table style="
-                        width:100%;
-                        border-collapse:collapse;
-                    ">
-
-                        <thead>
-
-                            <tr>
-                                <th>Collectie</th>
-                                <th>Huidig</th>
-                                <th>Vorige</th>
-                                <th>Verschil</th>
-                            </tr>
-
-                        </thead>
-
-                        <tbody>
-                            ${rows}
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-                <p style="
-                    margin-top:15px;
-                    color:#92400e;
-                ">
-                    ⚠️ Dit is uitsluitend een
-                    vergelijking van aantallen.
-
-                    Gelijke aantallen bewijzen niet
-                    dat de inhoud identiek is.
-                </p>
-
-                <p>
-                    🛡️ Leesmodus actief.
-                    Herstellen is niet beschikbaar.
-                </p>
-
-            </div>
-
-        `;
+    if (!current || !previous) {
+        throw new Error(
+            "Een van de gezondheidsdatabases ontbreekt."
+        );
     }
 
-};
+    const collections = [
+        "medicalDocuments",
+        "medicalFindings",
+        "medicalConditions",
+        "medicalInvestigations",
+        "medicalTreatmentHistory",
+        "medicalProcedures",
+        "medicalChangeHistory",
+        "medicalImportHistory"
+    ];
 
+    const escape = value =>
+        this.escapeHTML(String(value ?? ""));
+
+    const normalize = value => {
+        if (Array.isArray(value)) {
+            return value.map(normalize);
+        }
+
+        if (
+            value !== null &&
+            typeof value === "object"
+        ) {
+            const result = {};
+
+            Object.keys(value)
+                .sort()
+                .forEach(key => {
+                    result[key] = normalize(value[key]);
+                });
+
+            return result;
+        }
+
+        return value;
+    };
+
+    const sameContent = (a, b) =>
+        JSON.stringify(normalize(a)) ===
+        JSON.stringify(normalize(b));
+
+    const compareCollection = name => {
+
+        const currentItems = current[name];
+        const previousItems = previous[name];
+
+        if (
+            !Array.isArray(currentItems) ||
+            !Array.isArray(previousItems)
+        ) {
+            return {
+                name,
+                valid: false,
+                currentCount: Array.isArray(currentItems)
+                    ? currentItems.length : null,
+                previousCount: Array.isArray(previousItems)
+                    ? previousItems.length : null,
+                added: [],
+                removed: [],
+                modified: [],
+                errors: ["Collectie ontbreekt of is geen array."]
+            };
+        }
+
+        const errors = [];
+
+        const buildMap = (items, label) => {
+            const map = new Map();
+
+            items.forEach((item, index) => {
+
+                const id = item?.id;
+
+                if (
+                    id === undefined ||
+                    id === null ||
+                    String(id).trim() === ""
+                ) {
+                    errors.push(
+                        `${label}: registratie ${index + 1} zonder ID`
+                    );
+                    return;
+                }
+
+                const key = String(id);
+
+                if (map.has(key)) {
+                    errors.push(
+                        `${label}: dubbel ID ${key}`
+                    );
+                    return;
+                }
+
+                map.set(key, item);
+            });
+
+            return map;
+        };
+
+        const currentMap =
+            buildMap(currentItems, "Huidig");
+
+        const previousMap =
+            buildMap(previousItems, "Vorige");
+
+        if (errors.length) {
+            return {
+                name,
+                valid: false,
+                currentCount: currentItems.length,
+                previousCount: previousItems.length,
+                added: [],
+                removed: [],
+                modified: [],
+                errors
+            };
+        }
+
+        const added = [];
+        const removed = [];
+        const modified = [];
+
+        for (const [id, item] of currentMap) {
+
+            if (!previousMap.has(id)) {
+                added.push(id);
+            } else if (
+                !sameContent(item, previousMap.get(id))
+            ) {
+                modified.push(id);
+            }
+        }
+
+        for (const id of previousMap.keys()) {
+            if (!currentMap.has(id)) {
+                removed.push(id);
+            }
+        }
+
+        return {
+            name,
+            valid: true,
+            currentCount: currentItems.length,
+            previousCount: previousItems.length,
+            added,
+            removed,
+            modified,
+            errors: []
+        };
+    };
+
+    const results = collections.map(compareCollection);
+
+    const date = version?.lastModifiedDateTime
+        ? new Date(
+            version.lastModifiedDateTime
+        ).toLocaleString("nl-BE")
+        : "Onbekend";
+
+    const rows = results.map(result => {
+
+        const difference =
+            result.currentCount !== null &&
+            result.previousCount !== null
+                ? result.currentCount - result.previousCount
+                : "-";
+
+        const status = !result.valid
+            ? "⚠️ Controle nodig"
+            : result.added.length ||
+              result.removed.length ||
+              result.modified.length
+                ? "🔎 Verschillen"
+                : "✅ Identiek";
+
+        return `
+            <tr>
+                <td>${escape(result.name)}</td>
+                <td>${result.currentCount ?? "-"}</td>
+                <td>${result.previousCount ?? "-"}</td>
+                <td>${difference}</td>
+                <td>${result.added.length}</td>
+                <td>${result.removed.length}</td>
+                <td>${result.modified.length}</td>
+                <td>${status}</td>
+            </tr>
+        `;
+    }).join("");
+
+    const details = results.map(result => {
+
+        if (!result.valid) {
+            return `
+                <div style="margin-top:12px;">
+                    <strong>${escape(result.name)}</strong>
+                    <p style="color:#b91c1c;">
+                        ${result.errors.map(escape).join("<br>")}
+                    </p>
+                </div>
+            `;
+        }
+
+        const renderIds = (label, ids) => {
+            if (!ids.length) return "";
+
+            return `
+                <p>
+                    <strong>${label} (${ids.length})</strong><br>
+                    ${ids.map(escape).join("<br>")}
+                </p>
+            `;
+        };
+
+        if (
+            !result.added.length &&
+            !result.removed.length &&
+            !result.modified.length
+        ) {
+            return "";
+        }
+
+        return `
+            <div style="
+                margin-top:15px;
+                padding:12px;
+                border:1px solid #ddd;
+                border-radius:8px;
+            ">
+                <h3>${escape(result.name)}</h3>
+
+                ${renderIds("🟢 Nieuw", result.added)}
+                ${renderIds("🔴 Verdwenen", result.removed)}
+                ${renderIds("🟠 Gewijzigd", result.modified)}
+            </div>
+        `;
+    }).join("");
+
+    container.innerHTML = `
+        <div class="card" style="margin-top:15px;">
+
+            <h2>🔍 Vergelijking databaseversies</h2>
+
+            <p>
+                Geselecteerde versie:
+                <strong>${escape(date)}</strong>
+            </p>
+
+            <div style="overflow-x:auto;">
+                <table style="
+                    width:100%;
+                    border-collapse:collapse;
+                ">
+                    <thead>
+                        <tr>
+                            <th>Collectie</th>
+                            <th>Huidig</th>
+                            <th>Vorige</th>
+                            <th>Verschil</th>
+                            <th>Nieuw</th>
+                            <th>Verdwenen</th>
+                            <th>Gewijzigd</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>
+
+            <h3 style="margin-top:20px;">
+                Inhoudelijke verschillen per registratie-ID
+            </h3>
+
+            ${details || "<p>Geen verschillen gevonden.</p>"}
+
+            <p style="
+                margin-top:20px;
+                color:#92400e;
+            ">
+                ⚠️ De vergelijking is uitsluitend informatief.
+                Er worden geen registraties aangepast.
+            </p>
+
+            <p>
+                🛡️ Leesmodus actief.
+                Herstellen is niet beschikbaar.
+            </p>
+
+        </div>
+    `;
+}
+};
 // =====================================================
 // HERSTELBEHEER OPENEN
 // =====================================================

@@ -16047,12 +16047,27 @@ ${item.level}/10
 
 </div>
 
-setTimeout(
-    drawEnergyChart,
-    100
-);
-
 `;
+
+    // Grafiek tekenen nadat de HTML is opgebouwd
+    requestAnimationFrame(() => {
+
+        const canvas =
+            document.getElementById(
+                "energyChart"
+            );
+
+        if (!canvas) {
+            console.warn(
+                "Energy canvas niet gevonden"
+            );
+            return;
+        }
+
+        drawEnergyChart();
+
+    });
+
 }
 
 function renderAbdominalPainTracker()

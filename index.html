@@ -2156,7 +2156,7 @@ async function getAccessToken()
 async function loadDatabaseJson()
 {
     // =====================================
-    // 1. MICROSOFT AANMELDING CONTROLEREN
+    // 1. MICROSOFT AANMELDING
     // =====================================
 
     if (!msalReady) {
@@ -2171,7 +2171,7 @@ async function loadDatabaseJson()
     try {
 
         // =====================================
-        // 2. TOEGANGSTOKEN OPHALEN
+        // 2. TOEGANGSTOKEN
         // =====================================
 
         const token =
@@ -2193,73 +2193,111 @@ async function loadDatabaseJson()
         const fileId =
             "2B4CCFD79FF4714A!s3f1f25570cb946bfb3321950e9c2abe3";
 
-        // =====================================
-        // 4. DATABASE OPHALEN
-        // =====================================
+        const baseUrl =
+            `https://graph.microsoft.com/v1.0/me/drive/items/${fileId}`;
 
-        const response = await fetch(
-            `https://graph.microsoft.com/v1.0/me/drive/items/${fileId}/content`,
-            {
-                headers: {
-                    Authorization:
-                        "Bearer " + token
-                }
-            }
-        );
+        const headers = {
+            Authorization: "Bearer " + token
+        };
 
         // =====================================
-        // 5. HTTP-STATUS CONTROLEREN
+        // 4. EERSTE ETAG
         // =====================================
+
+        const beforeResponse =
+            await fetch(
+                baseUrl + "?$select=eTag",
+                { headers }
+            );
+
+        if (!beforeResponse.ok) {
+
+            throw new Error(
+                "Eerste ETag ophalen mislukt. HTTP " +
+                beforeResponse.status
+            );
+        }
+
+        const beforeMetadata =
+            await beforeResponse.json();
+
+        const beforeETag =
+            beforeMetadata.eTag;
+
+        if (!beforeETag) {
+
+            throw new Error(
+                "Geen eerste ETag ontvangen."
+            );
+        }
+
+        // =====================================
+        // 5. DATABASE-INHOUD OPHALEN
+        // =====================================
+
+        const response =
+            await fetch(
+                baseUrl + "/content",
+                { headers }
+            );
 
         if (!response.ok) {
 
             throw new Error(
-                "Database laden mislukt. " +
-                "HTTP-status: " +
+                "Database laden mislukt. HTTP " +
                 response.status
             );
         }
-
-// =====================================
-// ETAG OPHALEN BIJ LADEN
-// =====================================
-
-const metadataResponse = await fetch(
-    `https://graph.microsoft.com/v1.0/me/drive/items/${fileId}?$select=eTag`,
-    {
-        headers: {
-            Authorization: "Bearer " + token
-        }
-    }
-);
-
-if (!metadataResponse.ok) {
-    throw new Error(
-        "ETag ophalen mislukt. HTTP-status: " +
-        metadataResponse.status
-    );
-}
-
-const metadata =
-    await metadataResponse.json();
-
-if (!metadata.eTag) {
-    throw new Error(
-        "Geen ETag ontvangen van OneDrive."
-    );
-}
-
-databaseETag = metadata.eTag;
-
-        // =====================================
-        // 6. JSON INLEZEN
-        // =====================================
 
         const loadedData =
             await response.json();
 
         // =====================================
-        // 7. DATABASESTRUCTUUR CONTROLEREN
+        // 6. TWEEDE ETAG
+        // =====================================
+
+        const afterResponse =
+            await fetch(
+                baseUrl + "?$select=eTag",
+                { headers }
+            );
+
+        if (!afterResponse.ok) {
+
+            throw new Error(
+                "Tweede ETag ophalen mislukt. HTTP " +
+                afterResponse.status
+            );
+        }
+
+        const afterMetadata =
+            await afterResponse.json();
+
+        const afterETag =
+            afterMetadata.eTag;
+
+        if (!afterETag) {
+
+            throw new Error(
+                "Geen tweede ETag ontvangen."
+            );
+        }
+
+        // =====================================
+        // 7. VERSIECONTROLE
+        // =====================================
+
+        if (beforeETag !== afterETag) {
+
+            throw new Error(
+                "De OneDrive-database is gewijzigd " +
+                "tijdens het laden. " +
+                "De gegevens worden niet overgenomen."
+            );
+        }
+
+        // =====================================
+        // 8. DATABASESTRUCTUUR CONTROLEREN
         // =====================================
 
         if (
@@ -2272,19 +2310,22 @@ databaseETag = metadata.eTag;
         ) {
 
             throw new Error(
-                "Ongeldige databasestructuur ontvangen."
+                "Ongeldige databasestructuur."
             );
         }
 
         // =====================================
-        // 8. CACHE PAS NA VALIDATIE BIJWERKEN
+        // 9. CACHE EN ETAG SAMEN BIJWERKEN
         // =====================================
 
         databaseCache =
             loadedData;
 
+        databaseETag =
+            afterETag;
+
         console.log(
-            "✅ Database succesvol geladen."
+            "✅ Database geladen met gecontroleerde ETag."
         );
 
         return databaseCache;
@@ -2296,7 +2337,7 @@ databaseETag = metadata.eTag;
             error
         );
 
-        // Bestaande cache niet overschrijven
+        // Bestaande cache behouden
         return null;
     }
 }

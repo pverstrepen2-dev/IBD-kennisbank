@@ -10356,6 +10356,110 @@ HealthHistoryEngine.registerCategory(
 });
 
 // =====================================================
+// HEALTH HISTORY - AANVULLENDE CATEGORIEËN
+// =====================================================
+
+[
+    {
+        key: "stool",
+        label: "🚽 Ontlasting",
+        collection: "stoolEntries",
+        valueField: null,
+        valueLabel: "Registraties",
+        unit: ""
+    },
+
+    {
+        key: "sleep",
+        label: "😴 Slaapduur",
+        collection: "sleepEntries",
+        valueField: "hours",
+        valueLabel: "Slaapduur",
+        unit: "uur"
+    },
+
+    {
+        key: "stress",
+        label: "🧠 Stress",
+        collection: "stressEntries",
+        valueField: "level",
+        valueLabel: "Stressniveau",
+        unit: "/10"
+    },
+
+    {
+        key: "meals",
+        label: "🍽️ Maaltijden",
+        collection: "meals",
+        valueField: null,
+        valueLabel: "Maaltijdregistratie",
+        unit: ""
+    },
+
+    {
+        key: "mentalHealth",
+        label: "🧘 Mentale gezondheid",
+        collection: "mentalHealthAssessments",
+        valueField: "mentalIndex",
+        valueLabel: "Mentale index",
+        unit: ""
+    },
+
+    {
+        key: "exercise",
+        label: "🏃 Beweging",
+        collection: "exerciseEntries",
+        valueField: "duration",
+        valueLabel: "Duur",
+        unit: ""
+    },
+
+    {
+        key: "medicationLogs",
+        label: "💊 Medicatie-inname",
+        collection: "medicationLogs",
+        valueField: null,
+        valueLabel: "Innameregistratie",
+        unit: ""
+    }
+
+].forEach(category => {
+
+    HealthHistoryEngine.registerCategory(
+        category.key,
+        {
+            label: category.label,
+
+            valueLabel: category.valueLabel,
+
+            getEntries() {
+                return (
+                    DatabaseService.cache
+                    ?.healthData
+                    ?.[category.collection] || []
+                );
+            },
+
+            getDate(entry) {
+                return entry.date;
+            },
+
+            getValue:
+                category.valueField
+                    ? entry =>
+                        entry[category.valueField]
+                    : undefined,
+
+            getNotes(entry) {
+                return entry.notes || "";
+            },
+
+            unit: category.unit
+        }
+    );
+});
+
+// =====================================================
 // HEALTH HISTORY - FASE 2
 // GEWRICHTSPIJN: WEEK / MAAND / JAAR / ALLES
 // =====================================================
@@ -10527,7 +10631,12 @@ function renderHealthHistory(
                             ${escapeHTML(
     config.valueLabel || "Meetwaarde"
 )}:
-${value} ${escapeHTML(config.unit || "")}
+${
+    typeof config.getValue === "function"
+        ? `${value} ${escapeHTML(config.unit || "")}`
+        : "Registratie"
+}
+
 
                             ${
                                 notes
@@ -10570,7 +10679,11 @@ ${value} ${escapeHTML(config.unit || "")}
 
                         <br>
 
-                        Gemiddelde: ${average}
+                        ${
+    group.average !== null
+        ? `Gemiddelde: ${average}`
+        : "Geen gemiddelde van toepassing"
+}
 
                     </summary>
 

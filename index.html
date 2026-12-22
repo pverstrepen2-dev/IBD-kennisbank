@@ -2376,6 +2376,688 @@ console.log(
 
 }
 
+// =====================================================
+// ONEDRIVE DATABASE HERSTELBEHEER
+// VERSIE 1 - UITSLUITEND LEZEN
+// =====================================================
+
+const DatabaseRecoveryManager = {
+
+    fileId:
+        "2B4CCFD79FF4714A!s3f1f25570cb946bfb3321950e9c2abe3",
+
+    versions: [],
+
+    busy: false,
+
+    escapeHTML(value) {
+
+        return String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    },
+
+    getBaseUrl() {
+
+        return (
+            "https://graph.microsoft.com/v1.0" +
+            "/me/drive/items/" +
+            encodeURIComponent(this.fileId)
+        );
+    },
+
+    async getToken() {
+
+        const token = await getAccessToken();
+
+        if (!token) {
+            throw new Error(
+                "Geen Microsoft-toegangstoken beschikbaar."
+            );
+        }
+
+        return token;
+    },
+
+    async request(url) {
+
+        const token = await this.getToken();
+
+        const response = await fetch(
+            url,
+            {
+                method: "GET",
+
+                headers: {
+                    Authorization: "Bearer " + token
+                }
+            }
+        );
+
+        if (!response.ok) {
+
+            throw new Error(
+                "OneDrive-aanvraag mislukt. HTTP " +
+                response.status
+            );
+        }
+
+        return response;
+    },
+
+    setStatus(text) {
+
+        const element =
+            document.getElementById(
+                "databaseRecoveryStatus"
+            );
+
+        if (element) {
+            element.textContent = text;
+        }
+    },
+
+    // =====================================
+    // 1. HERSTELBEHEER OPENEN
+    // =====================================
+
+    render() {
+
+        const content =
+            document.getElementById("ccvContent");
+
+        if (!content) {
+            console.warn(
+                "ccvContent ontbreekt."
+            );
+            return;
+        }
+
+        content.innerHTML = `
+
+            <div class="page-title">
+                🛡️ OneDrive Database Herstelbeheer
+            </div>
+
+            <button
+                type="button"
+                class="action-btn"
+                id="databaseRecoveryBack"
+            >
+                ⬅ Terug
+            </button>
+
+            <div class="card"
+                 style="margin-top:15px;">
+
+                <h2>
+                    📚 Beschikbare databaseversies
+                </h2>
+
+                <p>
+                    Deze module werkt uitsluitend
+                    in leesmodus.
+                </p>
+
+                <p>
+                    Er worden geen bestanden
+                    gewijzigd of hersteld.
+                </p>
+
+                <button
+                    type="button"
+                    class="action-btn"
+                    id="databaseRecoveryRefresh"
+                >
+                    🔄 Versies ophalen
+                </button>
+
+                <p
+                    id="databaseRecoveryStatus"
+                    role="status"
+                    aria-live="polite"
+                    style="margin-top:12px;"
+                ></p>
+
+            </div>
+
+            <div
+                id="databaseRecoveryVersions"
+            ></div>
+
+            <div
+                id="databaseRecoveryComparison"
+            ></div>
+
+        `;
+
+        document.getElementById(
+            "databaseRecoveryBack"
+        )?.addEventListener(
+            "click",
+            () => renderHealthDashboard()
+        );
+
+        document.getElementById(
+            "databaseRecoveryRefresh"
+        )?.addEventListener(
+            "click",
+            () => this.loadVersions()
+        );
+
+        this.loadVersions();
+    },
+
+    // =====================================
+    // 2. VERSIES OPHALEN
+    // =====================================
+
+    async loadVersions() {
+
+        if (this.busy) {
+            return;
+        }
+
+        this.busy = true;
+
+        const button =
+            document.getElementById(
+                "databaseRecoveryRefresh"
+            );
+
+        if (button) {
+            button.disabled = true;
+        }
+
+        this.versions = [];
+
+        const container =
+            document.getElementById(
+                "databaseRecoveryVersions"
+            );
+
+        const comparison =
+            document.getElementById(
+                "databaseRecoveryComparison"
+            );
+
+        if (container) {
+            container.textContent = "";
+        }
+
+        if (comparison) {
+            comparison.textContent = "";
+        }
+
+        this.setStatus(
+            "OneDrive-versies worden opgehaald..."
+        );
+
+        try {
+
+            const url =
+                this.getBaseUrl() +
+                "/versions?$top=20";
+
+            const response =
+                await this.request(url);
+
+            const data =
+                await response.json();
+
+            this.versions =
+                Array.isArray(data.value)
+                    ? data.value
+                    : [];
+
+            this.showVersions(
+                !!data["@odata.nextLink"]
+            );
+
+            this.setStatus(
+                this.versions.length +
+                " databaseversies opgehaald."
+            );
+
+        } catch (error) {
+
+            console.error(
+                "Herstelbeheer:",
+                error
+            );
+
+            this.setStatus(
+                "❌ " + error.message
+            );
+
+        } finally {
+
+            this.busy = false;
+
+            if (button) {
+                button.disabled = false;
+            }
+        }
+    },
+
+    // =====================================
+    // 3. VERSIES TONEN
+    // =====================================
+
+    showVersions(moreAvailable) {
+
+        const container =
+            document.getElementById(
+                "databaseRecoveryVersions"
+            );
+
+        if (!container) {
+            return;
+        }
+
+        const rows =
+            this.versions.map((version, index) => {
+
+                const date =
+                    version.lastModifiedDateTime
+                        ? new Date(
+                            version.lastModifiedDateTime
+                        ).toLocaleString("nl-BE")
+                        : "Onbekend";
+
+                const size =
+                    Number.isFinite(version.size)
+                        ? (
+                            version.size / 1048576
+                        ).toFixed(2) + " MiB"
+                        : "-";
+
+                return `
+
+                    <div style="
+                        padding:12px;
+                        border-bottom:1px solid #ddd;
+                    ">
+
+                        <strong>
+                            📅 ${this.escapeHTML(date)}
+                        </strong>
+
+                        <br>
+
+                        Grootte:
+                        ${this.escapeHTML(size)}
+
+                        <br><br>
+
+                        <button
+                            type="button"
+                            class="action-btn"
+                            data-recovery-index="${index}"
+                            ${index === 0 ? "disabled" : ""}
+                        >
+                            ${
+                                index === 0
+                                    ? "Huidige versie"
+                                    : "🔍 Versie controleren"
+                            }
+                        </button>
+
+                    </div>
+
+                `;
+
+            }).join("");
+
+        container.innerHTML = `
+
+            <div class="card">
+
+                <h2>
+                    📂 Versiegeschiedenis
+                </h2>
+
+                ${
+                    rows ||
+                    "<p>Geen versies gevonden.</p>"
+                }
+
+                ${
+                    moreAvailable
+                        ? `
+                            <p>
+                                Er zijn nog meer
+                                versies beschikbaar.
+                                Deze eerste weergave
+                                toont maximaal 20.
+                            </p>
+                          `
+                        : ""
+                }
+
+            </div>
+
+        `;
+
+        container
+            .querySelectorAll(
+                "[data-recovery-index]"
+            )
+            .forEach(button => {
+
+                button.addEventListener(
+                    "click",
+                    () => {
+
+                        const index =
+                            Number(
+                                button.dataset.recoveryIndex
+                            );
+
+                        this.inspectVersion(index);
+                    }
+                );
+
+            });
+    },
+
+    // =====================================
+    // 4. OUDE VERSIE CONTROLEREN
+    // =====================================
+
+    async inspectVersion(index) {
+
+        if (this.busy) {
+            return;
+        }
+
+        if (
+            !Number.isInteger(index) ||
+            index <= 0 ||
+            index >= this.versions.length
+        ) {
+            this.setStatus(
+                "Ongeldige versie geselecteerd."
+            );
+            return;
+        }
+
+        const version =
+            this.versions[index];
+
+        if (!version?.id) {
+            this.setStatus(
+                "Versie-ID ontbreekt."
+            );
+            return;
+        }
+
+        this.busy = true;
+
+        const buttons =
+            document.querySelectorAll(
+                "[data-recovery-index]"
+            );
+
+        buttons.forEach(button => {
+            button.disabled = true;
+        });
+
+        const comparison =
+            document.getElementById(
+                "databaseRecoveryComparison"
+            );
+
+        if (comparison) {
+            comparison.textContent = "";
+        }
+
+        this.setStatus(
+            "Oudere databaseversie wordt gecontroleerd..."
+        );
+
+        try {
+
+            const url =
+                this.getBaseUrl() +
+                "/versions/" +
+                encodeURIComponent(version.id) +
+                "/content";
+
+            const response =
+                await this.request(url);
+
+            const previousData =
+                await response.json();
+
+            if (
+                !previousData ||
+                typeof previousData !== "object" ||
+                Array.isArray(previousData) ||
+                !previousData.healthData ||
+                typeof previousData.healthData !== "object" ||
+                Array.isArray(previousData.healthData)
+            ) {
+                throw new Error(
+                    "Ongeldige databasestructuur."
+                );
+            }
+
+            this.showComparison(
+                version,
+                previousData
+            );
+
+            this.setStatus(
+                "✅ Versie gecontroleerd. " +
+                "Er zijn geen gegevens gewijzigd."
+            );
+
+        } catch (error) {
+
+            console.error(
+                "Versiecontrole mislukt:",
+                error
+            );
+
+            this.setStatus(
+                "❌ " + error.message
+            );
+
+        } finally {
+
+            this.busy = false;
+
+            buttons.forEach(button => {
+
+                const buttonIndex =
+                    Number(
+                        button.dataset.recoveryIndex
+                    );
+
+                button.disabled =
+                    buttonIndex === 0;
+            });
+        }
+    },
+
+    // =====================================
+    // 5. MEDISCHE GEGEVENS VERGELIJKEN
+    // =====================================
+
+    showComparison(version, previousData) {
+
+        const container =
+            document.getElementById(
+                "databaseRecoveryComparison"
+            );
+
+        if (!container) {
+            return;
+        }
+
+        const current =
+            DatabaseService.cache?.healthData;
+
+        const previous =
+            previousData.healthData;
+
+        if (!current) {
+            throw new Error(
+                "Huidige gezondheidsdatabase ontbreekt."
+            );
+        }
+
+        const collections = [
+            "medicalDocuments",
+            "medicalFindings",
+            "medicalConditions",
+            "medicalInvestigations",
+            "medicalTreatmentHistory",
+            "medicalProcedures",
+            "medicalChangeHistory",
+            "medicalImportHistory"
+        ];
+
+        const rows =
+            collections.map(name => {
+
+                const currentItems =
+                    current[name];
+
+                const previousItems =
+                    previous[name];
+
+                const currentCount =
+                    Array.isArray(currentItems)
+                        ? currentItems.length
+                        : null;
+
+                const previousCount =
+                    Array.isArray(previousItems)
+                        ? previousItems.length
+                        : null;
+
+                const difference =
+                    currentCount !== null &&
+                    previousCount !== null
+                        ? currentCount - previousCount
+                        : null;
+
+                return `
+
+                    <tr>
+
+                        <td>
+                            ${this.escapeHTML(name)}
+                        </td>
+
+                        <td>
+                            ${currentCount ?? "-"}
+                        </td>
+
+                        <td>
+                            ${previousCount ?? "-"}
+                        </td>
+
+                        <td>
+                            ${difference ?? "-"}
+                        </td>
+
+                    </tr>
+
+                `;
+
+            }).join("");
+
+        const date =
+            version.lastModifiedDateTime
+                ? new Date(
+                    version.lastModifiedDateTime
+                ).toLocaleString("nl-BE")
+                : "Onbekend";
+
+        container.innerHTML = `
+
+            <div class="card"
+                 style="margin-top:15px;">
+
+                <h2>
+                    🔍 Vergelijking databaseversies
+                </h2>
+
+                <p>
+                    Geselecteerde versie:
+                    <strong>
+                        ${this.escapeHTML(date)}
+                    </strong>
+                </p>
+
+                <div style="overflow-x:auto;">
+
+                    <table style="
+                        width:100%;
+                        border-collapse:collapse;
+                    ">
+
+                        <thead>
+
+                            <tr>
+                                <th>Collectie</th>
+                                <th>Huidig</th>
+                                <th>Vorige</th>
+                                <th>Verschil</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+                            ${rows}
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                <p style="
+                    margin-top:15px;
+                    color:#92400e;
+                ">
+                    ⚠️ Dit is uitsluitend een
+                    vergelijking van aantallen.
+
+                    Gelijke aantallen bewijzen niet
+                    dat de inhoud identiek is.
+                </p>
+
+                <p>
+                    🛡️ Leesmodus actief.
+                    Herstellen is niet beschikbaar.
+                </p>
+
+            </div>
+
+        `;
+    }
+
+};
+
+// =====================================================
+// HERSTELBEHEER OPENEN
+// =====================================================
+
+function openDatabaseRecoveryManager()
+{
+    DatabaseRecoveryManager.render();
+}
+
+// =====================================================
+// EINDE DATABASE HERSTELBEHEER
+// =====================================================
+
 function resetKnowledgeGraph()
 {
     console.log(
@@ -11609,6 +12291,44 @@ een arts of hulpverlener.
     <br><br>
 
     📂 Alle gezondheidscategorieën
+
+</div>
+
+<!-- ===================================== -->
+<!-- ONEDRIVE DATABASE HERSTELBEHEER        -->
+<!-- ===================================== -->
+
+<div
+    class="card"
+    style="
+        cursor:pointer;
+        background:#f0fdf4;
+        border:2px solid #bbf7d0;
+    "
+    onclick="openDatabaseRecoveryManager()"
+>
+
+    <h2>
+        🛡️ Database Herstelbeheer
+    </h2>
+
+    <br>
+
+    📚 OneDrive-versiegeschiedenis
+
+    <br><br>
+
+    🔍 Vorige databaseversies controleren
+
+    <br><br>
+
+    📊 Medische gegevens vergelijken
+
+    <br><br>
+
+    <strong style="color:#15803d;">
+        🔒 Alleen-lezenmodus
+    </strong>
 
 </div>
 

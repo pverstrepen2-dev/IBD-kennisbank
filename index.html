@@ -2885,6 +2885,94 @@ const DatabaseRecoveryManager = {
     },
 
     // =====================================
+// VELDVERGELIJKING PER REGISTRATIE
+// =====================================
+
+compareRecordFields(previousRecord, currentRecord) {
+
+    const differences = [];
+
+    const isObject = value =>
+        value !== null &&
+        typeof value === "object" &&
+        !Array.isArray(value);
+
+    const sameValue = (a, b) => {
+
+        if (Object.is(a, b)) {
+            return true;
+        }
+
+        if (Array.isArray(a) && Array.isArray(b)) {
+            return a.length === b.length &&
+                a.every((item, index) =>
+                    sameValue(item, b[index])
+                );
+        }
+
+        if (isObject(a) && isObject(b)) {
+
+            const keysA = Object.keys(a);
+            const keysB = Object.keys(b);
+
+            return (
+                keysA.length === keysB.length &&
+                keysA.every(key =>
+                    Object.hasOwn(b, key) &&
+                    sameValue(a[key], b[key])
+                )
+            );
+        }
+
+        return false;
+    };
+
+    const compare = (oldValue, newValue, path) => {
+
+        if (sameValue(oldValue, newValue)) {
+            return;
+        }
+
+        if (
+            isObject(oldValue) &&
+            isObject(newValue)
+        ) {
+
+            const keys = new Set([
+                ...Object.keys(oldValue),
+                ...Object.keys(newValue)
+            ]);
+
+            [...keys].sort().forEach(key => {
+
+                const fieldPath = path
+                    ? `${path}.${key}`
+                    : key;
+
+                compare(
+                    oldValue[key],
+                    newValue[key],
+                    fieldPath
+                );
+
+            });
+
+            return;
+        }
+
+        differences.push({
+            field: path || "(registratie)",
+            previous: oldValue,
+            current: newValue
+        });
+    };
+
+    compare(previousRecord, currentRecord, "");
+
+    return differences;
+},
+
+    // =====================================
     // 5. MEDISCHE GEGEVENS VERGELIJKEN
     // =====================================
 
@@ -3024,18 +3112,26 @@ const DatabaseRecoveryManager = {
         }
 
         const added = [];
-        const removed = [];
-        const modified = [];
+const removed = [];
+const modified = [];
+const fieldChanges = {};
 
         for (const [id, item] of currentMap) {
 
             if (!previousMap.has(id)) {
                 added.push(id);
             } else if (
-                !sameContent(item, previousMap.get(id))
-            ) {
-                modified.push(id);
-            }
+    !sameContent(item, previousMap.get(id))
+) {
+
+    modified.push(id);
+
+    fieldChanges[id] =
+        this.compareRecordFields(
+            previousMap.get(id),
+            item
+        );
+}
         }
 
         for (const id of previousMap.keys()) {
@@ -3045,15 +3141,16 @@ const DatabaseRecoveryManager = {
         }
 
         return {
-            name,
-            valid: true,
-            currentCount: currentItems.length,
-            previousCount: previousItems.length,
-            added,
-            removed,
-            modified,
-            errors: []
-        };
+    name,
+    valid: true,
+    currentCount: currentItems.length,
+    previousCount: previousItems.length,
+    added,
+    removed,
+    modified,
+    fieldChanges,
+    errors: []
+};
     };
 
     const results = collections.map(compareCollection);
@@ -3138,6 +3235,7 @@ const DatabaseRecoveryManager = {
                 ${renderIds("🟢 Nieuw", result.added)}
                 ${renderIds("🔴 Verdwenen", result.removed)}
                 ${renderIds("🟠 Gewijzigd", result.modified)}
+                ${renderFieldChanges()}
             </div>
         `;
     }).join("");
@@ -3196,6 +3294,94 @@ const DatabaseRecoveryManager = {
         </div>
     `;
 }
+};
+
+const renderFieldChanges = () => {
+
+    if (!result.modified.length) {
+        return "";
+    }
+
+    return result.modified.map(id => {
+
+        const changes =
+            result.fieldChanges?.[id] || [];
+
+        const rows = changes.map(change => {
+
+            const formatValue = value => {
+
+                if (value === undefined) {
+                    return "(ontbreekt)";
+                }
+
+                if (value === null) {
+                    return "(leeg)";
+                }
+
+                if (typeof value === "object") {
+                    return JSON.stringify(value);
+                }
+
+                return String(value);
+            };
+
+            return `
+                <tr>
+                    <td>${escape(change.field)}</td>
+                    <td>${escape(formatValue(change.previous))}</td>
+                    <td>${escape(formatValue(change.current))}</td>
+                </tr>
+            `;
+
+        }).join("");
+
+        return `
+            <details style="
+                margin-top:12px;
+                padding:12px;
+                border:1px solid #ddd;
+                border-radius:8px;
+            ">
+
+                <summary style="
+                    cursor:pointer;
+                    font-weight:bold;
+                ">
+                    🟠 Registratie ${escape(id)}
+                    (${changes.length} veldverschillen)
+                </summary>
+
+                <div style="
+                    overflow-x:auto;
+                    margin-top:12px;
+                ">
+
+                    <table style="
+                        width:100%;
+                        border-collapse:collapse;
+                    ">
+
+                        <thead>
+                            <tr>
+                                <th>Veld</th>
+                                <th>Oudere versie</th>
+                                <th>Huidige versie</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            ${rows}
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </details>
+        `;
+
+    }).join("");
 };
 
 // =====================================================

@@ -21648,29 +21648,67 @@ if(
 toggleMedicationTimes();
 
     const sourceLink =
-        document.getElementById(
-            "medSourceLink"
-        );
+    document.getElementById(
+        "medSourceLink"
+    );
 
-    if(sourceLink)
-    {
-        if(info.source)
-        {
-            sourceLink.innerHTML =
-                `
-                📄 Bron:
-                <a
-                href="${info.source}"
-                target="_blank">
-                    Bijsluiter
-                </a>
-                `;
-        }
-        else
-        {
-            sourceLink.innerHTML = "";
+if (sourceLink) {
+
+    sourceLink.replaceChildren();
+
+    const officialSearch =
+        "https://bijsluiters.fagg-afmps.be/";
+
+    let url = officialSearch;
+
+    if (typeof info.source === "string") {
+
+        try {
+            const candidate =
+                new URL(info.source);
+
+            const allowedHosts = [
+                "bijsluiters.fagg-afmps.be",
+                "www.fagg-afmps.be",
+                "www.ema.europa.eu"
+            ];
+
+            if (
+                candidate.protocol === "https:" &&
+                allowedHosts.includes(
+                    candidate.hostname.toLowerCase()
+                )
+            ) {
+                url = candidate.href;
+            }
+
+        } catch (error) {
+            console.warn(
+                "Ongeldige medicatiebron."
+            );
         }
     }
+
+    const link =
+        document.createElement("a");
+
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+
+    link.textContent =
+        "📄 Officiële bijsluiter raadplegen";
+
+    link.style.display = "inline-block";
+    link.style.padding = "10px";
+    link.style.marginTop = "8px";
+    link.style.borderRadius = "6px";
+    link.style.background = "#eff6ff";
+    link.style.color = "#1d4ed8";
+    link.style.fontWeight = "bold";
+
+    sourceLink.appendChild(link);
+}
 
     const container =
         document.getElementById(
@@ -48755,6 +48793,170 @@ return [
 
 }
 
+// =============================================
+// AI KENNISNAVIGATOR - MEDICATIEKENNIS
+// =============================================
+
+function renderMedicationKnowledgeNavigator() {
+
+    const content =
+        document.getElementById("ccvContent");
+
+    if (!content) return;
+
+    const medicines =
+        Object.keys(MedicationKnowledge).sort();
+
+    content.replaceChildren();
+
+    const title = document.createElement("h2");
+    title.textContent = "💊 Medicatiekennis en bijsluiters";
+
+    const back = document.createElement("button");
+    back.type = "button";
+    back.className = "action-btn";
+    back.textContent = "⬅ AI Kennisnavigator";
+
+    back.addEventListener("click", () => {
+        renderKnowledgeOverview();
+    });
+
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const label = document.createElement("label");
+    label.textContent = "Selecteer een geneesmiddel";
+    label.htmlFor = "knowledgeMedicationSelect";
+
+    const select = document.createElement("select");
+    select.id = "knowledgeMedicationSelect";
+
+    select.style.width = "100%";
+    select.style.padding = "10px";
+    select.style.marginTop = "10px";
+
+    const emptyOption = document.createElement("option");
+    emptyOption.value = "";
+    emptyOption.textContent = "Kies medicatie";
+
+    select.appendChild(emptyOption);
+
+    medicines.forEach(name => {
+
+        const option = document.createElement("option");
+
+        option.value = name;
+        option.textContent = name;
+
+        select.appendChild(option);
+    });
+
+    const details = document.createElement("div");
+    details.style.marginTop = "15px";
+
+    select.addEventListener("change", () => {
+
+        details.replaceChildren();
+
+        const name = select.value;
+
+        if (!name) return;
+
+        const info = getMedicationInfo(name);
+
+        if (!info) {
+            details.textContent =
+                "Geen medicatiegegevens gevonden.";
+            return;
+        }
+
+        const addLine = (label, value) => {
+
+            const p = document.createElement("p");
+
+            const strong = document.createElement("strong");
+            strong.textContent = label + ": ";
+
+            p.appendChild(strong);
+            p.appendChild(
+                document.createTextNode(value || "Niet bekend")
+            );
+
+            details.appendChild(p);
+        };
+
+        addLine("Geneesmiddel", name);
+        addLine("Werkzame stof", info.activeIngredient);
+        addLine("Categorie", info.category);
+        addLine("Indicatie", info.indication);
+        addLine("Toedieningsvorm", info.route);
+
+        const officialSearch =
+            "https://bijsluiters.fagg-afmps.be/";
+
+        let url = officialSearch;
+
+        if (typeof info.source === "string") {
+
+            try {
+
+                const candidate = new URL(info.source);
+
+                const allowedHosts = [
+                    "bijsluiters.fagg-afmps.be",
+                    "www.fagg-afmps.be",
+                    "www.ema.europa.eu"
+                ];
+
+                if (
+                    candidate.protocol === "https:" &&
+                    allowedHosts.includes(
+                        candidate.hostname.toLowerCase()
+                    )
+                ) {
+                    url = candidate.href;
+                }
+
+            } catch (error) {
+                console.warn("Ongeldige medicatiebron.");
+            }
+        }
+
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.className = "action-btn";
+
+        link.textContent =
+            "📄 Officiële bijsluiter zoeken";
+
+        link.style.display = "inline-block";
+        link.style.marginTop = "12px";
+
+        details.appendChild(link);
+
+        const warning = document.createElement("p");
+
+        warning.textContent =
+            "Controleer geneesmiddelnaam, sterkte en " +
+            "toedieningsvorm op de officiële website.";
+
+        warning.style.marginTop = "12px";
+
+        details.appendChild(warning);
+    });
+
+    card.appendChild(label);
+    card.appendChild(select);
+    card.appendChild(details);
+
+    content.appendChild(title);
+    content.appendChild(back);
+    content.appendChild(card);
+}
+
 async function renderKnowledgeOverview(){
 
     if(
@@ -49062,6 +49264,14 @@ renderMyIBDProfile()
 
 🧠 Mijn IBD Profiel
 
+</button>
+
+<button
+    type="button"
+    class="action-btn"
+    onclick="renderMedicationKnowledgeNavigator()"
+>
+    💊 Medicatiekennis en bijsluiters
 </button>
 
 <br>

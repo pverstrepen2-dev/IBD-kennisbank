@@ -32990,6 +32990,240 @@ const MedicalTrendCharts = {
     // ALLE VIER GRAFIEKEN TEKENEN
     // =====================================
 
+draw(definition)
+{
+    const canvas =
+        document.getElementById(
+            definition.canvasId
+        );
+
+    if (!canvas || typeof Chart === "undefined") {
+        return;
+    }
+
+    // Bestaande grafiek veilig verwijderen
+    const existing =
+        Chart.getChart(canvas);
+
+    if (existing) {
+        existing.destroy();
+    }
+
+    delete this.charts[definition.canvasId];
+
+    // =====================================
+    // MEETWAARDEN OPHALEN
+    // =====================================
+
+    let findings = [];
+
+    if (definition.parameter === "Calprotectine") {
+
+        // Goedgekeurde en handmatige
+        // calprotectineregistraties combineren
+        findings = getMedicalChartFindings()
+            .filter(item =>
+                item.parameter === "Calprotectine"
+            )
+            .map(item => ({
+                ...item,
+                unit: item.unit || "µg/g"
+            }));
+
+    } else {
+
+        // Andere parameters blijven uitsluitend
+        // goedgekeurde meetwaarden gebruiken
+        findings =
+            getVerifiedMedicalFindings(
+                definition.parameter
+            );
+    }
+
+    const container =
+        canvas.closest(".card");
+
+    const message =
+        container?.querySelector(
+            ".medical-chart-message"
+        );
+
+    // =====================================
+    // GEEN GEGEVENS
+    // =====================================
+
+    if (!findings.length) {
+
+        canvas.style.display = "none";
+
+        if (message) {
+            message.textContent =
+                "Nog geen meetwaarden beschikbaar.";
+        }
+
+        return;
+    }
+
+    canvas.style.display = "block";
+
+    // =====================================
+    // DATUM EN WAARDE CONTROLEREN
+    // =====================================
+
+    const sorted = findings
+        .filter(item =>
+            item.examinationDate &&
+            Number.isFinite(Number(item.value))
+        )
+        .sort((a, b) =>
+            a.examinationDate.localeCompare(
+                b.examinationDate
+            )
+        );
+
+    if (!sorted.length) {
+
+        canvas.style.display = "none";
+
+        if (message) {
+            message.textContent =
+                "Geen geldige meetwaarden.";
+        }
+
+        return;
+    }
+
+    // =====================================
+    // EENHEID CONTROLEREN
+    // =====================================
+
+    const unit =
+        String(sorted[0].unit || "")
+            .trim()
+            .replace(/μ/g, "µ");
+
+    const compatible =
+        sorted.filter(item =>
+            String(item.unit || "")
+                .trim()
+                .replace(/μ/g, "µ") === unit
+        );
+
+    const excluded =
+        sorted.length - compatible.length;
+
+    if (message) {
+
+        message.textContent =
+            excluded > 0
+                ? excluded +
+                  " meting(en) met een andere eenheid niet weergegeven."
+                : compatible.length === 1
+                    ? "Eén meetwaarde beschikbaar."
+                    : definition.parameter === "Calprotectine"
+                        ? "Handmatige registraties worden meegetoond."
+                        : "";
+    }
+
+    // =====================================
+    // GRAFIEKGEGEVENS
+    // =====================================
+
+    const labels =
+        compatible.map(item =>
+            item.examinationDate
+        );
+
+    const values =
+        compatible.map(item =>
+            Number(item.value)
+        );
+
+    // =====================================
+    // GRAFIEK TEKENEN
+    // =====================================
+
+    this.charts[definition.canvasId] =
+        new Chart(canvas, {
+
+            type: "line",
+
+            data: {
+                labels,
+
+                datasets: [{
+                    label:
+                        definition.parameter +
+                        (unit ? " (" + unit + ")" : ""),
+
+                    data: values,
+
+                    borderColor:
+                        definition.color,
+
+                    backgroundColor:
+                        definition.color,
+
+                    borderWidth: 2,
+
+                    tension: 0.25,
+
+                    pointRadius: 5,
+
+                    pointHoverRadius: 7,
+
+                    fill: false,
+
+                    spanGaps: false
+                }]
+            },
+
+            options: {
+
+                responsive: true,
+
+                maintainAspectRatio: false,
+
+                plugins: {
+
+                    legend: {
+                        display: true,
+                        position: "bottom"
+                    },
+
+                    tooltip: {
+                        callbacks: {
+                            label: context =>
+                                definition.parameter +
+                                ": " +
+                                context.parsed.y +
+                                (unit ? " " + unit : "")
+                        }
+                    }
+                },
+
+                scales: {
+
+                    x: {
+                        title: {
+                            display: true,
+                            text: "Onderzoeksdatum"
+                        }
+                    },
+
+                    y: {
+                        beginAtZero: false,
+
+                        title: {
+                            display: true,
+                            text: unit || "Meetwaarde"
+                        }
+                    }
+                }
+            }
+        });
+},
+
     renderAll()
     {
         if (typeof Chart === "undefined") {

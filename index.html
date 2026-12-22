@@ -10020,6 +10020,241 @@ async function renderWebsites(){
 
 }
 
+// =============================================
+// HEALTH HISTORY ENGINE
+// Centrale gezondheidshistoriek
+// Alleen lezen, geen databasewijzigingen
+// =============================================
+
+const HealthHistoryEngine = {
+
+    categories: {},
+
+    registerCategory(name, config) {
+
+        if (
+            !name ||
+            !config ||
+            typeof config.getEntries !== "function"
+        ) {
+            console.warn(
+                "Ongeldige historiekcategorie:",
+                name
+            );
+
+            return;
+        }
+
+        this.categories[name] = config;
+    },
+
+    getEntries(name) {
+
+        const config = this.categories[name];
+
+        if (!config) {
+            return [];
+        }
+
+        const entries = config.getEntries();
+
+        return Array.isArray(entries)
+            ? entries.slice()
+            : [];
+    },
+
+    parseDate(value) {
+
+        if (
+            typeof value !== "string" ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(value)
+        ) {
+            return null;
+        }
+
+        const [year, month, day] =
+            value.split("-").map(Number);
+
+        const date = new Date(
+            year,
+            month - 1,
+            day
+        );
+
+        if (
+            date.getFullYear() !== year ||
+            date.getMonth() !== month - 1 ||
+            date.getDate() !== day
+        ) {
+            return null;
+        }
+
+        return date;
+    },
+
+    getPeriodKey(dateValue, period = "month") {
+
+        const date = this.parseDate(dateValue);
+
+        if (!date) {
+            return null;
+        }
+
+        const year = date.getFullYear();
+
+        const month = String(
+            date.getMonth() + 1
+        ).padStart(2, "0");
+
+        if (period === "year") {
+            return String(year);
+        }
+
+        if (period === "month") {
+            return `${year}-${month}`;
+        }
+
+        if (period === "week") {
+
+            const utc = new Date(
+                Date.UTC(
+                    date.getFullYear(),
+                    date.getMonth(),
+                    date.getDate()
+                )
+            );
+
+            const day =
+                utc.getUTCDay() || 7;
+
+            utc.setUTCDate(
+                utc.getUTCDate() + 4 - day
+            );
+
+            const weekYear =
+                utc.getUTCFullYear();
+
+            const yearStart = new Date(
+                Date.UTC(weekYear, 0, 1)
+            );
+
+            const week = Math.ceil(
+                (
+                    (utc - yearStart) / 86400000 + 1
+                ) / 7
+            );
+
+            return (
+                weekYear +
+                "-W" +
+                String(week).padStart(2, "0")
+            );
+        }
+
+        return null;
+    },
+
+    groupByPeriod(name, period = "month") {
+
+        const config = this.categories[name];
+
+        if (!config) {
+            return [];
+        }
+
+        const entries = this.getEntries(name);
+
+        const groups = new Map();
+
+        entries.forEach(entry => {
+
+            const dateValue =
+                config.getDate(entry);
+
+            const key =
+                this.getPeriodKey(
+                    dateValue,
+                    period
+                );
+
+            if (!key) {
+                return;
+            }
+
+            if (!groups.has(key)) {
+                groups.set(key, []);
+            }
+
+            groups.get(key).push(entry);
+        });
+
+        return [...groups.entries()]
+            .sort((a, b) =>
+                b[0].localeCompare(a[0])
+            )
+            .map(([key, items]) => ({
+                period: key,
+                count: items.length,
+                entries: items
+            }));
+    },
+
+    calculateAverage(items, getValue) {
+
+        const values = items
+            .map(getValue)
+            .filter(value =>
+                value !== null &&
+                value !== undefined &&
+                value !== "" &&
+                Number.isFinite(Number(value))
+            )
+            .map(Number);
+
+        if (!values.length) {
+            return null;
+        }
+
+        const total = values.reduce(
+            (sum, value) => sum + value,
+            0
+        );
+
+        return total / values.length;
+    },
+
+    getSummary(name, period = "month") {
+
+        const config = this.categories[name];
+
+        if (!config) {
+            return [];
+        }
+
+        return this.groupByPeriod(
+            name,
+            period
+        ).map(group => {
+
+            const average =
+                typeof config.getValue === "function"
+                    ? this.calculateAverage(
+                        group.entries,
+                        config.getValue
+                    )
+                    : null;
+
+            return {
+                period: group.period,
+                count: group.count,
+                average,
+                entries: group.entries
+            };
+        });
+    }
+
+};
+
 async function renderHealthDashboard()
 {
     console.log(

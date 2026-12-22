@@ -10263,6 +10263,7 @@ HealthHistoryEngine.registerCategory(
     "jointPain",
     {
         label: "🦴 Gewrichtspijn",
+        valueLabel: "Gewrichtspijn",
 
         getEntries() {
             return (
@@ -10287,6 +10288,72 @@ HealthHistoryEngine.registerCategory(
         unit: "/10"
     }
 );
+
+// =============================================
+// HEALTH HISTORY - EXTRA CATEGORIEËN
+// =============================================
+
+[
+    {
+        key: "abdominalPain",
+        label: "🤕 Buikpijn",
+        collection: "abdominalPainEntries",
+        valueField: "level",
+        valueLabel: "Buikpijn",
+        unit: "/10"
+    },
+
+    {
+        key: "energy",
+        label: "⚡ Energie",
+        collection: "energyEntries",
+        valueField: "level",
+        valueLabel: "Energieniveau",
+        unit: "/10"
+    },
+
+    {
+        key: "calprotectine",
+        label: "🧫 Calprotectine",
+        collection: "calprotectineResults",
+        valueField: "value",
+        valueLabel: "Calprotectine",
+        unit: "µg/g"
+    }
+
+].forEach(category => {
+
+    HealthHistoryEngine.registerCategory(
+        category.key,
+        {
+            label: category.label,
+
+            valueLabel: category.valueLabel,
+
+            getEntries() {
+                return (
+                    DatabaseService.cache
+                    ?.healthData
+                    ?.[category.collection] || []
+                );
+            },
+
+            getDate(entry) {
+                return entry.date;
+            },
+
+            getValue(entry) {
+                return entry[category.valueField];
+            },
+
+            getNotes(entry) {
+                return entry.notes || "";
+            },
+
+            unit: category.unit
+        }
+    );
+});
 
 // =====================================================
 // HEALTH HISTORY - FASE 2
@@ -10457,8 +10524,10 @@ function renderHealthHistory(
 
                             <br>
 
-                            🦴 Score:
-                            ${value}${escapeHTML(config.unit || "")}
+                            ${escapeHTML(
+    config.valueLabel || "Meetwaarde"
+)}:
+${value} ${escapeHTML(config.unit || "")}
 
                             ${
                                 notes

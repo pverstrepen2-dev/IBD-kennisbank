@@ -10288,6 +10288,385 @@ HealthHistoryEngine.registerCategory(
     }
 );
 
+// =====================================================
+// HEALTH HISTORY - FASE 2
+// GEWRICHTSPIJN: WEEK / MAAND / JAAR / ALLES
+// =====================================================
+
+
+// -----------------------------------------------------
+// 1. HISTORIEK WEERGEVEN
+// -----------------------------------------------------
+
+function renderHealthHistory(
+    category = "jointPain",
+    period = "month"
+) {
+
+    const container =
+        document.getElementById(
+            "healthHistoryOverview"
+        );
+
+    if (!container) {
+        console.warn(
+            "healthHistoryOverview ontbreekt."
+        );
+        return;
+    }
+
+    const engine = HealthHistoryEngine;
+
+    const config =
+        engine.categories[category];
+
+    if (!config) {
+        container.textContent =
+            "Historiekcategorie niet geregistreerd.";
+        return;
+    }
+
+    const allowedPeriods = [
+        "week",
+        "month",
+        "year",
+        "all"
+    ];
+
+    if (!allowedPeriods.includes(period)) {
+        period = "month";
+    }
+
+    const entries =
+        engine.getEntries(category);
+
+    let groups = [];
+
+    if (period === "all") {
+
+        groups = [{
+            period: "Volledige historiek",
+            count: entries.length,
+            average:
+                typeof config.getValue === "function"
+                    ? engine.calculateAverage(
+                        entries,
+                        config.getValue
+                    )
+                    : null,
+            entries
+        }];
+
+    } else {
+
+        groups =
+            engine.getSummary(
+                category,
+                period
+            );
+    }
+
+    // HTML veilig weergeven
+    const escapeHTML = value =>
+        String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+
+    const periodLabels = {
+        week: "Week",
+        month: "Maand",
+        year: "Jaar",
+        all: "Alles"
+    };
+
+    const buttons = allowedPeriods
+        .map(key => `
+
+            <button
+                type="button"
+                class="action-btn"
+                data-health-period="${key}"
+                aria-pressed="${key === period}"
+                style="
+                    margin:3px;
+                    ${
+                        key === period
+                            ? "background:#2563eb;color:white;"
+                            : ""
+                    }
+                "
+            >
+                ${periodLabels[key]}
+            </button>
+
+        `)
+        .join("");
+
+    const groupHTML = groups
+        .map(group => {
+
+            const average =
+                group.average === null
+                    ? "-"
+                    : group.average.toFixed(1) +
+                      (config.unit || "");
+
+            const sortedEntries =
+                group.entries
+                    .slice()
+                    .sort((a, b) =>
+                        String(config.getDate(b) || "")
+                            .localeCompare(
+                                String(config.getDate(a) || "")
+                            )
+                    );
+
+            const entryHTML =
+                sortedEntries.map(item => {
+
+                    const date =
+                        escapeHTML(
+                            config.getDate(item)
+                        );
+
+                    const value =
+                        typeof config.getValue === "function"
+                            ? escapeHTML(
+                                config.getValue(item)
+                            )
+                            : "-";
+
+                    const notes =
+                        typeof config.getNotes === "function"
+                            ? escapeHTML(
+                                config.getNotes(item)
+                            )
+                            : "";
+
+                    return `
+
+                        <div style="
+                            padding:10px;
+                            border-bottom:1px solid #ddd;
+                        ">
+
+                            📅 ${date}
+
+                            <br>
+
+                            🦴 Score:
+                            ${value}${escapeHTML(config.unit || "")}
+
+                            ${
+                                notes
+                                    ? `
+                                        <br>
+                                        📝 ${notes}
+                                      `
+                                    : ""
+                            }
+
+                        </div>
+
+                    `;
+                })
+                .join("");
+
+            return `
+
+                <details
+                    style="
+                        margin:12px 0;
+                        padding:12px;
+                        border:1px solid #ddd;
+                        border-radius:8px;
+                    "
+                >
+
+                    <summary
+                        style="
+                            cursor:pointer;
+                            font-weight:bold;
+                        "
+                    >
+
+                        📅 ${escapeHTML(group.period)}
+
+                        <br>
+
+                        Registraties: ${group.count}
+
+                        <br>
+
+                        Gemiddelde: ${average}
+
+                    </summary>
+
+                    <div style="margin-top:12px;">
+
+                        ${entryHTML}
+
+                    </div>
+
+                </details>
+
+            `;
+        })
+        .join("");
+
+    container.innerHTML = `
+
+        <div class="card">
+
+            <h3>
+                📚 ${escapeHTML(config.label || category)}
+                : periodeoverzicht
+            </h3>
+
+            <div style="
+                display:flex;
+                flex-wrap:wrap;
+                gap:5px;
+                margin:12px 0;
+            ">
+
+                ${buttons}
+
+            </div>
+
+            <p>
+                Totaal beschikbare registraties:
+                <strong>${entries.length}</strong>
+            </p>
+
+            ${
+                groups.length
+                    ? groupHTML
+                    : `
+                        <p>
+                            Geen registraties beschikbaar.
+                        </p>
+                      `
+            }
+
+        </div>
+
+    `;
+
+    // Knoppen koppelen
+    container
+        .querySelectorAll(
+            "[data-health-period]"
+        )
+        .forEach(button => {
+
+            button.addEventListener(
+                "click",
+                () => {
+
+                    changeHealthHistoryPeriod(
+                        category,
+                        button.dataset.healthPeriod
+                    );
+
+                }
+            );
+
+        });
+}
+
+
+// -----------------------------------------------------
+// 2. PERIODE WIJZIGEN
+// -----------------------------------------------------
+
+function changeHealthHistoryPeriod(
+    category,
+    period
+) {
+
+    renderHealthHistory(
+        category,
+        period
+    );
+}
+
+
+// -----------------------------------------------------
+// 3. HISTORIEK IN GEWRICHTSPIJNSCHERM PLAATSEN
+// -----------------------------------------------------
+
+function renderJointPainHistoryOverview() {
+
+    const content =
+        document.getElementById(
+            "ccvContent"
+        );
+
+    if (!content) {
+        console.warn(
+            "ccvContent ontbreekt."
+        );
+        return;
+    }
+
+    let container =
+        document.getElementById(
+            "healthHistoryOverview"
+        );
+
+    if (!container) {
+
+        container =
+            document.createElement("div");
+
+        container.id =
+            "healthHistoryOverview";
+
+        // Bestaande historiekkaart zoeken
+        const headings =
+            [...content.querySelectorAll(
+                "h2, h3"
+            )];
+
+        const historyHeading =
+            headings.find(heading =>
+                heading.textContent
+                    .toLowerCase()
+                    .includes("historiek")
+            );
+
+        const existingHistoryCard =
+            historyHeading?.closest(".card");
+
+        if (existingHistoryCard) {
+
+            existingHistoryCard.before(
+                container
+            );
+
+        } else {
+
+            content.appendChild(
+                container
+            );
+        }
+    }
+
+    renderHealthHistory(
+        "jointPain",
+        "month"
+    );
+}
+
+
+// =====================================================
+// EINDE HEALTH HISTORY - FASE 2
+// =====================================================
+
 async function renderHealthDashboard()
 {
     console.log(
@@ -16631,10 +17010,33 @@ ${item.level}/10
 </div>
 
 `;
-setTimeout(
-    drawJointPainChart,
-    100
-);
+
+    // =====================================
+    // NIEUW: GEWRICHTSPIJN PERIODEOVERZICHT
+    // =====================================
+
+    if (
+        typeof renderJointPainHistoryOverview === "function"
+    ) {
+
+        renderJointPainHistoryOverview();
+
+    } else {
+
+        console.warn(
+            "renderJointPainHistoryOverview ontbreekt."
+        );
+    }
+
+    // =====================================
+    // BESTAANDE GEWRICHTSPIJNGRAFIEK
+    // =====================================
+
+    setTimeout(
+        drawJointPainChart,
+        100
+    );
+
 }
 
 function buildMentalHealthHistory()

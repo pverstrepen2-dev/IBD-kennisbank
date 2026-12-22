@@ -34887,6 +34887,46 @@ async function saveReviewedMedicalDocument() {
     }
 }
 
+function getMedicalChartFindings()
+{
+    const health =
+        DatabaseService.cache?.healthData;
+
+    if (!health) {
+        return [];
+    }
+
+    // Goedgekeurde medische onderzoeksresultaten
+    const verifiedFindings =
+        (health.medicalFindings || [])
+        .filter(item =>
+            item.status === "verified"
+        );
+
+    // Handmatig geregistreerde calprotectinewaarden
+    const calprotectineFindings =
+        (health.calprotectineResults || [])
+        .filter(item =>
+            item.date &&
+            item.value !== null &&
+            item.value !== "" &&
+            Number.isFinite(Number(item.value))
+        )
+        .map(item => ({
+            id: item.id,
+            parameter: "Calprotectine",
+            value: Number(item.value),
+            examinationDate: item.date,
+            status: "manual",
+            source: "calprotectineResults"
+        }));
+
+    return [
+        ...verifiedFindings,
+        ...calprotectineFindings
+    ];
+}
+
 let medicalTrendChart = null;
 
 function renderMedicalTrendChart()
@@ -34903,9 +34943,8 @@ function renderMedicalTrendChart()
     }
 
     const findings =
-        DatabaseService.cache
-        ?.healthData
-        ?.medicalFindings || [];
+    getMedicalChartFindings();
+
 
     if (medicalTrendChart) {
         medicalTrendChart.destroy();
@@ -34913,11 +34952,17 @@ function renderMedicalTrendChart()
     }
 
     const sorted = findings
-        .filter(x =>
-            x.status === "verified" &&
-            x.examinationDate &&
-            Number.isFinite(Number(x.value))
-        )
+    .filter(x =>
+        (
+            x.status === "verified" ||
+            (
+                x.status === "manual" &&
+                x.source === "calprotectineResults"
+            )
+        ) &&
+        x.examinationDate &&
+        Number.isFinite(Number(x.value))
+    )
         .slice()
         .sort((a, b) =>
             a.examinationDate.localeCompare(

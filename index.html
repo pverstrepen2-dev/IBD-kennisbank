@@ -29034,7 +29034,7 @@ saveCalprotectineResult()
 
 <div class="card">
 
-${entries.map(item=>`
+${entries.map((item, index)=>`
 
 <div
 style="
@@ -29047,7 +29047,23 @@ border-bottom:1px solid #ddd;
 
 <br>
 
-🧫 ${item.value}
+🧫 ${item.value} µg/g
+
+<br><br>
+
+<button
+    type="button"
+    class="action-btn"
+    style="
+        background:#dc2626;
+        color:white;
+    "
+    onclick="
+        deleteCalprotectineResult(${index})
+    "
+>
+    🗑️ Verwijderen
+</button>
 
 </div>
 
@@ -35559,6 +35575,69 @@ async function saveCalprotectineResult()
     await DatabaseService.save();
 
     renderCalprotectineTracker();
+}
+
+async function deleteCalprotectineResult(index)
+{
+    const health =
+        DatabaseService.cache?.healthData;
+
+    const entries =
+        health?.calprotectineResults;
+
+    if (!Array.isArray(entries)) {
+        alert("Calprotectineregistraties niet gevonden.");
+        return;
+    }
+
+    if (
+        !Number.isInteger(index) ||
+        index < 0 ||
+        index >= entries.length
+    ) {
+        alert("Ongeldige registratie.");
+        return;
+    }
+
+    const item = entries[index];
+
+    const confirmed = confirm(
+        "Wil je deze calprotectineregistratie verwijderen?\n\n" +
+        "Datum: " + item.date + "\n" +
+        "Waarde: " + item.value + " µg/g"
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    const backup = structuredClone(entries);
+
+    try {
+
+        entries.splice(index, 1);
+
+        await DatabaseService.save();
+
+        renderCalprotectineTracker();
+
+        console.log(
+            "Calprotectineregistratie verwijderd."
+        );
+
+    } catch (error) {
+
+        health.calprotectineResults = backup;
+
+        console.error(
+            "Verwijderen mislukt:",
+            error
+        );
+
+        alert(
+            "De registratie kon niet worden verwijderd."
+        );
+    }
 }
 
 async function saveExam()

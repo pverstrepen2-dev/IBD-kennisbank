@@ -803,6 +803,11 @@ let currentRole = "Lezen";
 let msalReady = false;
 
 let databaseCache = null;
+// =====================================
+// ONEDRIVE DATABASE VERSIEBEVEILIGING
+// =====================================
+
+let databaseETag = null;
 
 let oneDriveIndexLoaded = false;
 
@@ -2214,6 +2219,37 @@ async function loadDatabaseJson()
                 response.status
             );
         }
+
+// =====================================
+// ETAG OPHALEN BIJ LADEN
+// =====================================
+
+const metadataResponse = await fetch(
+    `https://graph.microsoft.com/v1.0/me/drive/items/${fileId}?$select=eTag`,
+    {
+        headers: {
+            Authorization: "Bearer " + token
+        }
+    }
+);
+
+if (!metadataResponse.ok) {
+    throw new Error(
+        "ETag ophalen mislukt. HTTP-status: " +
+        metadataResponse.status
+    );
+}
+
+const metadata =
+    await metadataResponse.json();
+
+if (!metadata.eTag) {
+    throw new Error(
+        "Geen ETag ontvangen van OneDrive."
+    );
+}
+
+databaseETag = metadata.eTag;
 
         // =====================================
         // 6. JSON INLEZEN
@@ -9277,17 +9313,36 @@ async function saveDatabaseJson()
             method: "PUT",
 
             headers: {
-                Authorization: "Bearer " + token,
-                "Content-Type": "application/json"
-            },
+    Authorization: "Bearer " + token,
+    "Content-Type": "application/json",
+    "If-Match": databaseETag
+},
 
             body: jsonData
         }
     );
 
-    // =====================================
+        // =====================================
     // 6. CONFLICT CONTROLEREN
     // =====================================
+
+    // =====================================
+// ETAG-CONFLICT CONTROLEREN
+// =====================================
+
+if (response.status === 412) {
+
+    console.error(
+        "ONEDRIVE ETAG-CONFLICT",
+        response.status
+    );
+
+    throw new Error(
+        "De database is ondertussen gewijzigd " +
+        "in OneDrive. Opslaan is geblokkeerd. " +
+        "Herlaad eerst de actuele database."
+    );
+}
 
     if (response.status === 409)
     {
@@ -9330,6 +9385,17 @@ async function saveDatabaseJson()
     // =====================================
     // 8. SUCCESVOLLE HTTP-REACTIE
     // =====================================
+
+// =====================================
+// ETAG VERNIEUWEN NA OPSLAG
+// =====================================
+
+const newETag =
+    response.headers.get("ETag");
+
+if (newETag) {
+    databaseETag = newETag;
+}
 
     console.log(
         "database.json opgeslagen",

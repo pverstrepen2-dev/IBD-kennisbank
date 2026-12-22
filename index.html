@@ -59038,415 +59038,319 @@ initializeMedicationInteractions(){
 
 }
 ,
-analyzeMedicationEffects(){
+analyzeMedicationEffects() {
 
     const health =
-        DatabaseService.cache
-        ?.healthData || {};
+        DatabaseService.cache?.healthData || {};
 
     const schedules =
         health.medicationSchedules || [];
 
-    const average = (
-        collection,
-        start,
-        field,
-        before = true
-    ) => {
+    const PERIOD_DAYS = 30;
+    const MIN_SAMPLES = 3;
+    const DAY_MS = 86400000;
 
-        const values =
-            collection.filter(x =>
+    const indicators = [
+        {
+            key: "stool",
+            label: "stoelgang",
+            collection: "stoolEntries",
+            field: "count",
+            lowerIsBetter: true
+        },
+        {
+            key: "pain",
+            label: "buikpijn",
+            collection: "abdominalPainEntries",
+            field: "level",
+            lowerIsBetter: true
+        },
+        {
+            key: "energy",
+            label: "energie",
+            collection: "energyEntries",
+            field: "level",
+            lowerIsBetter: false
+        },
+        {
+            key: "stress",
+            label: "stress",
+            collection: "stressEntries",
+            field: "level",
+            lowerIsBetter: true
+        },
+        {
+            key: "sleep",
+            label: "slaap",
+            collection: "sleepEntries",
+            field: "hours",
+            lowerIsBetter: false
+        }
+    ];
 
-                x.date &&
+    const parseDate = value => {
 
-                (
-                    before
-                    ?
-                    new Date(x.date) < start
-                    :
-                    new Date(x.date) >= start
-                )
-
-            );
-
-        if(!values.length){
+        if (
+            typeof value !== "string" ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(
+                value.substring(0, 10)
+            )
+        ) {
             return null;
         }
 
-        return values.reduce(
-            (sum,x) =>
-                sum + Number(x[field] || 0),
-            0
-        ) / values.length;
+        const text = value.substring(0, 10);
 
-    };
-
-    const sampleSize = {
-
-        sleep :
-            health.sleepEntries?.length || 0,
-
-        stress :
-            health.stressEntries?.length || 0,
-
-        energy :
-            health.energyEntries?.length || 0,
-
-        pain :
-            health.abdominalPainEntries?.length || 0,
-
-        stool :
-            health.stoolEntries?.length || 0
-
-    };
-
-    const reliability =
-        Math.min(
-            100,
-
-            sampleSize.sleep +
-            sampleSize.stress +
-            sampleSize.energy +
-            sampleSize.pain +
-            sampleSize.stool
+        const date = new Date(
+            text + "T12:00:00Z"
         );
 
-    return schedules
-    .filter(x => x.startDate)
-    .map(schedule => {
+        if (
+            !Number.isFinite(date.getTime()) ||
+            date.toISOString().substring(0, 10) !== text
+        ) {
+            return null;
+        }
 
-        const start =
-            new Date(
+        return date;
+    };
+
+    const getMeasurements = (
+        collection,
+        field,
+        start,
+        end
+    ) => {
+
+        if (!Array.isArray(collection)) {
+            return [];
+        }
+
+        return collection
+            .filter(item => {
+
+                const date = parseDate(item?.date);
+
+                if (!date) return false;
+
+                if (
+                    date < start ||
+                    date >= end
+                ) {
+                    return false;
+                }
+
+                const raw = item[field];
+
+                if (
+                    raw === null ||
+                    raw === undefined ||
+                    raw === "" ||
+                    typeof raw === "boolean"
+                ) {
+                    return false;
+                }
+
+                const value = Number(raw);
+
+                return Number.isFinite(value);
+            })
+            .map(item => Number(item[field]));
+    };
+
+    const average = values => {
+
+        if (!values.length) return null;
+
+        return values.reduce(
+            (sum, value) => sum + value,
+            0
+        ) / values.length;
+    };
+
+    return schedules
+        .filter(schedule => schedule.startDate)
+        .map(schedule => {
+
+            const start = parseDate(
                 schedule.startDate
             );
 
-        const stoolBefore =
-            average(
-                health.stoolEntries || [],
-                start,
-                "count"
+            if (!start) return null;
+
+            const beforeStart = new Date(
+                start.getTime() -
+                PERIOD_DAYS * DAY_MS
             );
 
-        const stoolAfter =
-            average(
-                health.stoolEntries || [],
-                start,
-                "count",
-                false
+            const afterEnd = new Date(
+                start.getTime() +
+                PERIOD_DAYS * DAY_MS
             );
 
-        const painBefore =
-            average(
-                health.abdominalPainEntries || [],
-                start,
-                "level"
-            );
+            const positive = [];
+            const negative = [];
+            const comparisons = [];
 
-        const painAfter =
-            average(
-                health.abdominalPainEntries || [],
-                start,
-                "level",
-                false
-            );
+            const sampleSize = {
+                sleep: 0,
+                stress: 0,
+                energy: 0,
+                pain: 0,
+                stool: 0
+            };
 
-        const energyBefore =
-            average(
-                health.energyEntries || [],
-                start,
-                "level"
-            );
+            indicators.forEach(indicator => {
 
-        const energyAfter =
-            average(
-                health.energyEntries || [],
-                start,
-                "level",
-                false
-            );
+                const collection =
+                    health[indicator.collection] || [];
 
-        const stressBefore =
-            average(
-                health.stressEntries || [],
-                start,
-                "level"
-            );
+                const before = getMeasurements(
+                    collection,
+                    indicator.field,
+                    beforeStart,
+                    start
+                );
 
-        const stressAfter =
-            average(
-                health.stressEntries || [],
-                start,
-                "level",
-                false
-            );
+                const after = getMeasurements(
+                    collection,
+                    indicator.field,
+                    start,
+                    afterEnd
+                );
 
-        const sleepBefore =
-            average(
-                health.sleepEntries || [],
-                start,
-                "hours"
-            );
+                sampleSize[indicator.key] =
+                    before.length + after.length;
 
-        const sleepAfter =
-            average(
-                health.sleepEntries || [],
-                start,
-                "hours",
-                false
-            );
+                const beforeAverage = average(before);
+                const afterAverage = average(after);
 
-        const positive = [];
-        const negative = [];
+                const sufficient =
+                    before.length >= MIN_SAMPLES &&
+                    after.length >= MIN_SAMPLES;
 
-        if(
-            stoolBefore &&
-            stoolAfter < stoolBefore
-        ){
-            positive.push({
+                const comparison = {
+                    factor: indicator.label,
+                    beforeCount: before.length,
+                    afterCount: after.length,
+                    beforeAverage,
+                    afterAverage,
+                    sufficient,
+                    difference: null,
+                    percentage: null,
+                    direction: "onvoldoende gegevens"
+                };
 
-                factor :
-                    "stoelgang",
+                if (!sufficient) {
+                    comparisons.push(comparison);
+                    return;
+                }
 
-                effect :
-                    Math.round(
-                        (
-                            (
-                                stoolBefore -
-                                stoolAfter
-                            )
-                            /
-                            stoolBefore
+                const difference =
+                    afterAverage - beforeAverage;
+
+                const percentage =
+                    beforeAverage !== 0
+                        ? (
+                            difference /
+                            Math.abs(beforeAverage)
                         ) * 100
-                    ),
+                        : null;
 
-                confidence : 75
+                comparison.difference = difference;
 
+                comparison.percentage =
+                    percentage === null
+                        ? null
+                        : Math.round(
+                            Math.abs(percentage)
+                        );
+
+                if (Math.abs(difference) < 0.000001) {
+
+                    comparison.direction =
+                        "ongewijzigd";
+
+                    comparisons.push(comparison);
+                    return;
+                }
+
+                const improvement =
+                    indicator.lowerIsBetter
+                        ? difference < 0
+                        : difference > 0;
+
+                comparison.direction =
+                    improvement
+                        ? "gunstige verandering"
+                        : "ongunstige verandering";
+
+                const observation = {
+                    factor: indicator.label,
+
+                    effect:
+                        comparison.percentage,
+
+                    difference,
+
+                    beforeAverage,
+                    afterAverage,
+
+                    beforeCount: before.length,
+                    afterCount: after.length,
+
+                    confidence: null
+                };
+
+                if (improvement) {
+                    positive.push(observation);
+                } else {
+                    negative.push(observation);
+                }
+
+                comparisons.push(comparison);
             });
-        }
 
-        if(
-            painBefore &&
-            painAfter < painBefore
-        ){
-            positive.push({
+            return {
+                medication:
+                    schedule.medication || "Onbekend",
 
-                factor :
-                    "buikpijn",
+                startDate:
+                    schedule.startDate,
 
-                effect :
-                    Math.round(
-                        (
-                            (
-                                painBefore -
-                                painAfter
-                            )
-                            /
-                            painBefore
-                        ) * 100
-                    ),
+                periodDays:
+                    PERIOD_DAYS,
 
-                confidence : 75
+                minimumSamples:
+                    MIN_SAMPLES,
 
-            });
-        }
+                positive,
+                negative,
 
-        if(
-            energyBefore &&
-            energyAfter > energyBefore
-        ){
-            positive.push({
+                // Compatibiliteit met bestaande rapporten.
+                // Dit zijn geen medische effectiviteitsscores.
+                positiveScore: 0,
+                negativeScore: 0,
+                overallScore: 0,
 
-                factor :
-                    "energie",
+                // Geen kunstmatige betrouwbaarheid.
+                reliability: null,
 
-                effect :
-                    Math.round(
-                        (
-                            (
-                                energyAfter -
-                                energyBefore
-                            )
-                            /
-                            energyBefore
-                        ) * 100
-                    ),
+                sampleSize,
 
-                confidence : 70
+                comparisons,
 
-            });
-        }
+                analysisType:
+                    "descriptive",
 
-        if(
-            energyBefore &&
-            energyAfter < energyBefore
-        ){
-            negative.push({
-
-                factor :
-                    "energie",
-
-                effect :
-                    Math.round(
-                        (
-                            (
-                                energyBefore -
-                                energyAfter
-                            )
-                            /
-                            energyBefore
-                        ) * 100
-                    ),
-
-                confidence : 70
-
-            });
-        }
-
-        if(
-            stressBefore &&
-            stressAfter < stressBefore
-        ){
-            positive.push({
-
-                factor :
-                    "stress",
-
-                effect :
-                    Math.round(
-                        (
-                            (
-                                stressBefore -
-                                stressAfter
-                            )
-                            /
-                            stressBefore
-                        ) * 100
-                    ),
-
-                confidence : 70
-
-            });
-        }
-
-        if(
-            stressBefore &&
-            stressAfter > stressBefore
-        ){
-            negative.push({
-
-                factor :
-                    "stress",
-
-                effect :
-                    Math.round(
-                        (
-                            (
-                                stressAfter -
-                                stressBefore
-                            )
-                            /
-                            stressBefore
-                        ) * 100
-                    ),
-
-                confidence : 70
-
-            });
-        }
-
-        if(
-            sleepBefore &&
-            sleepAfter > sleepBefore
-        ){
-            positive.push({
-
-                factor :
-                    "slaap",
-
-                effect :
-                    Math.round(
-                        (
-                            (
-                                sleepAfter -
-                                sleepBefore
-                            )
-                            /
-                            sleepBefore
-                        ) * 100
-                    ),
-
-                confidence : 70
-
-            });
-        }
-
-        if(
-            sleepBefore &&
-            sleepAfter < sleepBefore
-        ){
-            negative.push({
-
-                factor :
-                    "slaap",
-
-                effect :
-                    Math.round(
-                        (
-                            (
-                                sleepBefore -
-                                sleepAfter
-                            )
-                            /
-                            sleepBefore
-                        ) * 100
-                    ),
-
-                confidence : 70
-
-            });
-        }
-
-        const positiveScore =
-            positive.reduce(
-                (sum,x) =>
-                    sum + (x.effect || 0),
-                0
-            );
-
-        const negativeScore =
-            negative.reduce(
-                (sum,x) =>
-                    sum + (x.effect || 0),
-                0
-            );
-
-        return {
-
-            medication :
-                schedule.medication,
-
-            positive,
-
-            negative,
-
-            positiveScore,
-
-            negativeScore,
-
-            overallScore :
-                positiveScore -
-                negativeScore,
-
-            reliability,
-
-            sampleSize
-
-        };
-
-    });
-
-}
-,
+                disclaimer:
+                    "Beschrijvende vergelijking van " +
+                    "geregistreerde waarden. " +
+                    "Geen bewijs van medicatie-effect."
+            };
+        })
+        .filter(Boolean);
+},
 analyzeMedicationIBDImpact(){
 
     const effects =

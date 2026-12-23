@@ -54914,16 +54914,27 @@ async function buildKnowledgeNetwork(){
             },
 
             {
+    layout:{
+        improvedLayout:false
+    },
 
-                layout:{
-                    improvedLayout:false
-                },
+    // Verbindingslijnen smaller maken
+    edges:{
+        width:2,
+        color:{
+            color:"#4caf50"
+        },
+        smooth:{
+            enabled:true,
+            type:"continuous"
+        }
+    },
 
-                interaction:{
-                    hover:true,
-                    navigationButtons:true,
-                    multiselect:true
-                },
+    interaction:{
+        hover:true,
+        navigationButtons:true,
+        multiselect:true
+    },
 
                 physics:{
 

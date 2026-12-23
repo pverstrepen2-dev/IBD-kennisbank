@@ -59322,6 +59322,10 @@ initializeMedicationInteractions(){
 ,
 analyzeMedicationEffects() {
 
+    // =====================================
+    // 1. DATABASE EN INSTELLINGEN
+    // =====================================
+
     const health =
         DatabaseService.cache?.healthData || {};
 
@@ -59332,13 +59336,18 @@ analyzeMedicationEffects() {
     const MIN_SAMPLES = 3;
     const DAY_MS = 86400000;
 
+    // =====================================
+    // 2. INDICATOREN
+    // =====================================
+
     const indicators = [
         {
             key: "stool",
             label: "stoelgang",
             collection: "stoolEntries",
             field: "count",
-            lowerIsBetter: true
+            lowerIsBetter: true,
+            dailyAggregation: true
         },
         {
             key: "pain",
@@ -59370,6 +59379,10 @@ analyzeMedicationEffects() {
         }
     ];
 
+    // =====================================
+    // 3. DATUM CONTROLEREN
+    // =====================================
+
     const parseDate = value => {
 
         if (
@@ -59397,6 +59410,32 @@ analyzeMedicationEffects() {
         return date;
     };
 
+    // =====================================
+    // 4. GELDIGE NUMERIEKE WAARDE
+    // =====================================
+
+    const getNumericValue = value => {
+
+        if (
+            value === null ||
+            value === undefined ||
+            value === "" ||
+            typeof value === "boolean"
+        ) {
+            return null;
+        }
+
+        const number = Number(value);
+
+        return Number.isFinite(number)
+            ? number
+            : null;
+    };
+
+    // =====================================
+    // 5. GEWONE METINGEN OPHALEN
+    // =====================================
+
     const getMeasurements = (
         collection,
         field,
@@ -59413,52 +59452,105 @@ analyzeMedicationEffects() {
 
                 const date = parseDate(item?.date);
 
-                if (!date) return false;
+                return (
+                    date !== null &&
+                    date >= start &&
+                    date < end
+                );
 
-                if (
-                    date < start ||
-                    date >= end
-                ) {
-                    return false;
-                }
-
-                const raw = item[field];
-
-                if (
-                    raw === null ||
-                    raw === undefined ||
-                    raw === "" ||
-                    typeof raw === "boolean"
-                ) {
-                    return false;
-                }
-
-                const value = Number(raw);
-
-                return Number.isFinite(value);
             })
-            .map(item => Number(item[field]));
+            .map(item =>
+                getNumericValue(item[field])
+            )
+            .filter(value =>
+                value !== null
+            );
     };
+
+    // =====================================
+    // 6. STOELGANG PER DAG BEREKENEN
+    // =====================================
+
+    const getDailyStoolMeasurements = (
+        collection,
+        start,
+        end
+    ) => {
+
+        if (!Array.isArray(collection)) {
+            return [];
+        }
+
+        const daily = new Map();
+
+        collection.forEach(item => {
+
+            const date = parseDate(item?.date);
+
+            if (
+                !date ||
+                date < start ||
+                date >= end
+            ) {
+                return;
+            }
+
+            const count =
+                getNumericValue(item.count);
+
+            if (
+                count === null ||
+                !Number.isInteger(count) ||
+                count < 0
+            ) {
+                return;
+            }
+
+            const day =
+                date.toISOString().substring(0, 10);
+
+            daily.set(
+                day,
+                (daily.get(day) || 0) + count
+            );
+
+        });
+
+        return [...daily.values()];
+    };
+
+    // =====================================
+    // 7. GEMIDDELDE BEREKENEN
+    // =====================================
 
     const average = values => {
 
-        if (!values.length) return null;
+        if (!values.length) {
+            return null;
+        }
 
-        return values.reduce(
+        const total = values.reduce(
             (sum, value) => sum + value,
             0
-        ) / values.length;
+        );
+
+        return total / values.length;
     };
+
+    // =====================================
+    // 8. MEDICATIESCHEMA'S ANALYSEREN
+    // =====================================
 
     return schedules
         .filter(schedule => schedule.startDate)
         .map(schedule => {
 
-            const start = parseDate(
-                schedule.startDate
-            );
+            const start =
+                parseDate(schedule.startDate);
 
-            if (!start) return null;
+            if (!start) {
+                return null;
+            }
 
             const beforeStart = new Date(
                 start.getTime() -
@@ -59482,51 +59574,102 @@ analyzeMedicationEffects() {
                 stool: 0
             };
 
+            // =====================================
+            // 9. INDICATOREN VERGELIJKEN
+            // =====================================
+
             indicators.forEach(indicator => {
 
                 const collection =
                     health[indicator.collection] || [];
 
-                const before = getMeasurements(
-                    collection,
-                    indicator.field,
-                    beforeStart,
-                    start
-                );
+                let before;
+                let after;
 
-                const after = getMeasurements(
-                    collection,
-                    indicator.field,
-                    start,
-                    afterEnd
-                );
+                if (indicator.dailyAggregation) {
+
+                    before =
+                        getDailyStoolMeasurements(
+                            collection,
+                            beforeStart,
+                            start
+                        );
+
+                    after =
+                        getDailyStoolMeasurements(
+                            collection,
+                            start,
+                            afterEnd
+                        );
+
+                } else {
+
+                    before = getMeasurements(
+                        collection,
+                        indicator.field,
+                        beforeStart,
+                        start
+                    );
+
+                    after = getMeasurements(
+                        collection,
+                        indicator.field,
+                        start,
+                        afterEnd
+                    );
+                }
 
                 sampleSize[indicator.key] =
                     before.length + after.length;
 
-                const beforeAverage = average(before);
-                const afterAverage = average(after);
+                const beforeAverage =
+                    average(before);
+
+                const afterAverage =
+                    average(after);
 
                 const sufficient =
                     before.length >= MIN_SAMPLES &&
                     after.length >= MIN_SAMPLES;
 
                 const comparison = {
+
                     factor: indicator.label,
+
                     beforeCount: before.length,
                     afterCount: after.length,
+
                     beforeAverage,
                     afterAverage,
+
                     sufficient,
+
                     difference: null,
                     percentage: null,
-                    direction: "onvoldoende gegevens"
+
+                    direction:
+                        "onvoldoende gegevens",
+
+                    measurementUnit:
+                        indicator.dailyAggregation
+                            ? "per registratiedag"
+                            : "per meting",
+
+                    aggregation:
+                        indicator.dailyAggregation
+                            ? "daily_sum"
+                            : "individual_measurements"
                 };
 
                 if (!sufficient) {
+
                     comparisons.push(comparison);
                     return;
                 }
+
+                // =====================================
+                // 10. VERSCHIL BEREKENEN
+                // =====================================
 
                 const difference =
                     afterAverage - beforeAverage;
@@ -59539,7 +59682,8 @@ analyzeMedicationEffects() {
                         ) * 100
                         : null;
 
-                comparison.difference = difference;
+                comparison.difference =
+                    difference;
 
                 comparison.percentage =
                     percentage === null
@@ -59548,7 +59692,9 @@ analyzeMedicationEffects() {
                             Math.abs(percentage)
                         );
 
-                if (Math.abs(difference) < 0.000001) {
+                if (
+                    Math.abs(difference) < 0.000001
+                ) {
 
                     comparison.direction =
                         "ongewijzigd";
@@ -59556,6 +59702,10 @@ analyzeMedicationEffects() {
                     comparisons.push(comparison);
                     return;
                 }
+
+                // =====================================
+                // 11. VERANDERING BESCHRIJVEN
+                // =====================================
 
                 const improvement =
                     indicator.lowerIsBetter
@@ -59568,6 +59718,7 @@ analyzeMedicationEffects() {
                         : "ongunstige verandering";
 
                 const observation = {
+
                     factor: indicator.label,
 
                     effect:
@@ -59591,9 +59742,15 @@ analyzeMedicationEffects() {
                 }
 
                 comparisons.push(comparison);
+
             });
 
+            // =====================================
+            // 12. RESULTAAT TERUGGEVEN
+            // =====================================
+
             return {
+
                 medication:
                     schedule.medication || "Onbekend",
 
@@ -59610,12 +59767,11 @@ analyzeMedicationEffects() {
                 negative,
 
                 // Compatibiliteit met bestaande rapporten.
-                // Dit zijn geen medische effectiviteitsscores.
+                // Geen medische effectiviteitsscores.
                 positiveScore: 0,
                 negativeScore: 0,
                 overallScore: 0,
 
-                // Geen kunstmatige betrouwbaarheid.
                 reliability: null,
 
                 sampleSize,
@@ -59628,8 +59784,13 @@ analyzeMedicationEffects() {
                 disclaimer:
                     "Beschrijvende vergelijking van " +
                     "geregistreerde waarden. " +
-                    "Geen bewijs van medicatie-effect."
+                    "Geen bewijs van medicatie-effect. " +
+                    "Stoelgang wordt berekend per " +
+                    "registratiedag. Dagen zonder " +
+                    "registratie worden niet als nul " +
+                    "beschouwd."
             };
+
         })
         .filter(Boolean);
 },

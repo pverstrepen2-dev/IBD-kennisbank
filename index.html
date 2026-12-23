@@ -26253,135 +26253,148 @@ renderMedicationDashboard();
     `;
 }
 
-function renderTodayMedication()
-{
-    HealthAIEngine
-.generateMedicationTasks();
+function renderTodayMedication() {
 
-const tasks =
-    DatabaseService.cache
-    ?.healthData
-    ?.medicationLogs
-    ?.filter(
-        x =>
-            x.plannedDate ===
-            new Date()
-            .toISOString()
-            .split("T")[0]
-    )
-    || [];
+    const tasks =
+        HealthAIEngine.generateMedicationTasks();
 
-    document.getElementById(
-        "ccvContent"
-    ).innerHTML = `
+    const content =
+        document.getElementById("ccvContent");
 
-    <div class="page-title">
-        📅 Medicatie Vandaag
-    </div>
+    if (!content) {
+        return;
+    }
 
-    <button
-    class="action-btn"
-    onclick="
-        renderMedicationDashboard()
-    ">
-        ⬅ Terug
-    </button>
+    const escapeHtml = value =>
+        String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
 
-    <br><br>
+    const cards = tasks.map(task => {
 
-    <div class="card">
+        const isInjection =
+            String(task.scheduleId) ===
+            "1798057465986";
+
+        const status =
+            task.status === "taken"
+                ? "✅ Uitgevoerd"
+                : task.status === "missed"
+                ? "❌ Gemist"
+                : task.status === "postponed"
+                ? "⏳ Uitgesteld"
+                : "⚪ Gepland";
+
+        const injectionInfo =
+            isInjection
+                ? `
+                    <p>
+                        💉 Wekelijkse inspuiting
+                    </p>
+
+                    <p>
+                        🦵 Voorgestelde plaats:
+                        <strong>
+                            ${
+                                escapeHtml(
+                                    task.injectionSite ||
+                                    "Nog te bevestigen"
+                                )
+                            }
+                        </strong>
+                    </p>
+                `
+                : "";
+
+        const id = String(task.id);
+
+        // Alleen eenvoudige numerieke taak-ID's
+        // worden in de bestaande knoppen gebruikt.
+        const safeId =
+            /^[0-9]+(?:\.[0-9]+)?$/.test(id)
+                ? id
+                : null;
+
+        const buttons =
+            task.status === "planned" && safeId
+                ? `
+                    <button
+                        onclick="markMedicationTaken('${safeId}')">
+                        ✅
+                    </button>
+
+                    <button
+                        onclick="markMedicationPostponed('${safeId}')">
+                        ⏳
+                    </button>
+
+                    <button
+                        onclick="markMedicationMissed('${safeId}')">
+                        ❌
+                    </button>
+                `
+                : "";
+
+        return `
+
+            <div class="card">
+
+                <h3>
+                    ${escapeHtml(task.medication)}
+                </h3>
+
+                <p>
+                    ${escapeHtml(task.dose)}
+                </p>
+
+                <p>
+                    🕒 ${
+                        escapeHtml(
+                            task.time ||
+                            task.plannedTime ||
+                            ""
+                        )
+                    }
+                </p>
+
+                ${injectionInfo}
+
+                <p>
+                    Status: ${status}
+                </p>
+
+                ${buttons}
+
+            </div>
+
+        `;
+
+    }).join("");
+
+    content.innerHTML = `
+
+        <div class="page-title">
+            📅 Medicatie Vandaag
+        </div>
+
+        <button
+            class="action-btn"
+            onclick="renderMedicationDashboard()">
+
+            ⬅ Terug
+
+        </button>
+
+        <br><br>
 
         ${
-            tasks.length
-
-            ?
-
-            tasks.map(task => `
-
-               <div
-style="
-padding:10px;
-border-bottom:1px solid #eee;
-">
-
-💊 ${task.medication}
-
-<br>
-
-${task.dose}
-
-<br>
-
-🕒 ${task.plannedTime}
-
-<br><br>
-
-Status:
-
-${
-    task.status === "taken"
-
-    ? "✅ Ingenomen"
-
-    :
-
-    task.status === "missed"
-
-    ? "❌ Gemist"
-
-    :
-
-    task.status === "postponed"
-
-    ? "⏳ Uitgesteld"
-
-    :
-
-    "⚪ Gepland"
-}
-
-<br><br>
-
-<button
-onclick="
-markMedicationTaken(
-'${task.id}'
-)
-">
-✅
-</button>
-
-<button
-onclick="
-markMedicationPostponed(
-'${task.id}'
-)
-">
-⏳
-</button>
-
-<button
-onclick="
-markMedicationMissed(
-'${task.id}'
-)
-">
-❌
-</button>
-
-</div>
-
-                <hr>
-
-            `).join("")
-
-            :
-
-            "Geen medicatie gepland."
-
+            cards ||
+            '<div class="card">Geen medicatie gepland.</div>'
         }
 
-    </div>
     `;
 }
 
@@ -26784,38 +26797,133 @@ function renderMedicationIBDImpact() {
     `;
 }
 
-async function markMedicationTaken(id)
-{
+async function markMedicationTaken(id) {
+
     const logs =
         DatabaseService.cache
         ?.healthData
         ?.medicationLogs || [];
 
     const log =
-        logs.find(
-            x => x.id == id
-        );
+        logs.find(x => String(x.id) === String(id));
 
-    if(!log){
+    if (!log) {
+        console.warn("Medicatieregistratie niet gevonden.");
         return;
     }
 
-    log.status =
-        "taken";
+    if (log.status === "taken") {
+        return;
+    }
+
+    const isRemsima =
+        String(log.scheduleId) ===
+        "1798057465986";
+
+    let injectionSite = null;
+
+    if (isRemsima) {
+
+        const previousSite =
+            log.injectionSite || "";
+
+        const answer = prompt(
+
+            "Waar heb je de inspuiting werkelijk gegeven?\n\n" +
+            "1 = Linker bovenbeen\n" +
+            "2 = Rechter bovenbeen\n\n" +
+            "Voorgestelde plaats: " +
+            (previousSite || "onbekend"),
+
+            previousSite === "Linker bovenbeen"
+                ? "1"
+                : previousSite === "Rechter bovenbeen"
+                ? "2"
+                : ""
+
+        );
+
+        if (answer === null) {
+            return;
+        }
+
+        if (answer.trim() === "1") {
+
+            injectionSite = "Linker bovenbeen";
+
+        } else if (answer.trim() === "2") {
+
+            injectionSite = "Rechter bovenbeen";
+
+        } else {
+
+            alert(
+                "Ongeldige keuze. " +
+                "De registratie is niet aangepast."
+            );
+
+            return;
+        }
+
+        const confirmed = confirm(
+
+            "Bevestig de uitgevoerde inspuiting:\n\n" +
+            log.medication + "\n" +
+            "Injectieplaats: " + injectionSite
+
+        );
+
+        if (!confirmed) {
+            return;
+        }
+    }
+
+    // Bewaar de oorspronkelijke registratie
+    // voor het geval de opslag mislukt.
+
+    const original = {
+        status: log.status,
+        actualTime: log.actualTime,
+        injectionSite: log.injectionSite
+    };
+
+    log.status = "taken";
 
     log.actualTime =
-    new Date()
-    .toLocaleTimeString(
-        "nl-BE",
-        {
-            hour : "2-digit",
-            minute : "2-digit"
-        }
-    );
+        new Date().toLocaleTimeString(
+            "nl-BE",
+            {
+                hour: "2-digit",
+                minute: "2-digit"
+            }
+        );
 
-    await DatabaseService.save();
+    if (isRemsima) {
+        log.injectionSite = injectionSite;
+    }
 
-    renderTodayMedication();
+    try {
+
+        await DatabaseService.save();
+
+        renderTodayMedication();
+
+    } catch (error) {
+
+        log.status = original.status;
+        log.actualTime = original.actualTime;
+        log.injectionSite = original.injectionSite;
+
+        console.error(
+            "Opslaan medicatieregistratie mislukt:",
+            error
+        );
+
+        alert(
+            "De registratie kon niet worden opgeslagen. " +
+            "Controleer de databaseverbinding."
+        );
+    }
 }
 
 async function markMedicationMissed(id)
@@ -58928,13 +59036,11 @@ generateMedicationTasks() {
 
     const now = new Date();
 
-    // Lokale kalenderdatum, zonder UTC-verschuiving.
-    const today =
-        [
-            now.getFullYear(),
-            String(now.getMonth() + 1).padStart(2, "0"),
-            String(now.getDate()).padStart(2, "0")
-        ].join("-");
+    const today = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, "0"),
+        String(now.getDate()).padStart(2, "0")
+    ].join("-");
 
     const weekday = now.getDay();
 
@@ -58947,19 +59053,12 @@ generateMedicationTasks() {
         const weekly =
             schedule.repeat === "weekly";
 
-        // Wekelijkse medicatie alleen
-        // op de ingestelde weekdag.
         if (weekly) {
 
             const scheduledDay =
                 Number(schedule.weekday);
 
-            if (
-                !Number.isInteger(scheduledDay) ||
-                scheduledDay < 0 ||
-                scheduledDay > 6 ||
-                scheduledDay !== weekday
-            ) {
+            if (scheduledDay !== weekday) {
                 return;
             }
         }
@@ -58969,48 +59068,88 @@ generateMedicationTasks() {
                 ? schedule.times.filter(Boolean)
                 : [];
 
-        // Wekelijkse inspuiting: één tijdstip.
-        // Dagelijkse medicatie behoudt
-        // de bestaande frequentielogica.
         if (weekly) {
 
             times = times.slice(0, 1);
 
         } else {
 
-            const dosesPerDay =
-                Math.max(
-                    0,
-                    Number(schedule.frequency || 1)
-                );
+            const frequency =
+                Number(schedule.frequency || 1);
 
             times = times.slice(
                 0,
-                dosesPerDay
+                Math.max(0, frequency)
             );
         }
 
         times.forEach(time => {
 
-            const exists =
-                logs.some(log =>
-                    log.scheduleId === schedule.id &&
-                    log.date === today &&
-                    (
-                        weekly ||
-                        log.time === time
-                    )
-                );
+            const exists = logs.some(log =>
+
+                String(log.scheduleId) ===
+                String(schedule.id)
+
+                &&
+
+                (log.date || log.plannedDate) === today
+
+                &&
+
+                (log.time || log.plannedTime) === time
+
+            );
 
             if (exists) {
                 return;
             }
 
-            const task = {
+            let injectionSite = null;
+
+            if (
+                weekly &&
+                schedule.injectionSiteRotation === true
+            ) {
+
+                const previous = logs
+                    .filter(log =>
+
+                        String(log.scheduleId) ===
+                        String(schedule.id)
+
+                        &&
+
+                        log.status === "taken"
+
+                        &&
+
+                        log.injectionSite
+
+                    )
+                    .sort((a, b) =>
+
+                        String(
+                            b.date || b.plannedDate
+                        ).localeCompare(
+
+                            String(
+                                a.date || a.plannedDate
+                            )
+
+                        )
+
+                    )[0];
+
+                injectionSite =
+                    InjectionRotationEngine.getNext(
+                        previous?.injectionSite || null
+                    );
+            }
+
+            logs.push({
 
                 id:
-                    Date.now() +
-                    Math.random(),
+                    Date.now() + Math.random(),
 
                 scheduleId:
                     schedule.id,
@@ -59032,44 +59171,19 @@ generateMedicationTasks() {
                 repeat:
                     weekly ? "weekly" : "daily",
 
+                injectionSite,
+
                 created:
                     new Date().toISOString()
-            };
 
-            // Alleen bij de ingestelde
-            // injectierotatie.
-            if (
-                weekly &&
-                schedule.injectionSiteRotation === true
-            ) {
-
-                const previous =
-                    logs
-                        .filter(log =>
-                            log.scheduleId === schedule.id &&
-                            log.status === "taken" &&
-                            log.injectionSite
-                        )
-                        .sort((a, b) =>
-                            String(b.date).localeCompare(
-                                String(a.date)
-                            )
-                        )[0];
-
-                task.injectionSite =
-                    InjectionRotationEngine.getNext(
-                        previous?.injectionSite || null
-                    );
-            }
-
-            logs.push(task);
+            });
 
         });
 
     });
 
-    return logs.filter(
-        task => task.date === today
+    return logs.filter(log =>
+        (log.date || log.plannedDate) === today
     );
 },
 
@@ -61043,22 +61157,17 @@ const InjectionRotationEngine = {
 
     getNext(lastSite) {
 
-    const LEFT =
-        "Linker bovenbeen";
-
-    const RIGHT =
-        "Rechter bovenbeen";
-
-    if (lastSite === RIGHT) {
-        return LEFT;
+    if (lastSite === "Rechter bovenbeen") {
+        return "Linker bovenbeen";
     }
 
-    if (lastSite === LEFT) {
-        return RIGHT;
+    if (lastSite === "Linker bovenbeen") {
+        return "Rechter bovenbeen";
     }
 
     return null;
 }
+
 
 };
 

@@ -17717,6 +17717,239 @@ function buildMedicationObservationOverview() {
     };
 }
 
+// ============================================
+// MEDICATIEKWALITEIT EN HISTORIEK
+// Alleen-lezen analyse
+// ============================================
+
+function analyzeMedicationDataQuality() {
+
+    const health =
+        DatabaseService.cache?.healthData || {};
+
+    const schedules =
+        health.medicationSchedules || [];
+
+    const logs =
+        health.medicationLogs || [];
+
+    const medication =
+        health.medication || [];
+
+    const normalizeName = value =>
+        String(value || "")
+            .trim()
+            .toLowerCase();
+
+    const isRemsima = value =>
+        normalizeName(value).includes("remsima");
+
+    // =====================================
+    // A. HISTORISCHE REMSIMA-REGISTRATIES
+    // =====================================
+
+    const remsimaLogs = logs.filter(log =>
+        isRemsima(log.medication)
+    );
+
+    const remsimaHistory = remsimaLogs.map(log => {
+
+        const date =
+            log.date ||
+            log.plannedDate ||
+            null;
+
+        const parsedDate = date
+            ? new Date(date + "T12:00:00")
+            : null;
+
+        const weekday =
+            parsedDate &&
+            !Number.isNaN(parsedDate.getTime())
+                ? parsedDate.getDay()
+                : null;
+
+        return {
+
+            id: log.id,
+
+            scheduleId: log.scheduleId,
+
+            date,
+
+            status: log.status,
+
+            injectionSite:
+                log.injectionSite || null,
+
+            weekday,
+
+            // Woensdag = 3
+            outsideWednesday:
+                weekday !== null &&
+                weekday !== 3
+
+        };
+
+    });
+
+    const historicalWarnings =
+        remsimaHistory.filter(
+            log => log.outsideWednesday
+        );
+
+    // =====================================
+    // B. MEDICATIELOGS CONTROLEREN
+    // =====================================
+
+    const validStatuses = [
+        "taken",
+        "missed",
+        "planned",
+        "postponed"
+    ];
+
+    const statusCounts = {};
+
+    validStatuses.forEach(status => {
+        statusCounts[status] = 0;
+    });
+
+    logs.forEach(log => {
+
+        const status =
+            log.status || "unknown";
+
+        statusCounts[status] =
+            (statusCounts[status] || 0) + 1;
+
+    });
+
+    const knownScheduleIds =
+        new Set(
+            schedules.map(schedule =>
+                String(schedule.id)
+            )
+        );
+
+    const orphanLogs = logs.filter(log =>
+        !knownScheduleIds.has(
+            String(log.scheduleId)
+        )
+    );
+
+    // Een ontbrekende log kan alleen betrouwbaar
+    // worden vastgesteld wanneer een volledig
+    // geldig medicatieschema bekend is.
+    //
+    // We maken daarom geen automatische
+    // gemiste registraties aan.
+
+    const schedulesWithoutLogs =
+        schedules.filter(schedule =>
+
+            !logs.some(log =>
+                String(log.scheduleId) ===
+                String(schedule.id)
+            )
+
+        );
+
+    // =====================================
+    // C. BESCHRIJVENDE MEDICATIEANALYSE
+    // =====================================
+
+    const effects =
+        HealthAIEngine.analyzeMedicationEffects();
+
+    const descriptiveEffects =
+        (Array.isArray(effects) ? effects : [])
+            .map(effect => ({
+
+                medication:
+                    effect.medication,
+
+                analysisType:
+                    "descriptive",
+
+                positiveObservations:
+                    Array.isArray(effect.positive)
+                        ? effect.positive.length
+                        : 0,
+
+                negativeObservations:
+                    Array.isArray(effect.negative)
+                        ? effect.negative.length
+                        : 0,
+
+                comparisons:
+                    Array.isArray(effect.comparisons)
+                        ? effect.comparisons.length
+                        : 0,
+
+                disclaimer:
+                    "Geregistreerde samenhang, " +
+                    "geen bewezen medicatie-effect."
+
+            }));
+
+    // =====================================
+    // RESULTAAT
+    // =====================================
+
+    return {
+
+        remsima: {
+
+            totalLogs:
+                remsimaHistory.length,
+
+            history:
+                remsimaHistory,
+
+            outsideWednesday:
+                historicalWarnings
+
+        },
+
+        medicationLogs: {
+
+            total:
+                logs.length,
+
+            statusCounts,
+
+            orphanLogs,
+
+            schedulesWithoutLogs,
+
+            warning:
+                "Ontbrekende registraties worden " +
+                "niet automatisch als gemist beschouwd."
+
+        },
+
+        medicationEffects: {
+
+            results:
+                descriptiveEffects,
+
+            disclaimer:
+                "Positieve of negatieve observaties " +
+                "bewijzen geen oorzakelijk verband."
+
+        },
+
+        medicalRecords: {
+
+            total:
+                medication.length
+
+        }
+
+    };
+}
+
 function renderMedicalSummary()
 {
     const report =

@@ -26380,22 +26380,27 @@ function renderTodayMedication() {
             "1798057465986";
 
         const injectionInfo = isRemsima
-            ? `
-                <p>
-                    💉 Wekelijkse inspuiting
-                </p>
+    ? `
+        <p>
+            💉 Wekelijkse inspuiting
+        </p>
 
-                <p>
-                    🦵 Injectieplaats:
-                    <strong>
-                        ${escapeHtml(
-                            task.injectionSite ||
-                            "Nog te bevestigen"
-                        )}
-                    </strong>
-                </p>
-            `
-            : "";
+        <p>
+            🦵 ${
+                task.status === "taken"
+                    ? "Werkelijk gebruikte plaats:"
+                    : "Voorgestelde plaats:"
+            }
+
+            <strong>
+                ${escapeHtml(
+                    task.injectionSite ||
+                    "Nog te bevestigen"
+                )}
+            </strong>
+        </p>
+    `
+    : "";
 
         const canComplete =
             task.status === "planned" ||
@@ -26929,67 +26934,134 @@ function renderMedicationIBDImpact() {
 
 async function markMedicationTaken(id) {
 
-    const logs =
-        DatabaseService.cache
-        ?.healthData
-        ?.medicationLogs || [];
+    const health =
+        DatabaseService.cache?.healthData;
 
-    const log =
-        logs.find(x => String(x.id) === String(id));
+    if (!health) {
+        alert("Gezondheidsgegevens niet beschikbaar.");
+        return;
+    }
+
+    const logs = health.medicationLogs || [];
+
+    const log = logs.find(
+        item => String(item.id) === String(id)
+    );
 
     if (!log) {
-        console.warn("Medicatieregistratie niet gevonden.");
+        alert("Medicatieregistratie niet gevonden.");
         return;
     }
 
     if (log.status === "taken") {
+        alert("Deze medicatie is al als uitgevoerd geregistreerd.");
+        return;
+    }
+
+    if (log.status === "missed") {
+        alert(
+            "Deze registratie staat als gemist. " +
+            "Controleer de registratie voordat je die wijzigt."
+        );
+        return;
+    }
+
+    if (
+        log.status !== "planned" &&
+        log.status !== "postponed"
+    ) {
+        alert("Deze registratie kan niet worden bevestigd.");
         return;
     }
 
     const isRemsima =
-        String(log.scheduleId) ===
-        "1798057465986";
+        String(log.scheduleId) === "1798057465986";
 
-    let injectionSite = null;
+    let confirmedSite = null;
+
+    // =====================================
+    // REMSIMA: INJECTIEPLAATS BEVESTIGEN
+    // =====================================
 
     if (isRemsima) {
 
+        const previous = logs
+            .filter(item =>
+                String(item.scheduleId) ===
+                    "1798057465986" &&
+                item.status === "taken" &&
+                (
+                    item.injectionSite === "Linker bovenbeen" ||
+                    item.injectionSite === "Rechter bovenbeen"
+                )
+            )
+            .sort((a, b) => {
+
+                const dateA =
+                    a.actualDate ||
+                    a.date ||
+                    a.plannedDate ||
+                    "";
+
+                const dateB =
+                    b.actualDate ||
+                    b.date ||
+                    b.plannedDate ||
+                    "";
+
+                return dateB.localeCompare(dateA);
+            })[0];
+
         const previousSite =
-            log.injectionSite || "";
+            previous?.injectionSite || null;
+
+        const suggestedSite =
+            InjectionRotationEngine.getNext(
+                previousSite
+            );
 
         const answer = prompt(
 
+            "💉 REMSIMA - INJECTIEPLAATS\n\n" +
+
             "Waar heb je de inspuiting werkelijk gegeven?\n\n" +
+
             "1 = Linker bovenbeen\n" +
             "2 = Rechter bovenbeen\n\n" +
-            "Voorgestelde plaats: " +
-            (previousSite || "onbekend"),
 
-            previousSite === "Linker bovenbeen"
+            "Voorgestelde plaats: " +
+            (suggestedSite || "Niet bekend") +
+
+            "\n\nVul 1 of 2 in.",
+
+            suggestedSite === "Linker bovenbeen"
                 ? "1"
-                : previousSite === "Rechter bovenbeen"
+                : suggestedSite === "Rechter bovenbeen"
                 ? "2"
                 : ""
 
         );
 
+        // Annuleren betekent niets wijzigen.
         if (answer === null) {
             return;
         }
 
-        if (answer.trim() === "1") {
+        const choice = answer.trim();
 
-            injectionSite = "Linker bovenbeen";
+        if (choice === "1") {
 
-        } else if (answer.trim() === "2") {
+            confirmedSite = "Linker bovenbeen";
 
-            injectionSite = "Rechter bovenbeen";
+        } else if (choice === "2") {
+
+            confirmedSite = "Rechter bovenbeen";
 
         } else {
 
             alert(
-                "Ongeldige keuze. " +
-                "De registratie is niet aangepast."
+                "Ongeldige injectieplaats.\n" +
+                "Er is niets opgeslagen."
             );
 
             return;
@@ -26998,9 +27070,12 @@ async function markMedicationTaken(id) {
         const confirmed = confirm(
 
             "Bevestig de uitgevoerde inspuiting:\n\n" +
-            log.medication + "\n" +
-            "Injectieplaats: " + injectionSite
 
+            "Medicatie: " + log.medication + "\n" +
+
+            "Injectieplaats: " + confirmedSite + "\n\n" +
+
+            "Klopt dit?"
         );
 
         if (!confirmed) {
@@ -27008,19 +27083,48 @@ async function markMedicationTaken(id) {
         }
     }
 
-    // Bewaar de oorspronkelijke registratie
-    // voor het geval de opslag mislukt.
+    // =====================================
+    // OUDE WAARDEN BEWAREN
+    // =====================================
 
     const original = {
+
         status: log.status,
+
         actualTime: log.actualTime,
+
+        actualDate: log.actualDate,
+
         injectionSite: log.injectionSite
+
     };
+
+    // =====================================
+    // REGISTRATIE BIJWERKEN
+    // =====================================
+
+    const now = new Date();
+
+    const actualDate = [
+
+        now.getFullYear(),
+
+        String(
+            now.getMonth() + 1
+        ).padStart(2, "0"),
+
+        String(
+            now.getDate()
+        ).padStart(2, "0")
+
+    ].join("-");
 
     log.status = "taken";
 
+    log.actualDate = actualDate;
+
     log.actualTime =
-        new Date().toLocaleTimeString(
+        now.toLocaleTimeString(
             "nl-BE",
             {
                 hour: "2-digit",
@@ -27029,29 +27133,42 @@ async function markMedicationTaken(id) {
         );
 
     if (isRemsima) {
-        log.injectionSite = injectionSite;
+        log.injectionSite = confirmedSite;
     }
+
+    // =====================================
+    // OPSLAAN
+    // =====================================
 
     try {
 
         await DatabaseService.save();
 
+        console.log(
+            "✅ Medicatie bevestigd:",
+            log.medication
+        );
+
         renderTodayMedication();
 
     } catch (error) {
 
+        // Vorige waarden herstellen.
         log.status = original.status;
+
         log.actualTime = original.actualTime;
+
+        log.actualDate = original.actualDate;
+
         log.injectionSite = original.injectionSite;
 
         console.error(
-            "Opslaan medicatieregistratie mislukt:",
+            "Medicatie opslaan mislukt:",
             error
         );
 
         alert(
-            "De registratie kon niet worden opgeslagen. " +
-            "Controleer de databaseverbinding."
+            "De registratie kon niet worden opgeslagen."
         );
     }
 }

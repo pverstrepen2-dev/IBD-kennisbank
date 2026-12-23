@@ -58918,8 +58918,7 @@ generateMedicationTasks() {
     HealthService.ensureStructure();
 
     const health =
-        DatabaseService.cache
-        ?.healthData || {};
+        DatabaseService.cache?.healthData || {};
 
     const schedules =
         health.medicationSchedules || [];
@@ -58927,93 +58926,151 @@ generateMedicationTasks() {
     const logs =
         health.medicationLogs || [];
 
+    const now = new Date();
+
+    // Lokale kalenderdatum, zonder UTC-verschuiving.
     const today =
-        new Date()
-        .toISOString()
-        .split("T")[0];
+        [
+            now.getFullYear(),
+            String(now.getMonth() + 1).padStart(2, "0"),
+            String(now.getDate()).padStart(2, "0")
+        ].join("-");
+
+    const weekday = now.getDay();
 
     schedules.forEach(schedule => {
 
-        if(!schedule.active){
+        if (!schedule.active) {
             return;
         }
 
+        const weekly =
+            schedule.repeat === "weekly";
+
+        // Wekelijkse medicatie alleen
+        // op de ingestelde weekdag.
+        if (weekly) {
+
+            const scheduledDay =
+                Number(schedule.weekday);
+
+            if (
+                !Number.isInteger(scheduledDay) ||
+                scheduledDay < 0 ||
+                scheduledDay > 6 ||
+                scheduledDay !== weekday
+            ) {
+                return;
+            }
+        }
+
         let times =
-    (schedule.times || []).filter(Boolean);
+            Array.isArray(schedule.times)
+                ? schedule.times.filter(Boolean)
+                : [];
 
-const dosesPerDay =
-    Number(
-        schedule.frequency || 1
-    );
+        // Wekelijkse inspuiting: één tijdstip.
+        // Dagelijkse medicatie behoudt
+        // de bestaande frequentielogica.
+        if (weekly) {
 
-times =
-    times.slice(
-        0,
-        dosesPerDay
-    );
+            times = times.slice(0, 1);
+
+        } else {
+
+            const dosesPerDay =
+                Math.max(
+                    0,
+                    Number(schedule.frequency || 1)
+                );
+
+            times = times.slice(
+                0,
+                dosesPerDay
+            );
+        }
 
         times.forEach(time => {
 
             const exists =
                 logs.some(log =>
-
-                    log.scheduleId ===
-                    schedule.id
-
-                    &&
-
-                    log.date ===
-                    today
-
-                    &&
-
-                    log.time ===
-                    time
+                    log.scheduleId === schedule.id &&
+                    log.date === today &&
+                    (
+                        weekly ||
+                        log.time === time
+                    )
                 );
 
-            if(exists){
+            if (exists) {
                 return;
             }
 
-            logs.push({
+            const task = {
 
-                id :
-                    Date.now()
-                    +
+                id:
+                    Date.now() +
                     Math.random(),
 
-                scheduleId :
+                scheduleId:
                     schedule.id,
 
-                medication :
+                medication:
                     schedule.medication,
 
-                dose :
+                dose:
                     schedule.dose,
 
-                date :
+                date:
                     today,
 
                 time,
 
-                status :
+                status:
                     "planned",
 
-                created :
-                    new Date()
-                    .toISOString()
+                repeat:
+                    weekly ? "weekly" : "daily",
 
-            });
+                created:
+                    new Date().toISOString()
+            };
+
+            // Alleen bij de ingestelde
+            // injectierotatie.
+            if (
+                weekly &&
+                schedule.injectionSiteRotation === true
+            ) {
+
+                const previous =
+                    logs
+                        .filter(log =>
+                            log.scheduleId === schedule.id &&
+                            log.status === "taken" &&
+                            log.injectionSite
+                        )
+                        .sort((a, b) =>
+                            String(b.date).localeCompare(
+                                String(a.date)
+                            )
+                        )[0];
+
+                task.injectionSite =
+                    InjectionRotationEngine.getNext(
+                        previous?.injectionSite || null
+                    );
+            }
+
+            logs.push(task);
 
         });
 
     });
 
     return logs.filter(
-        x =>
-            x.date === today
+        task => task.date === today
     );
-
 },
 
 getPendingMedicationReminders() {
@@ -60984,26 +61041,24 @@ const INJECTION_SITES = [
 
 const InjectionRotationEngine = {
 
-    getNext(lastSite){
+    getNext(lastSite) {
 
-        const index =
-            INJECTION_SITES.indexOf(
-                lastSite
-            );
+    const LEFT =
+        "Linker bovenbeen";
 
-        if(index < 0)
-        {
-            return INJECTION_SITES[0];
-        }
+    const RIGHT =
+        "Rechter bovenbeen";
 
-        return INJECTION_SITES[
-            (
-                index + 1
-            )
-            %
-            INJECTION_SITES.length
-        ];
+    if (lastSite === RIGHT) {
+        return LEFT;
     }
+
+    if (lastSite === LEFT) {
+        return RIGHT;
+    }
+
+    return null;
+}
 
 };
 

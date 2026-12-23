@@ -16937,11 +16937,243 @@ function drawPowerChart()
     });
 }
 
+// ============================================
+// STOELGANGANALYSE
+// Kalenderweek, kalendermaand en kwartaal
+// Alleen-lezen berekeningen
+// ============================================
+
+function calculateStoolCalendarPeriods(referenceDate = new Date()) {
+
+    const entries =
+        DatabaseService.cache
+        ?.healthData
+        ?.stoolEntries || [];
+
+    const now = new Date(referenceDate);
+
+    if (Number.isNaN(now.getTime())) {
+        throw new Error("Ongeldige referentiedatum.");
+    }
+
+    // Lokale kalenderdatum YYYY-MM-DD.
+    const dateKey = date => [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, "0"),
+        String(date.getDate()).padStart(2, "0")
+    ].join("-");
+
+    const today = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate()
+    );
+
+    // Laatste 7 kalenderdagen inclusief vandaag.
+    const weekStart = new Date(today);
+    weekStart.setDate(today.getDate() - 6);
+
+    // Huidige kalendermaand.
+    const monthStart = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        1
+    );
+
+    // Huidig kalenderkwartaal.
+    const quarterMonth =
+        Math.floor(today.getMonth() / 3) * 3;
+
+    const quarterStart = new Date(
+        today.getFullYear(),
+        quarterMonth,
+        1
+    );
+
+    // Zet een datum om naar een lokale kalenderdag.
+    const parseEntryDate = value => {
+
+        if (typeof value !== "string") {
+            return null;
+        }
+
+        const match = value.match(
+            /^(\d{4})-(\d{2})-(\d{2})(?:$|T|\s)/
+        );
+
+        if (!match) {
+            return null;
+        }
+
+        const year = Number(match[1]);
+        const month = Number(match[2]);
+        const day = Number(match[3]);
+
+        const result = new Date(
+            year,
+            month - 1,
+            day
+        );
+
+        // Ongeldige datums uitsluiten.
+        if (
+            result.getFullYear() !== year ||
+            result.getMonth() !== month - 1 ||
+            result.getDate() !== day
+        ) {
+            return null;
+        }
+
+        return result;
+    };
+
+    // Eén berekening voor elke periode.
+    const calculatePeriod = (start, end) => {
+
+        const daily = new Map();
+
+        let registrations = 0;
+        let invalidCounts = 0;
+
+        entries.forEach(entry => {
+
+            const date = parseEntryDate(entry.date);
+
+            if (
+                !date ||
+                date < start ||
+                date > end
+            ) {
+                return;
+            }
+
+            const count = Number(entry.count);
+
+            // Alleen geldige, niet-negatieve aantallen.
+            if (
+                entry.count === null ||
+                entry.count === undefined ||
+                entry.count === "" ||
+                !Number.isFinite(count) ||
+                count < 0
+            ) {
+                invalidCounts++;
+                return;
+            }
+
+            const key = dateKey(date);
+
+            daily.set(
+                key,
+                (daily.get(key) || 0) + count
+            );
+
+            registrations++;
+        });
+
+        const total =
+            [...daily.values()].reduce(
+                (sum, value) => sum + value,
+                0
+            );
+
+        const registeredDays = daily.size;
+
+        // Aantal kalenderdagen, inclusief begin en einde.
+        const startUTC = Date.UTC(
+            start.getFullYear(),
+            start.getMonth(),
+            start.getDate()
+        );
+
+        const endUTC = Date.UTC(
+            end.getFullYear(),
+            end.getMonth(),
+            end.getDate()
+        );
+
+        const calendarDays =
+            Math.round(
+                (endUTC - startUTC) / 86400000
+            ) + 1;
+
+        const missingDays =
+            calendarDays - registeredDays;
+
+        const average =
+            registeredDays > 0
+                ? total / registeredDays
+                : null;
+
+        const coverage =
+            calendarDays > 0
+                ? registeredDays / calendarDays * 100
+                : 0;
+
+        return {
+
+            startDate: dateKey(start),
+            endDate: dateKey(end),
+
+            total,
+
+            registrations,
+
+            registeredDays,
+
+            missingDays,
+
+            calendarDays,
+
+            averagePerRegisteredDay:
+                average === null
+                    ? null
+                    : Number(average.toFixed(2)),
+
+            registrationCoverage:
+                Number(coverage.toFixed(1)),
+
+            invalidCounts,
+
+            dailyCounts:
+                [...daily.entries()]
+                    .sort((a, b) =>
+                        a[0].localeCompare(b[0])
+                    )
+                    .map(([date, count]) => ({
+                        date,
+                        count
+                    }))
+        };
+    };
+
+    return {
+
+        week:
+            calculatePeriod(weekStart, today),
+
+        month:
+            calculatePeriod(monthStart, today),
+
+        quarter:
+            calculatePeriod(quarterStart, today),
+
+        quarterNumber:
+            Math.floor(today.getMonth() / 3) + 1,
+
+        generated:
+            now.toISOString()
+    };
+}
+
 function renderMedicalSummary()
 {
     const report =
         HealthAIEngine
         .buildMedicalSummary();
+        
+    const stoolPeriods =
+    calculateStoolCalendarPeriods();    
 
     document.getElementById(
         "ccvContent"
@@ -17009,6 +17241,159 @@ function renderMedicalSummary()
     </div>
 
     <br>
+<div class="card">
+
+    <h3>
+        🚽 Stoelganganalyse
+    </h3>
+
+    <p>
+        Kalenderperioden tot en met vandaag.
+        Dagen zonder registratie worden
+        niet als nul beschouwd.
+    </p>
+
+    <div style="overflow-x:auto;">
+
+        <table style="
+            width:100%;
+            border-collapse:collapse;
+            font-size:13px;
+            text-align:center;
+        ">
+
+            <thead>
+                <tr style="background:#eff6ff;">
+
+                    <th style="padding:10px;">
+                        Indicator
+                    </th>
+
+                    <th style="padding:10px;">
+                        7 dagen
+                    </th>
+
+                    <th style="padding:10px;">
+                        Maand
+                    </th>
+
+                    <th style="padding:10px;">
+                        Kwartaal
+                    </th>
+
+                </tr>
+            </thead>
+
+            <tbody>
+
+                <tr>
+                    <td>Totaal</td>
+
+                    <td>
+                        ${stoolPeriods.week.total}
+                    </td>
+
+                    <td>
+                        ${stoolPeriods.month.total}
+                    </td>
+
+                    <td>
+                        ${stoolPeriods.quarter.total}
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>Geregistreerde dagen</td>
+
+                    <td>
+                        ${stoolPeriods.week.registeredDays}
+                    </td>
+
+                    <td>
+                        ${stoolPeriods.month.registeredDays}
+                    </td>
+
+                    <td>
+                        ${stoolPeriods.quarter.registeredDays}
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>Ontbrekende dagen</td>
+
+                    <td>
+                        ${stoolPeriods.week.missingDays}
+                    </td>
+
+                    <td>
+                        ${stoolPeriods.month.missingDays}
+                    </td>
+
+                    <td>
+                        ${stoolPeriods.quarter.missingDays}
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>Gemiddelde per geregistreerde dag</td>
+
+                    <td>
+                        ${
+                            stoolPeriods.week.averagePerRegisteredDay
+                            ?? "Onbekend"
+                        }
+                    </td>
+
+                    <td>
+                        ${
+                            stoolPeriods.month.averagePerRegisteredDay
+                            ?? "Onbekend"
+                        }
+                    </td>
+
+                    <td>
+                        ${
+                            stoolPeriods.quarter.averagePerRegisteredDay
+                            ?? "Onbekend"
+                        }
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>Registratiegraad</td>
+
+                    <td>
+                        ${stoolPeriods.week.registrationCoverage}%
+                    </td>
+
+                    <td>
+                        ${stoolPeriods.month.registrationCoverage}%
+                    </td>
+
+                    <td>
+                        ${stoolPeriods.quarter.registrationCoverage}%
+                    </td>
+                </tr>
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <p style="
+        margin-top:12px;
+        font-size:12px;
+        color:#64748b;
+    ">
+        Gemiddelden zijn berekend op basis van
+        geregistreerde dagen, niet op basis
+        van alle kalenderdagen.
+    </p>
+
+</div>
+
+<br>
 
     <div class="card">
 

@@ -3215,6 +3215,47 @@ const fieldChanges = {};
             `;
         };
 
+        const renderFieldChanges = () => {
+
+    if (
+        !result.modified.length ||
+        !result.fieldChanges
+    ) {
+        return "";
+    }
+
+    return result.modified.map(id => {
+
+        const changes =
+            result.fieldChanges[id] || [];
+
+        if (!changes.length) {
+            return "";
+        }
+
+        return `
+            <details style="margin-top:10px;">
+                <summary>
+                    Veldwijzigingen voor registratie
+                    ${escape(id)}
+                </summary>
+
+                <ul>
+                    ${changes.map(change => `
+                        <li>
+                            <strong>
+                                ${escape(change.field)}
+                            </strong>
+                            gewijzigd
+                        </li>
+                    `).join("")}
+                </ul>
+            </details>
+        `;
+
+    }).join("");
+};
+
         if (
             !result.added.length &&
             !result.removed.length &&

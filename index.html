@@ -27269,6 +27269,220 @@ async function markMedicationPostponed(id) {
     }
 }
 
+async function restoreRemsimaSchedule({
+    dryRun = true,
+    backupConfirmed = false
+} = {}) {
+
+    const REMSIMA_ID = 1798057465986;
+
+    const health =
+        DatabaseService.cache?.healthData;
+
+    if (!health) {
+        throw new Error(
+            "Gezondheidsdatabase niet geladen."
+        );
+    }
+
+    const schedules =
+        health.medicationSchedules;
+
+    if (!Array.isArray(schedules)) {
+        throw new Error(
+            "medicationSchedules ontbreekt of is ongeldig."
+        );
+    }
+
+    // Controleer of het ID al gebruikt wordt.
+    const existingId = schedules.find(
+        item =>
+            String(item.id) === String(REMSIMA_ID)
+    );
+
+    if (existingId) {
+
+        console.warn(
+            "Schema-ID bestaat al. Geen wijziging uitgevoerd.",
+            existingId
+        );
+
+        return {
+            status: "already_exists",
+            saved: false
+        };
+    }
+
+    // Controleer ook op een ander Remsima-schema.
+    const existingRemsima = schedules.find(
+        item =>
+            /remsima/i.test(
+                String(
+                    item.medication ||
+                    item.name ||
+                    ""
+                )
+            )
+    );
+
+    if (existingRemsima) {
+
+        console.warn(
+            "Er bestaat al een Remsima-schema.",
+            existingRemsima
+        );
+
+        return {
+            status: "duplicate_detected",
+            saved: false
+        };
+    }
+
+    // Controleer de bestaande medische registratie.
+    const medicalRecords =
+        health.medication || [];
+
+    const matchingMedication =
+        medicalRecords.filter(item =>
+            /remsima/i.test(
+                String(item.name || "")
+            ) &&
+            item.active === true
+        );
+
+    const correctDose =
+        matchingMedication.some(item =>
+            /^120\s*mg$/i.test(
+                String(item.dose || "").trim()
+            )
+        );
+
+    if (!correctDose) {
+        throw new Error(
+            "Geen actieve Remsima-registratie " +
+            "met dosering 120 mg gevonden."
+        );
+    }
+
+    // Het oorspronkelijke schema herstellen.
+    const restoredSchedule = {
+
+        id: REMSIMA_ID,
+
+        medication: "Remsima inj_120mg",
+
+        dose: "120 mg",
+
+        active: true,
+
+        frequency: 1,
+
+        times: ["20:00"],
+
+        repeat: "weekly",
+
+        weekday: 3,
+
+        injectionSiteRotation: true
+    };
+
+    // Eerst alleen een voorbeeld tonen.
+    if (dryRun) {
+
+        console.log(
+            "CONTROLEMODUS: er wordt niets opgeslagen."
+        );
+
+        console.table(restoredSchedule);
+
+        return {
+            status: "ready",
+            saved: false,
+            schedule: restoredSchedule
+        };
+    }
+
+    // Geen opslag zonder expliciete back-upbevestiging.
+    if (!backupConfirmed) {
+        throw new Error(
+            "Maak en controleer eerst een " +
+            "herstelbare databaseback-up."
+        );
+    }
+
+    const confirmed = window.confirm(
+        "Remsima-schema herstellen?\n\n" +
+        "Woensdag om 20:00\n" +
+        "Dosering: 120 mg\n\n" +
+        "De bestaande medicatiehistoriek " +
+        "blijft behouden."
+    );
+
+    if (!confirmed) {
+
+        return {
+            status: "cancelled",
+            saved: false
+        };
+    }
+
+    // Bewaar de oorspronkelijke array.
+    const originalSchedules = schedules.slice();
+
+    try {
+
+        schedules.push(restoredSchedule);
+
+        await DatabaseService.save();
+
+        // Controleer het resultaat in de cache.
+        const savedSchedules =
+            DatabaseService.cache
+            ?.healthData
+            ?.medicationSchedules || [];
+
+        const matches = savedSchedules.filter(
+            item =>
+                String(item.id) ===
+                String(REMSIMA_ID)
+        );
+
+        if (matches.length !== 1) {
+            throw new Error(
+                "Hersteld schema niet eenduidig " +
+                "teruggevonden in de cache."
+            );
+        }
+
+        console.log(
+            "Remsima-schema opgeslagen.",
+            matches[0]
+        );
+
+        return {
+            status: "saved",
+            saved: true,
+            schedule: matches[0]
+        };
+
+    } catch (error) {
+
+        // Herstel de oorspronkelijke array in geheugen.
+        schedules.splice(
+            0,
+            schedules.length,
+            ...originalSchedules
+        );
+
+        console.error(
+            "Herstel Remsima-schema mislukt:",
+            error
+        );
+
+        throw error;
+    }
+}
+
 /* =====================================================
    HEALTH TIMELINE ENGINE
    ===================================================== */

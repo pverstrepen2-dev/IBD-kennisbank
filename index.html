@@ -17476,12 +17476,259 @@ function calculateStoolCalendarPeriods(referenceDate = new Date()) {
     };
 }
 
+// ============================================
+// MEDICATIE - THERAPIETROUW PER PERIODE
+// Alleen-lezen analyse
+// ============================================
+
+function calculateMedicationAdherencePeriods() {
+
+    const logs =
+        DatabaseService.cache
+        ?.healthData
+        ?.medicationLogs || [];
+
+    const now = new Date();
+
+    const today = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate()
+    );
+
+    const parseDate = value => {
+
+        if (typeof value !== "string") {
+            return null;
+        }
+
+        const match = value.match(
+            /^(\d{4})-(\d{2})-(\d{2})(?:$|T|\s)/
+        );
+
+        if (!match) {
+            return null;
+        }
+
+        const year = Number(match[1]);
+        const month = Number(match[2]);
+        const day = Number(match[3]);
+
+        const result = new Date(
+            year,
+            month - 1,
+            day
+        );
+
+        if (
+            result.getFullYear() !== year ||
+            result.getMonth() !== month - 1 ||
+            result.getDate() !== day
+        ) {
+            return null;
+        }
+
+        return result;
+    };
+
+    const calculate = days => {
+
+        const start = new Date(today);
+
+        start.setDate(
+            start.getDate() - (days - 1)
+        );
+
+        const selected = logs.filter(log => {
+
+            const date = parseDate(
+                log.date || log.plannedDate
+            );
+
+            return (
+                date !== null &&
+                date >= start &&
+                date <= today
+            );
+        });
+
+        const taken = selected.filter(
+            log => log.status === "taken"
+        ).length;
+
+        const missed = selected.filter(
+            log => log.status === "missed"
+        ).length;
+
+        const planned = selected.filter(
+            log => log.status === "planned"
+        ).length;
+
+        const postponed = selected.filter(
+            log => log.status === "postponed"
+        ).length;
+
+        const completed =
+            taken + missed;
+
+        const percentage =
+            completed > 0
+                ? Number(
+                    (
+                        taken / completed * 100
+                    ).toFixed(1)
+                )
+                : null;
+
+        return {
+
+            periodDays: days,
+
+            taken,
+
+            missed,
+
+            planned,
+
+            postponed,
+
+            completed,
+
+            percentage,
+
+            total:
+                taken +
+                missed +
+                planned +
+                postponed
+
+        };
+    };
+
+    return {
+
+        sevenDays: calculate(7),
+
+        thirtyDays: calculate(30),
+
+        ninetyDays: calculate(90)
+
+    };
+}
+
+// ============================================
+// MEDICATIE - BESCHRIJVENDE OBSERVATIES
+// Geen effectiviteitsscores
+// ============================================
+
+function buildMedicationObservationOverview() {
+
+    const health =
+        DatabaseService.cache?.healthData || {};
+
+    const effects =
+        HealthAIEngine.analyzeMedicationEffects();
+
+    const analyses =
+        Array.isArray(effects)
+            ? effects
+            : [];
+
+    const medication =
+        Array.isArray(health.medication)
+            ? health.medication
+            : [];
+
+    const observations = analyses.map(item => {
+
+        const positive =
+            Array.isArray(item.positive)
+                ? item.positive
+                : [];
+
+        const negative =
+            Array.isArray(item.negative)
+                ? item.negative
+                : [];
+
+        const comparisons =
+            Array.isArray(item.comparisons)
+                ? item.comparisons
+                : [];
+
+        return {
+
+            medication:
+                item.medication || "Onbekend",
+
+            positiveCount:
+                positive.length,
+
+            negativeCount:
+                negative.length,
+
+            comparisonCount:
+                comparisons.length,
+
+            positiveFactors:
+                positive
+                    .map(x => x?.factor)
+                    .filter(Boolean),
+
+            negativeFactors:
+                negative
+                    .map(x => x?.factor)
+                    .filter(Boolean),
+
+            analysisType:
+                "descriptive"
+
+        };
+
+    });
+
+    const activeMedication = medication
+        .filter(item => item.active === true)
+        .map(item => item.name || item.medication)
+        .filter(Boolean);
+
+    const hasAnalysis = name =>
+        observations.some(item =>
+            String(item.medication)
+                .toLowerCase() ===
+            String(name).toLowerCase()
+        );
+
+    const withoutAnalysis =
+        [...new Set(activeMedication)]
+            .filter(name => !hasAnalysis(name));
+
+    return {
+
+        observations,
+
+        withoutAnalysis,
+
+        disclaimer:
+            "Deze resultaten beschrijven " +
+            "geregistreerde veranderingen. " +
+            "Ze bewijzen geen medicatie-effect."
+
+    };
+}
+
 function renderMedicalSummary()
 {
     const report =
         HealthAIEngine
         .buildMedicalSummary();
         
+    const adherencePeriods =
+    calculateMedicationAdherencePeriods();
+
+const medicationObservations =
+    buildMedicationObservationOverview();
+
     const stoolPeriods =
     calculateStoolCalendarPeriods();    
 
@@ -17707,32 +17954,76 @@ function renderMedicalSummary()
 
     <div class="card">
 
-        <h3>
-            📈 Therapietrouw
-        </h3>
+    <h3>
+        📈 Therapietrouw per periode
+    </h3>
 
-        <br>
+    <p>
+        Uitvoeringspercentage over
+        afgehandelde medicatieregistraties.
+    </p>
 
-        7 dagen:
-        <b>
-        ${report.overview.adherence?.sevenDays || 0}%
-        </b>
+    ${
+        [
+            ["7 dagen", adherencePeriods.sevenDays],
+            ["30 dagen", adherencePeriods.thirtyDays],
+            ["90 dagen", adherencePeriods.ninetyDays]
+        ]
+        .map(([label, data]) => `
 
-        <br><br>
+            <div style="
+                padding:12px;
+                margin-bottom:12px;
+                background:#f8fafc;
+                border-radius:8px;
+            ">
 
-        30 dagen:
-        <b>
-        ${report.overview.adherence?.thirtyDays || 0}%
-        </b>
+                <strong>${label}</strong>
 
-        <br><br>
+                <p>
+                    ✅ Uitgevoerd: ${data.taken}
+                </p>
 
-        90 dagen:
-        <b>
-        ${report.overview.adherence?.ninetyDays || 0}%
-        </b>
+                <p>
+                    ❌ Gemist: ${data.missed}
+                </p>
 
-    </div>
+                <p>
+                    ⚪ Gepland: ${data.planned}
+                </p>
+
+                <p>
+                    ⏳ Uitgesteld: ${data.postponed}
+                </p>
+
+                <p>
+                    <strong>
+                        Uitvoering:
+                        ${
+                            data.percentage === null
+                                ? "Niet beschikbaar"
+                                : data.percentage + "%"
+                        }
+                    </strong>
+                </p>
+
+            </div>
+
+        `)
+        .join("")
+    }
+
+    <p style="
+        font-size:12px;
+        color:#64748b;
+    ">
+        Alleen afgehandelde registraties
+        worden gebruikt voor het percentage.
+        Dit is geen volledige beoordeling
+        van medische therapietrouw.
+    </p>
+
+</div>
 
     <br>
 
@@ -17779,46 +18070,116 @@ function renderMedicalSummary()
 
     <div class="card">
 
-        <h3>
-            🔥 Beste IBD-impact
-        </h3>
+    <h3>
+        🔥 IBD-gerelateerde medicatieobservaties
+    </h3>
 
-        <br>
+    ${
+        medicationObservations.observations.length
 
-        ${
-            report.medication
-            ?.strongestIBDImpact
+        ?
 
-            ?
+        medicationObservations.observations
+            .map(item => {
 
-            `
+                const factors = [
+                    ...item.positiveFactors,
+                    ...item.negativeFactors
+                ];
 
-            💊
-            ${report.medication.strongestIBDImpact.medication}
+                const escape = value =>
+                    String(value ?? "")
+                        .replace(/&/g, "&amp;")
+                        .replace(/</g, "&lt;")
+                        .replace(/>/g, "&gt;")
+                        .replace(/"/g, "&quot;")
+                        .replace(/'/g, "&#39;");
 
-            <br><br>
+                return `
 
-            Positieve score:
-            ${report.medication.strongestIBDImpact.positiveScore}
+                    <div style="
+                        padding:12px;
+                        margin-bottom:12px;
+                        border-bottom:1px solid #e2e8f0;
+                    ">
 
-            <br><br>
+                        <strong>
+                            💊 ${escape(item.medication)}
+                        </strong>
 
-            ${
-                report.medication
-                .strongestIBDImpact
-                .factors
-                .join("<br>")
-            }
+                        <p>
+                            ${
+                                factors.length
+                                    ? factors
+                                        .map(factor =>
+                                            "• " + escape(factor)
+                                        )
+                                        .join("<br>")
+                                    : "Geen afzonderlijke factoren gevonden."
+                            }
+                        </p>
 
-            `
+                    </div>
 
-            :
+                `;
 
-            "Nog onvoldoende gegevens"
+            })
+            .join("")
 
-        }
+        :
 
-    </div>
+        "Nog geen IBD-gerelateerde observaties."
+    }
+
+    ${
+        medicationObservations.withoutAnalysis.length
+
+        ?
+
+        `
+            <div style="
+                background:#fff7ed;
+                padding:12px;
+                border-radius:8px;
+                margin-top:12px;
+            ">
+
+                <strong>
+                    ⚠ Nog geen afzonderlijke analyse
+                </strong>
+
+                <p>
+                    ${
+                        medicationObservations.withoutAnalysis
+                            .map(name =>
+                                String(name)
+                                    .replace(/&/g, "&amp;")
+                                    .replace(/</g, "&lt;")
+                                    .replace(/>/g, "&gt;")
+                            )
+                            .join("<br>")
+                    }
+                </p>
+
+            </div>
+        `
+
+        :
+
+        ""
+    }
+
+    <p style="
+        font-size:12px;
+        color:#64748b;
+    ">
+        De weergegeven factoren zijn
+        beschrijvende observaties.
+        Er wordt geen oorzakelijk
+        medicatie-effect vastgesteld.
+    </p>
+
+</div>
 
     <br>
 

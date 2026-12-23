@@ -59799,23 +59799,63 @@ analyzeMedicationIBDImpact(){
     const effects =
         this.analyzeMedicationEffects();
 
-    return effects.map(effect => ({
+    if(!Array.isArray(effects)){
+        return [];
+    }
 
-        medication :
-            effect.medication,
+    return effects.map(effect => {
 
-        positiveScore :
-            effect.positive.length * 25,
+        const positive =
+            Array.isArray(effect.positive)
+                ? effect.positive
+                : [];
 
-        factors :
-            effect.positive.map(
-                x => x.factor
-            )
+        const negative =
+            Array.isArray(effect.negative)
+                ? effect.negative
+                : [];
 
-    }));
+        return {
 
-}
-,
+            medication:
+                effect.medication || "Onbekend",
+
+            // Compatibiliteit met bestaande schermen.
+            factors:
+                positive
+                    .map(item => item?.factor)
+                    .filter(Boolean),
+
+            // Beschrijvende observaties.
+            positiveObservations:
+                positive.length,
+
+            negativeObservations:
+                negative.length,
+
+            sampleSize:
+                Number.isFinite(
+                    Number(effect.sampleSize)
+                )
+                    ? Number(effect.sampleSize)
+                    : 0,
+
+            // Geen medische effectiviteitsscore.
+            positiveScore: null,
+
+            analysisType: "descriptive",
+
+            disclaimer:
+                "Deze analyse beschrijft " +
+                "geregistreerde veranderingen. " +
+                "Ze bewijst geen medicatie-effect."
+
+        };
+
+    });
+
+},
+
 buildMedicationReport(){
 
     const adherence =
@@ -59912,22 +59952,10 @@ buildMedicationReport(){
 
     });
 
-    const bestIBDImpact =
+    // PATCH B
+// Geen rangschikking op medische effectiviteit.
 
-        ibdImpact.length
-
-        ?
-
-        [...ibdImpact]
-        .sort(
-            (a,b) =>
-                b.positiveScore -
-                a.positiveScore
-        )[0]
-
-        :
-
-        null;
+const bestIBDImpact = null;
 
     let interactionRisk =
         "Laag";
@@ -60045,22 +60073,11 @@ buildMedicalSummary(){
 
         null;
 
-    const bestIBDImpact =
+    // PATCH C
+// Geen automatische selectie van
+// het geneesmiddel met de sterkste IBD-impact.
 
-        ibdImpact.length
-
-        ?
-
-        [...ibdImpact]
-        .sort(
-            (a,b) =>
-                b.positiveScore -
-                a.positiveScore
-        )[0]
-
-        :
-
-        null;
+const bestIBDImpact = null;
 
     const concerns =
         medicationEffects

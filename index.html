@@ -60056,22 +60056,16 @@ buildMedicalSummary(){
         (health.medicationSchedules || [])
         .filter(x => x.active);
 
-    const bestMedication =
+   // PATCH E1
+// Geen automatische rangschikking
+// op basis van overallScore.
+//
+// analyzeMedicationEffects() levert
+// beschrijvende observaties.
+// De score is geen medische
+// effectiviteitsmaat.
 
-        medicationEffects.length
-
-        ?
-
-        [...medicationEffects]
-        .sort(
-            (a,b) =>
-                b.overallScore -
-                a.overallScore
-        )[0]
-
-        :
-
-        null;
+const bestMedication = null;
 
     // PATCH C
 // Geen automatische selectie van
@@ -60181,15 +60175,20 @@ const bestIBDImpact = null;
 
         aiSummary : [
 
-            bestMedication
+            // PATCH E2
+// Beschrijvende rapportage zonder
+// rangschikking van geneesmiddelen.
 
-            ?
+medicationEffects.length > 0
 
-            `Mogelijke positieve associatie tussen ${bestMedication.medication} en gezondheidsverbetering (score ${bestMedication.overallScore}).`
+    ? "Er zijn geregistreerde gezondheidswaarden " +
+      "rond medicatiegebruik vergeleken. " +
+      "De resultaten zijn beschrijvend en " +
+      "bewijzen geen medicatie-effect."
 
-            :
-
-            "Nog onvoldoende gegevens voor medicatieanalyse.",
+    : "Er zijn momenteel onvoldoende " +
+      "geregistreerde gegevens voor " +
+      "een beschrijvende medicatieanalyse.",
 
             bestIBDImpact
 

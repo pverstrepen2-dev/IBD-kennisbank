@@ -28221,6 +28221,354 @@ function renderMedicationIBDImpact() {
     `;
 }
 
+// ============================================
+// REMSIMA - VEILIGE CORRECTIE VAN REGISTRATIES
+// ============================================
+
+async function correctRemsimaRegistration(
+    id,
+    correction,
+    options = {}
+) {
+
+    const dryRun = options.dryRun !== false;
+
+    const health =
+        DatabaseService.cache?.healthData;
+
+    if (!health) {
+        throw new Error(
+            "Gezondheidsdatabase niet beschikbaar."
+        );
+    }
+
+    const logs = health.medicationLogs;
+
+    if (!Array.isArray(logs)) {
+        throw new Error(
+            "Medicatielogs ontbreken."
+        );
+    }
+
+    // ----------------------------------------
+    // 1. REGISTRATIE OPZOEKEN
+    // ----------------------------------------
+
+    const matches = logs.filter(
+        item => String(item.id) === String(id)
+    );
+
+    if (matches.length !== 1) {
+        throw new Error(
+            "Registratie ontbreekt of ID is niet uniek."
+        );
+    }
+
+    const log = matches[0];
+
+    const isRemsima =
+        /remsima/i.test(
+            String(log.medication || "")
+        );
+
+    if (!isRemsima) {
+        throw new Error(
+            "Deze correctiefunctie is uitsluitend " +
+            "bedoeld voor Remsima."
+        );
+    }
+
+    // ----------------------------------------
+    // 2. INVOER CONTROLEREN
+    // ----------------------------------------
+
+    const allowedStatuses = [
+        "taken",
+        "missed",
+        "entry_error",
+        "unverified"
+    ];
+
+    if (
+        !correction ||
+        !allowedStatuses.includes(correction.status)
+    ) {
+        throw new Error(
+            "Ongeldige correctiestatus."
+        );
+    }
+
+    const reason =
+        String(correction.reason || "").trim();
+
+    if (reason.length < 5) {
+        throw new Error(
+            "Geef een duidelijke reden voor de correctie."
+        );
+    }
+
+    const validDate = value => {
+
+        if (
+            typeof value !== "string" ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(value)
+        ) {
+            return false;
+        }
+
+        const [year, month, day] =
+            value.split("-").map(Number);
+
+        const date =
+            new Date(year, month - 1, day);
+
+        return (
+            date.getFullYear() === year &&
+            date.getMonth() === month - 1 &&
+            date.getDate() === day
+        );
+    };
+
+    const validSites = [
+        "Linker bovenbeen",
+        "Rechter bovenbeen"
+    ];
+
+    let actualDate = null;
+    let injectionSite = null;
+
+    if (correction.status === "taken") {
+
+        actualDate = correction.actualDate;
+
+        injectionSite = correction.injectionSite;
+
+        if (!validDate(actualDate)) {
+            throw new Error(
+                "Een uitgevoerde inspuiting vereist " +
+                "een geldige werkelijke datum."
+            );
+        }
+
+        if (!validSites.includes(injectionSite)) {
+            throw new Error(
+                "Bevestig het werkelijk gebruikte bovenbeen."
+            );
+        }
+
+        const today = new Date();
+
+        const todayKey = [
+            today.getFullYear(),
+            String(today.getMonth() + 1).padStart(2, "0"),
+            String(today.getDate()).padStart(2, "0")
+        ].join("-");
+
+        if (actualDate > todayKey) {
+            throw new Error(
+                "De uitvoeringsdatum mag niet " +
+                "in de toekomst liggen."
+            );
+        }
+    }
+
+    // ----------------------------------------
+    // 3. OORSPRONKELIJKE WAARDEN BEWAREN
+    // ----------------------------------------
+
+    const original = structuredClone(log);
+
+    const history =
+        Array.isArray(log.correctionHistory)
+            ? structuredClone(log.correctionHistory)
+            : [];
+
+    const correctedAt =
+        new Date().toISOString();
+
+    const historyEntry = {
+
+        correctedAt,
+
+        reason,
+
+        previous: {
+            status: log.status ?? null,
+            date: log.date ?? null,
+            plannedDate: log.plannedDate ?? null,
+            actualDate: log.actualDate ?? null,
+            actualTime: log.actualTime ?? null,
+            takenAt: log.takenAt ?? null,
+            injectionSite: log.injectionSite ?? null
+        },
+
+        newStatus: correction.status,
+
+        newActualDate: actualDate,
+
+        newInjectionSite: injectionSite
+    };
+
+    // ----------------------------------------
+    // 4. NIEUWE REGISTRATIE VOORBEREIDEN
+    // ----------------------------------------
+
+    const updated = structuredClone(log);
+
+    updated.status = correction.status;
+
+    updated.correctionHistory = [
+        ...history,
+        historyEntry
+    ];
+
+    updated.lastCorrectedAt = correctedAt;
+
+    updated.correctionReason = reason;
+
+    // Oorspronkelijke planningsdatum behouden.
+    // date en plannedDate worden niet aangepast.
+
+    if (correction.status === "taken") {
+
+        updated.actualDate = actualDate;
+        updated.injectionSite = injectionSite;
+
+        // Oudere, mogelijk foutieve tijdstippen
+        // niet als bevestigde uitvoeringsgegevens bewaren.
+        updated.actualTime = null;
+        updated.takenAt = null;
+
+    } else {
+
+        // Geen bevestigde inspuiting.
+        updated.actualDate = null;
+        updated.actualTime = null;
+        updated.takenAt = null;
+        updated.injectionSite = null;
+    }
+
+    // ----------------------------------------
+    // 5. CONTROLEMODUS
+    // ----------------------------------------
+
+    if (dryRun) {
+
+        console.log(
+            "CONTROLEMODUS: niets gewijzigd."
+        );
+
+        console.table({
+            registratieId: id,
+            medicatie: log.medication,
+            oorspronkelijkeStatus: log.status,
+            nieuweStatus: updated.status,
+            geplandeDatum:
+                log.date || log.plannedDate,
+            werkelijkeDatum: updated.actualDate,
+            injectieplaats: updated.injectionSite,
+            reden: reason
+        });
+
+        return {
+            status: "ready",
+            saved: false,
+            original,
+            proposed: updated
+        };
+    }
+
+    // ----------------------------------------
+    // 6. EXPLICIETE BEVESTIGING
+    // ----------------------------------------
+
+    if (options.backupConfirmed !== true) {
+        throw new Error(
+            "Bevestig eerst een gecontroleerde " +
+            "databaseback-up."
+        );
+    }
+
+    const confirmed = window.confirm(
+
+        "REMSIMA-REGISTRATIE CORRIGEREN\n\n" +
+
+        "Geplande datum: " +
+        (log.date || log.plannedDate || "onbekend") +
+
+        "\nNieuwe status: " +
+        correction.status +
+
+        "\nWerkelijke datum: " +
+        (actualDate || "Niet uitgevoerd / onbekend") +
+
+        "\nInjectieplaats: " +
+        (injectionSite || "Geen") +
+
+        "\n\nReden: " + reason +
+
+        "\n\nCorrectie opslaan?"
+    );
+
+    if (!confirmed) {
+        return {
+            status: "cancelled",
+            saved: false
+        };
+    }
+
+    // ----------------------------------------
+    // 7. OPSLAAN MET FOUTAFHANDELING
+    // ----------------------------------------
+
+    // Controleer of het record intussen
+    // niet door een andere actie gewijzigd is.
+    if (JSON.stringify(log) !== JSON.stringify(original)) {
+        throw new Error(
+            "Registratie is intussen gewijzigd. " +
+            "Voer de controle opnieuw uit."
+        );
+    }
+
+    Object.keys(log).forEach(key => {
+        delete log[key];
+    });
+
+    Object.assign(log, updated);
+
+    try {
+
+        await DatabaseService.save();
+
+        console.log(
+            "Remsima-correctie opgeslagen.",
+            id
+        );
+
+        return {
+            status: "saved",
+            saved: true,
+            registration: structuredClone(log)
+        };
+
+    } catch (error) {
+
+        // Lokale waarden herstellen.
+        Object.keys(log).forEach(key => {
+            delete log[key];
+        });
+
+        Object.assign(log, original);
+
+        console.error(
+            "Remsima-correctie mislukt:",
+            error
+        );
+
+        throw error;
+    }
+}
+
 async function markMedicationTaken(id) {
 
     const health =

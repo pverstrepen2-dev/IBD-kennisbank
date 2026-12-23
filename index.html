@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="nl">
 
-<head>
+<head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -27412,6 +27412,15 @@ function renderMedicationDashboard()
         </button>
 
         <br><br>
+        <button type="button" class="action-btn" onclick="RemsimaSafety.openForm()">
+            💉 Remsima-registraties corrigeren
+        </button>
+        <br><br>
+        <button type="button" class="action-btn" onclick="renderRemsimaSafetyOverview()">
+            🛡️ Remsima: registraties en injectierotatie
+        </button>
+
+        <br><br>
 
         <button
         class="action-btn"
@@ -27824,40 +27833,40 @@ function renderTodayMedication() {
 
 function renderMedicationAdherence()
 {
-    const adherence =
-        HealthAIEngine
-        .calculateMedicationAdherence();
+    const report = RemsimaSafety.summary(30);
+    const c = report.counts;
+    document.getElementById("ccvContent").innerHTML = `
+        <div class="page-title">📈 Medicatieregistraties (30 dagen)</div>
+        <button class="action-btn" onclick="renderMedicationDashboard()">⬅ Terug</button>
+        <div class="card" style="margin-top:18px">
+            <h3>Geregistreerde statussen</h3>
+            <p>Uitgevoerd: ${c.taken} | Gemist: ${c.missed} | Gepland: ${c.planned}</p>
+            <p>Uitgesteld: ${c.postponed} | Foutieve invoer: ${c.entry_error} | Onbevestigd: ${c.unverified}</p>
+            <p>Verhouding uitgevoerd tegenover uitgevoerd + gemist:
+               <strong>${report.documentedCompletionPercent ?? 'onbekend'}${report.documentedCompletionPercent === null ? '' : '%'}</strong></p>
+            <p style="color:#92400e">${report.disclaimer}</p>
+        </div>`;
+}
 
-    document.getElementById(
-        "ccvContent"
-    ).innerHTML = `
-
-    <div class="page-title">
-        📈 Therapietrouw
-    </div>
-
-    <button
-    class="action-btn"
-    onclick="
-        renderMedicationDashboard()
-    ">
-        ⬅ Terug
-    </button>
-
-    <br><br>
-
-    <div class="card">
-
-        <h3>
-            Therapietrouw
-        </h3>
-
-        <b>
-            ${adherence.percentage}%
-        </b>
-
-    </div>
-    `;
+function renderRemsimaSafetyOverview()
+{
+    const rotation = RemsimaSafety.rotation();
+    const container = document.getElementById("ccvContent");
+    container.innerHTML = `
+        <div class="page-title">💉 Remsima: registratiecontrole</div>
+        <button class="action-btn" onclick="renderMedicationDashboard()">⬅ Terug</button>
+        <div class="card" style="margin-top:18px">
+            <h3>Bevestigde injectierotatie</h3>
+            <p id="remsimaLastConfirmed"></p>
+            <p id="remsimaSuggestedSite"></p>
+            <p>Alleen expliciet bevestigde injecties tellen mee. Historische registraties blijven bewaard.</p>
+            <button class="action-btn" onclick="RemsimaSafety.openForm()">✏️ Registratie corrigeren</button>
+        </div>`;
+    document.getElementById('remsimaLastConfirmed').textContent =
+        rotation.lastConfirmed ? `Laatste bevestiging: ${rotation.lastConfirmed.date}, ${rotation.lastConfirmed.site}` :
+        'Geen injectie met bevestigde datum en plaats gevonden.';
+    document.getElementById('remsimaSuggestedSite').textContent =
+        rotation.suggestedSite ? `Volgende rotatiesuggestie: ${rotation.suggestedSite}` : 'Geen veilige rotatiesuggestie beschikbaar.';
 }
 
 function renderMedicationEffects() {

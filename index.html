@@ -26255,8 +26255,26 @@ renderMedicationDashboard();
 
 function renderTodayMedication() {
 
-    const tasks =
-        HealthAIEngine.generateMedicationTasks();
+    // =====================================
+    // 1. MEDICATIETAKEN GENEREREN
+    // =====================================
+
+    HealthAIEngine.generateMedicationTasks();
+
+    const health =
+        DatabaseService.cache?.healthData || {};
+
+    const logs =
+        health.medicationLogs || [];
+
+    const now = new Date();
+
+    // Lokale datum, zonder UTC-verschuiving.
+    const today = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, "0"),
+        String(now.getDate()).padStart(2, "0")
+    ].join("-");
 
     const content =
         document.getElementById("ccvContent");
@@ -26264,6 +26282,10 @@ function renderTodayMedication() {
     if (!content) {
         return;
     }
+
+    // =====================================
+    // 2. VEILIGE TEKSTWEERGAVE
+    // =====================================
 
     const escapeHtml = value =>
         String(value ?? "")
@@ -26273,106 +26295,190 @@ function renderTodayMedication() {
             .replace(/"/g, "&quot;")
             .replace(/'/g, "&#39;");
 
-    const cards = tasks.map(task => {
+    // =====================================
+    // 3. DATUM EN TIJD UITLEZEN
+    // =====================================
 
-        const isInjection =
-            String(task.scheduleId) ===
-            "1798057465986";
+    const getDate = log =>
+        log.date || log.plannedDate || "";
 
-        const status =
-            task.status === "taken"
-                ? "✅ Uitgevoerd"
-                : task.status === "missed"
-                ? "❌ Gemist"
-                : task.status === "postponed"
-                ? "⏳ Uitgesteld"
-                : "⚪ Gepland";
+    const getTime = log =>
+        log.time || log.plannedTime || "";
 
-        const injectionInfo =
-            isInjection
-                ? `
-                    <p>
-                        💉 Wekelijkse inspuiting
-                    </p>
+    // =====================================
+    // 4. MEDICATIE VAN VANDAAG
+    // =====================================
 
-                    <p>
-                        🦵 Voorgestelde plaats:
-                        <strong>
-                            ${
-                                escapeHtml(
-                                    task.injectionSite ||
-                                    "Nog te bevestigen"
-                                )
-                            }
-                        </strong>
-                    </p>
-                `
-                : "";
+    const todayTasks = logs
+        .filter(log =>
+            getDate(log) === today
+        )
+        .sort((a, b) =>
+            getTime(a).localeCompare(getTime(b))
+        );
 
-        const id = String(task.id);
+    // =====================================
+    // 5. OPENSTAANDE MEDICATIE
+    // =====================================
 
-        // Alleen eenvoudige numerieke taak-ID's
-        // worden in de bestaande knoppen gebruikt.
+    const pendingTasks = logs
+        .filter(log => {
+
+            const date = getDate(log);
+
+            if (!date || date >= today) {
+                return false;
+            }
+
+            return (
+                log.status === "postponed" ||
+                log.status === "planned"
+            );
+
+        })
+        .sort((a, b) =>
+            getDate(a).localeCompare(getDate(b))
+        );
+
+    // =====================================
+    // 6. STATUS WEERGEVEN
+    // =====================================
+
+    const getStatus = status => {
+
+        switch (status) {
+
+            case "taken":
+                return "✅ Uitgevoerd";
+
+            case "missed":
+                return "❌ Gemist";
+
+            case "postponed":
+                return "⏳ Uitgesteld";
+
+            default:
+                return "⚪ Gepland";
+        }
+    };
+
+    // =====================================
+    // 7. MEDICATIEKAART MAKEN
+    // =====================================
+
+    const renderTask = task => {
+
+        const id = String(task.id ?? "");
+
         const safeId =
             /^[0-9]+(?:\.[0-9]+)?$/.test(id)
                 ? id
                 : null;
 
+        const isRemsima =
+            String(task.scheduleId) ===
+            "1798057465986";
+
+        const injectionInfo = isRemsima
+            ? `
+                <p>
+                    💉 Wekelijkse inspuiting
+                </p>
+
+                <p>
+                    🦵 Injectieplaats:
+                    <strong>
+                        ${escapeHtml(
+                            task.injectionSite ||
+                            "Nog te bevestigen"
+                        )}
+                    </strong>
+                </p>
+            `
+            : "";
+
+        const canComplete =
+            task.status === "planned" ||
+            task.status === "postponed";
+
         const buttons =
-            task.status === "planned" && safeId
+            canComplete && safeId
                 ? `
                     <button
+                        class="action-btn"
                         onclick="markMedicationTaken('${safeId}')">
-                        ✅
+                        ✅ Uitgevoerd
                     </button>
 
-                    <button
-                        onclick="markMedicationPostponed('${safeId}')">
-                        ⏳
-                    </button>
+                    ${
+                        task.status === "planned"
+                            ? `
+                                <button
+                                    class="action-btn"
+                                    onclick="markMedicationPostponed('${safeId}')">
+                                    ⏳ Uitstellen
+                                </button>
+                            `
+                            : ""
+                    }
 
                     <button
+                        class="action-btn"
                         onclick="markMedicationMissed('${safeId}')">
-                        ❌
+                        ❌ Gemist
                     </button>
                 `
                 : "";
 
         return `
-
-            <div class="card">
+            <div
+                class="card"
+                style="
+                    margin-bottom:12px;
+                    padding:15px;
+                    border-left:4px solid
+                    ${
+                        task.status === "postponed"
+                            ? "#f59e0b"
+                            : "#2563eb"
+                    };
+                "
+            >
 
                 <h3>
-                    ${escapeHtml(task.medication)}
+                    💊 ${escapeHtml(task.medication)}
                 </h3>
 
                 <p>
+                    Dosering:
                     ${escapeHtml(task.dose)}
                 </p>
 
                 <p>
-                    🕒 ${
-                        escapeHtml(
-                            task.time ||
-                            task.plannedTime ||
-                            ""
-                        )
-                    }
+                    📅 ${escapeHtml(getDate(task))}
+                </p>
+
+                <p>
+                    🕒 ${escapeHtml(getTime(task))}
                 </p>
 
                 ${injectionInfo}
 
                 <p>
-                    Status: ${status}
+                    <strong>
+                        ${getStatus(task.status)}
+                    </strong>
                 </p>
 
                 ${buttons}
 
             </div>
-
         `;
+    };
 
-    }).join("");
+    // =====================================
+    // 8. SCHERM OPBOUWEN
+    // =====================================
 
     content.innerHTML = `
 
@@ -26383,16 +26489,40 @@ function renderTodayMedication() {
         <button
             class="action-btn"
             onclick="renderMedicationDashboard()">
-
             ⬅ Terug
-
         </button>
 
         <br><br>
 
+        <h2>
+            📅 Medicatie vandaag
+        </h2>
+
         ${
-            cards ||
-            '<div class="card">Geen medicatie gepland.</div>'
+            todayTasks.length
+                ? todayTasks.map(renderTask).join("")
+                : `
+                    <div class="card">
+                        Geen medicatie gepland voor vandaag.
+                    </div>
+                `
+        }
+
+        <br>
+
+        <h2>
+            ⏳ Openstaande en uitgestelde medicatie
+        </h2>
+
+        ${
+            pendingTasks.length
+                ? pendingTasks.map(renderTask).join("")
+                : `
+                    <div class="card">
+                        ✅ Geen openstaande medicatie
+                        van eerdere dagen.
+                    </div>
+                `
         }
 
     `;
@@ -26926,52 +27056,100 @@ async function markMedicationTaken(id) {
     }
 }
 
-async function markMedicationMissed(id)
-{
+async function markMedicationMissed(id) {
+
     const logs =
         DatabaseService.cache
         ?.healthData
         ?.medicationLogs || [];
 
-    const log =
-        logs.find(
-            x => x.id == id
-        );
+    const log = logs.find(
+        x => String(x.id) === String(id)
+    );
 
-    if(!log){
+    if (!log) {
+        console.warn("Medicatieregistratie niet gevonden.");
         return;
     }
 
-    log.status =
-        "missed";
+    if (log.status === "taken") {
+        alert(
+            "Deze medicatie is al als uitgevoerd geregistreerd."
+        );
+        return;
+    }
 
-    await DatabaseService.save();
+    const previousStatus = log.status;
 
-    renderTodayMedication();
+    log.status = "missed";
+
+    try {
+
+        await DatabaseService.save();
+
+        renderTodayMedication();
+
+    } catch (error) {
+
+        log.status = previousStatus;
+
+        console.error(
+            "Opslaan gemiste medicatie mislukt:",
+            error
+        );
+
+        alert(
+            "De wijziging kon niet worden opgeslagen."
+        );
+    }
 }
 
-async function markMedicationPostponed(id)
-{
+async function markMedicationPostponed(id) {
+
     const logs =
         DatabaseService.cache
         ?.healthData
         ?.medicationLogs || [];
 
-    const log =
-        logs.find(
-            x => x.id == id
-        );
+    const log = logs.find(
+        x => String(x.id) === String(id)
+    );
 
-    if(!log){
+    if (!log) {
+        console.warn("Medicatieregistratie niet gevonden.");
         return;
     }
 
-    log.status =
-        "postponed";
+    if (log.status === "taken") {
+        alert(
+            "Deze medicatie is al als uitgevoerd geregistreerd."
+        );
+        return;
+    }
 
-    await DatabaseService.save();
+    const previousStatus = log.status;
 
-    renderTodayMedication();
+    log.status = "postponed";
+
+    try {
+
+        await DatabaseService.save();
+
+        renderTodayMedication();
+
+    } catch (error) {
+
+        log.status = previousStatus;
+
+        console.error(
+            "Opslaan uitgestelde medicatie mislukt:",
+            error
+        );
+
+        alert(
+            "De wijziging kon niet worden opgeslagen."
+        );
+    }
 }
 
 /* =====================================================

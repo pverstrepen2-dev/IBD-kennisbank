@@ -15396,292 +15396,602 @@ function renderIncontinenceTracker()
     );
 }
 
-function renderConsultationReport()
-{
+function renderConsultationReport() {
+
+    // =========================================
+    // 1. MEDISCHE GEGEVENS OPHALEN
+    // =========================================
+
     const report =
-        HealthAIEngine
-        .buildMedicalSummary();
+        HealthAIEngine.buildMedicalSummary();
 
     const snapshot =
-        HealthAIEngine
-        .buildHealthSnapshot
-        ? HealthAIEngine.buildHealthSnapshot()
-        : {};
+        HealthAIEngine.buildHealthSnapshot();
 
-    document.getElementById(
-        "ccvContent"
-    ).innerHTML = `
+    const stoolPeriods =
+        calculateStoolCalendarPeriods();
 
-    <div class="page-title">
-        🏥 Consultatieverslag
-    </div>
+    const content =
+        document.getElementById("ccvContent");
 
-    <button
-    class="action-btn"
-    onclick="
-        renderMedicalSummary()
-    ">
-        ⬅ Terug
-    </button>
+    if (!content) {
+        console.error(
+            "Consultatieverslag: ccvContent ontbreekt."
+        );
+        return;
+    }
 
-    <br><br>
+    // =========================================
+    // 2. VEILIGE TEKSTWEERGAVE
+    // =========================================
 
-    <div class="card">
+    const escapeHtml = value =>
+        String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
 
-        <h3>
-            💊 Huidige medicatie
-        </h3>
+    const formatNumber = value => {
 
-        <br>
-
-        ${
-            report.overview.medications
-            ?.length
-
-            ?
-
-            report.overview
-            .medications
-            .join("<br>")
-
-            :
-
-            "Geen actieve medicatie"
+        if (
+            value === null ||
+            value === undefined ||
+            !Number.isFinite(Number(value))
+        ) {
+            return "Onbekend";
         }
 
-    </div>
+        return Number(value).toLocaleString(
+            "nl-BE",
+            {
+                maximumFractionDigits: 2
+            }
+        );
+    };
 
-    <br>
+    const formatPercent = value => {
 
-    <div class="card">
+        if (
+            value === null ||
+            value === undefined ||
+            !Number.isFinite(Number(value))
+        ) {
+            return "Onbekend";
+        }
 
-        <h3>
-            🔥 Huidige ziekteactiviteit
-        </h3>
+        return formatNumber(value) + "%";
+    };
 
-        <br>
+    // =========================================
+    // 3. PERIODEGEGEVENS
+    // =========================================
 
-        Flare-risico:
+    const week =
+        stoolPeriods.week;
 
-        <b>
-        ${report.overview.flareRisk}
-        </b>
+    const month =
+        stoolPeriods.month;
 
-        <br><br>
+    const quarter =
+        stoolPeriods.quarter;
 
-        Stoelgang:
-        ${snapshot.stool ?? "-"}
+    const quarterNumber =
+        stoolPeriods.quarterNumber;
 
-        <br>
+    const monthLabel =
+        new Date(
+            month.startDate + "T12:00:00"
+        ).toLocaleDateString(
+            "nl-BE",
+            {
+                month: "long",
+                year: "numeric"
+            }
+        );
 
-        Buikpijn:
-        ${snapshot.abdominalPain ?? "-"}
+    const quarterLabel =
+        "Kwartaal " +
+        quarterNumber +
+        " (" +
+        quarter.startDate.slice(0, 4) +
+        ")";
 
-        <br>
+    // =========================================
+    // 4. STOELGANGTABEL
+    // =========================================
 
-        Energie:
-        ${snapshot.energy ?? "-"}
+    const stoolRows = [
 
-        <br>
+        [
+            "Totaal geregistreerd",
+            week.total,
+            month.total,
+            quarter.total
+        ],
 
-        Stress:
-        ${snapshot.stress ?? "-"}
+        [
+            "Aantal registraties",
+            week.registrations,
+            month.registrations,
+            quarter.registrations
+        ],
 
-        <br>
+        [
+            "Geregistreerde dagen",
+            week.registeredDays,
+            month.registeredDays,
+            quarter.registeredDays
+        ],
 
-        Slaap:
-        ${snapshot.sleep ?? "-"}
+        [
+            "Dagen zonder registratie",
+            week.missingDays,
+            month.missingDays,
+            quarter.missingDays
+        ],
 
-    </div>
+        [
+            "Gemiddelde per geregistreerde dag",
+            week.averagePerRegisteredDay,
+            month.averagePerRegisteredDay,
+            quarter.averagePerRegisteredDay
+        ],
 
-    <br>
-
-    <div class="card">
-
-        <h3>
-            📈 Therapietrouw
-        </h3>
-
-        <br>
-
-        7 dagen:
-        ${report.overview.adherence?.sevenDays || 0}%
-
-        <br>
-
-        30 dagen:
-        ${report.overview.adherence?.thirtyDays || 0}%
-
-        <br>
-
-        90 dagen:
-        ${report.overview.adherence?.ninetyDays || 0}%
-
-    </div>
-
-    <br>
-
-    <div class="card">
-
-        <h3>
-            ✅ Waargenomen verbeteringen
-        </h3>
-
-        <br>
-
-        ${
-            report.medication
-            ?.strongestMedication
-
-            ?
-
-            report.medication
-            .strongestMedication
-            .positive
-            ?.map(
-                x =>
-                `• ${x.factor}
-                (${x.effect}%)`
+        [
+            "Registratiegraad",
+            formatPercent(
+                week.registrationCoverage
+            ),
+            formatPercent(
+                month.registrationCoverage
+            ),
+            formatPercent(
+                quarter.registrationCoverage
             )
-            .join("<br>")
+        ]
 
-            ||
+    ];
 
-            "Geen duidelijke verbeteringen gevonden"
+    const stoolTable = stoolRows
+        .map(row => `
 
-            :
+            <tr>
 
-            "Nog onvoldoende gegevens"
-        }
+                <td style="
+                    padding:9px;
+                    text-align:left;
+                    border-bottom:1px solid #e2e8f0;
+                ">
+                    ${escapeHtml(row[0])}
+                </td>
 
-    </div>
+                <td style="
+                    padding:9px;
+                    border-bottom:1px solid #e2e8f0;
+                ">
+                    ${escapeHtml(row[1] ?? "Onbekend")}
+                </td>
 
-    <br>
+                <td style="
+                    padding:9px;
+                    border-bottom:1px solid #e2e8f0;
+                ">
+                    ${escapeHtml(row[2] ?? "Onbekend")}
+                </td>
 
-    <div class="card">
+                <td style="
+                    padding:9px;
+                    border-bottom:1px solid #e2e8f0;
+                ">
+                    ${escapeHtml(row[3] ?? "Onbekend")}
+                </td>
 
-        <h3>
-            ⚠ Mogelijke aandachtspunten
-        </h3>
+            </tr>
+
+        `)
+        .join("");
+
+    // =========================================
+    // 5. WAARSCHUWING GEGEVENSDEKKING
+    // =========================================
+
+    const coverageWarning =
+        quarter.registrationCoverage < 50
+            ? `
+                <div style="
+                    background:#fff7ed;
+                    border-left:4px solid #f59e0b;
+                    padding:12px;
+                    margin-top:15px;
+                    border-radius:6px;
+                ">
+
+                    <strong>
+                        ⚠ Beperkte gegevensdekking
+                    </strong>
+
+                    <p>
+                        Voor dit kwartaal zijn
+                        ${quarter.registeredDays}
+                        van de
+                        ${quarter.calendarDays}
+                        kalenderdagen geregistreerd.
+                    </p>
+
+                    <p>
+                        Het gemiddelde beschrijft
+                        uitsluitend de geregistreerde
+                        dagen.
+                    </p>
+
+                </div>
+            `
+            : "";
+
+    // =========================================
+    // 6. THERAPIETROUW
+    // =========================================
+
+    const adherence =
+        report.overview?.adherence || {};
+
+    const adherenceValue = value =>
+        value === null || value === undefined
+            ? "Niet beschikbaar"
+            : formatPercent(value);
+
+    // =========================================
+    // 7. MEDICATIE EN OBSERVATIES
+    // =========================================
+
+    const medications =
+        report.overview?.medications || [];
+
+    const medicationHtml =
+        medications.length
+            ? medications
+                .map(name =>
+                    escapeHtml(name)
+                )
+                .join("<br>")
+            : "Geen actieve medicatie geregistreerd";
+
+    const improvements =
+        report.medication
+        ?.strongestMedication
+        ?.positive || [];
+
+    const improvementsHtml =
+        improvements.length
+            ? improvements
+                .map(item => `
+                    • ${escapeHtml(item.factor)}
+                    (${escapeHtml(item.effect)}%)
+                `)
+                .join("<br>")
+            : "Nog onvoldoende gegevens";
+
+    const concerns =
+        report.medication?.concerns || [];
+
+    const concernsHtml =
+        concerns.length
+            ? concerns
+                .map(item => `
+                    • ${escapeHtml(item.factor)}
+                    (${escapeHtml(item.effect)}%)
+                    bij
+                    ${escapeHtml(item.medication)}
+                `)
+                .join("<br><br>")
+            : "Geen aandachtspunten gevonden";
+
+    const aiSummary =
+        Array.isArray(report.aiSummary)
+            ? report.aiSummary
+            : [];
+
+    const aiHtml =
+        aiSummary.length
+            ? aiSummary
+                .map(item =>
+                    "• " + escapeHtml(item)
+                )
+                .join("<br><br>")
+            : "Geen AI-observaties beschikbaar";
+
+    // =========================================
+    // 8. CONSULTATIEVERSLAG WEERGEVEN
+    // =========================================
+
+    content.innerHTML = `
+
+        <div class="page-title">
+            🏥 Consultatieverslag
+        </div>
+
+        <button
+            class="action-btn"
+            onclick="renderMedicalSummary()">
+            ⬅ Terug
+        </button>
+
+        <br><br>
+
+        <!-- HUIDIGE MEDICATIE -->
+
+        <div class="card">
+
+            <h3>
+                💊 Huidige medicatie
+            </h3>
+
+            ${medicationHtml}
+
+        </div>
 
         <br>
 
-        ${
-            report.medication
-            ?.concerns
-            ?.length
+        <!-- ZIEKTEACTIVITEIT -->
 
-            ?
+        <div class="card">
 
-            report.medication
-            .concerns
-            .map(
-                x =>
+            <h3>
+                🔥 Huidige ziekteactiviteit
+            </h3>
 
-                `• ${x.factor}
-                (${x.effect}%)
-                bij
-                ${x.medication}`
-            )
-            .join("<br><br>")
+            <p>
+                Flare-risico:
+                <strong>
+                    ${escapeHtml(
+                        report.overview?.flareRisk
+                        ?? "Onbekend"
+                    )}
+                </strong>
+            </p>
 
-            :
+            <p>
+                Buikpijn:
+                ${escapeHtml(
+                    snapshot.abdominalPain ?? "-"
+                )}
+            </p>
 
-            "Geen belangrijke aandachtspunten"
+            <p>
+                Energie:
+                ${escapeHtml(
+                    snapshot.energy ?? "-"
+                )}
+            </p>
 
-        }
+            <p>
+                Stress:
+                ${escapeHtml(
+                    snapshot.stress ?? "-"
+                )}
+            </p>
 
-    </div>
+            <p>
+                Slaap:
+                ${escapeHtml(
+                    snapshot.sleep ?? "-"
+                )}
+            </p>
 
-    <br>
-
-    <div class="card">
-
-        <h3>
-            🧠 AI Samenvatting
-        </h3>
-
-        <br>
-
-        ${
-            report.aiSummary
-            .map(
-                x =>
-                `• ${x}`
-            )
-            .join("<br><br>")
-        }
-
-    </div>
-
-    <br>
-
-    <div
-    class="card"
-    style="
-    background:#eff6ff;
-    border-left:6px solid #2563eb;
-    ">
-
-        <h3>
-            📋 Bespreekpunten arts
-        </h3>
+        </div>
 
         <br>
 
-        • Evolutie van symptomen
+        <!-- STOELGANGANALYSE -->
+
+        <div class="card">
+
+            <h3>
+                🚽 Stoelganganalyse
+            </h3>
+
+            <p>
+                Overzicht van geregistreerde
+                stoelgangen per kalenderperiode.
+            </p>
+
+            <div style="overflow-x:auto;">
+
+                <table style="
+                    width:100%;
+                    border-collapse:collapse;
+                    font-size:13px;
+                    text-align:center;
+                ">
+
+                    <thead>
+
+                        <tr style="
+                            background:#eff6ff;
+                        ">
+
+                            <th style="padding:10px;">
+                                Indicator
+                            </th>
+
+                            <th style="padding:10px;">
+                                7 dagen
+                            </th>
+
+                            <th style="padding:10px;">
+                                ${escapeHtml(monthLabel)}
+                            </th>
+
+                            <th style="padding:10px;">
+                                ${escapeHtml(quarterLabel)}
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+                        ${stoolTable}
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <p style="
+                font-size:12px;
+                color:#64748b;
+                margin-top:12px;
+            ">
+                Periodes lopen tot en met vandaag.
+                Dagen zonder registratie worden
+                niet als nul stoelgangen beschouwd.
+            </p>
+
+            ${coverageWarning}
+
+        </div>
+
+        <br>
+
+        <!-- THERAPIETROUW -->
+
+        <div class="card">
+
+            <h3>
+                📈 Therapietrouw
+            </h3>
+
+            <p>
+                7 dagen:
+                ${adherenceValue(
+                    adherence.sevenDays
+                )}
+            </p>
+
+            <p>
+                30 dagen:
+                ${adherenceValue(
+                    adherence.thirtyDays
+                )}
+            </p>
+
+            <p>
+                90 dagen:
+                ${adherenceValue(
+                    adherence.ninetyDays
+                )}
+            </p>
+
+        </div>
+
+        <br>
+
+        <!-- WAARGENOMEN VERBETERINGEN -->
+
+        <div class="card">
+
+            <h3>
+                ✅ Waargenomen verbeteringen
+            </h3>
+
+            ${improvementsHtml}
+
+        </div>
+
+        <br>
+
+        <!-- AANDACHTSPUNTEN -->
+
+        <div class="card">
+
+            <h3>
+                ⚠ Mogelijke aandachtspunten
+            </h3>
+
+            ${concernsHtml}
+
+        </div>
+
+        <br>
+
+        <!-- AI SAMENVATTING -->
+
+        <div class="card">
+
+            <h3>
+                🧠 AI Samenvatting
+            </h3>
+
+            ${aiHtml}
+
+        </div>
+
+        <br>
+
+        <!-- BESPREKINGSPLANNING -->
+
+        <div
+            class="card"
+            style="
+                background:#eff6ff;
+                border-left:6px solid #2563eb;
+            "
+        >
+
+            <h3>
+                📋 Bespreekpunten arts
+            </h3>
+
+            <p>• Evolutie van symptomen</p>
+
+            <p>• Evaluatie medicatie-effect</p>
+
+            <p>• Mogelijke nevenwerkingen</p>
+
+            <p>• Therapietrouw</p>
+
+            <p>• Noodzaak bijkomende onderzoeken</p>
+
+        </div>
+
+        <br>
+
+        <!-- MEDISCHE WAARSCHUWING -->
+
+        <div
+            class="card"
+            style="
+                background:#fff7ed;
+                border-left:6px solid orange;
+            "
+        >
+
+            ⚕️ Dit verslag beschrijft
+            geregistreerde gegevens en
+            mogelijke patronen.
+
+            Het vervangt geen medische beoordeling.
+
+        </div>
 
         <br><br>
 
-        • Evaluatie medicatie-effect
+        <button
+            class="action-btn"
+            onclick="printConsultationReport()">
+            🖨 Afdrukken
+        </button>
 
-        <br><br>
+        &nbsp;
 
-        • Mogelijke nevenwerkingen
-
-        <br><br>
-
-        • Therapietrouw
-
-        <br><br>
-
-        • Noodzaak bijkomende onderzoeken
-
-    </div>
-
-    <br>
-
-    <div
-    class="card"
-    style="
-    background:#fff7ed;
-    border-left:6px solid orange;
-    ">
-
-        ⚕️ Dit verslag geeft mogelijke
-        patronen weer en vervangt geen
-        medische beoordeling.
-
-    </div>
-    <br><br>
-
-<button
-class="action-btn"
-onclick="
-    printConsultationReport()
-">
-    🖨 Afdrukken
-</button>
-
-&nbsp;
-
-<button
-class="action-btn"
-onclick="
-    exportConsultationReportHTML()
-">
-    📄 Exporteer HTML
-</button>
+        <button
+            class="action-btn"
+            onclick="exportConsultationReportHTML()">
+            📄 Exporteer HTML
+        </button>
 
     `;
 }

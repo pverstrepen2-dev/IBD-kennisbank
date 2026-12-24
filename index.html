@@ -30011,6 +30011,190 @@ const PrivateMedicationCatalog = (() => {
 
 })();
 
+// ============================================
+// MEDICATIECATALOGUS WEERGEVEN
+// ALLEEN-LEZEN
+// ============================================
+
+function renderMedicationCatalogResults() {
+
+    const container =
+        document.getElementById(
+            "medicationCatalogResults"
+        );
+
+    if (!container) return;
+
+    container.replaceChildren();
+
+    const catalog =
+        PrivateMedicationCatalog.snapshot();
+
+    if (!catalog) {
+
+        container.textContent =
+            "Laad eerst de medicatiecatalogus.";
+
+        return;
+    }
+
+    const combinations =
+        catalog.combinations || [];
+
+    const sources =
+        catalog.sources || {};
+
+    const summary =
+        document.createElement("p");
+
+    summary.textContent =
+        combinations.length +
+        " geneesmiddelcombinaties gevonden.";
+
+    container.appendChild(summary);
+
+    combinations.forEach(item => {
+
+        const card =
+            document.createElement("div");
+
+        card.className = "card";
+
+        card.style.marginBottom = "12px";
+
+        // Titel
+
+        const title =
+            document.createElement("h4");
+
+        title.textContent =
+            "💊 " +
+            item.medicationA +
+            " + " +
+            item.medicationB;
+
+        card.appendChild(title);
+
+        // Verificatiestatus
+
+        const verification =
+            document.createElement("p");
+
+        const verified =
+            item.verification?.status ===
+            "clinically_verified" &&
+            !!item.verification?.verifiedBy &&
+            !!item.verification?.verifiedAt;
+
+        verification.textContent =
+            verified
+                ? "✅ Medisch geverifieerd"
+                : "⚠️ Medische verificatie vereist";
+
+        card.appendChild(verification);
+
+        // Ernst
+
+        const severity =
+            document.createElement("p");
+
+        severity.textContent =
+            "Ernst: " +
+            (
+                item.severity === "not_assessed"
+                    ? "Nog niet beoordeeld"
+                    : item.severity || "Onbekend"
+            );
+
+        card.appendChild(severity);
+
+        // Beschrijving
+
+        const description =
+            document.createElement("p");
+
+        description.textContent =
+            item.summary ||
+            "Geen beschrijving beschikbaar.";
+
+        card.appendChild(description);
+
+        // Bronnen
+
+        const sourceTitle =
+            document.createElement("strong");
+
+        sourceTitle.textContent =
+            "Officiële bronnen:";
+
+        card.appendChild(sourceTitle);
+
+        const list =
+            document.createElement("ul");
+
+        (item.sourceIds || []).forEach(id => {
+
+            const source = sources[id];
+
+            if (!source) return;
+
+            const li =
+                document.createElement("li");
+
+            const link =
+                document.createElement("a");
+
+            link.textContent =
+                source.title ||
+                source.organization ||
+                id;
+
+            try {
+
+                const url =
+                    new URL(source.url);
+
+                if (
+                    url.protocol === "https:"
+                ) {
+
+                    link.href = url.href;
+                    link.target = "_blank";
+                    link.rel = "noopener noreferrer";
+
+                }
+
+            } catch {
+                // Ongeldige URL wordt niet geopend.
+            }
+
+            li.appendChild(link);
+
+            const date =
+                document.createElement("small");
+
+            date.textContent =
+                " | Brondatum: " +
+                (
+                    source.sourceLastUpdatedDate ||
+                    source.sourcePublicationDate ||
+                    "Niet bevestigd"
+                );
+
+            li.appendChild(date);
+
+            list.appendChild(li);
+
+        });
+
+        card.appendChild(list);
+
+        container.appendChild(card);
+
+    });
+
+}
+
 function renderMedicationInteractions() {
 
     const interactions =
@@ -30116,6 +30300,36 @@ function renderMedicationInteractions() {
 
 </div>
 
+<div
+    class="card"
+    id="medicationCatalogCard"
+>
+
+    <h3>
+        📋 Interactiecatalogus
+    </h3>
+
+    <p>
+        Voorlopige beoordeling van geregistreerde
+        geneesmiddelcombinaties.
+    </p>
+
+    <p>
+        <strong>
+            ⚠️ Deze gegevens zijn nog niet
+            medisch geverifieerd.
+        </strong>
+    </p>
+
+    <div
+        id="medicationCatalogResults"
+        aria-live="polite"
+    >
+        Laad eerst de medicatiecatalogus.
+    </div>
+
+</div>
+
         <div class="card">
 
             <h3>🔍 Geregistreerde interacties</h3>
@@ -30208,6 +30422,8 @@ function renderMedicationInteractions() {
                         result.combinations +
                         " combinaties.";
 
+                    renderMedicationCatalogResults();
+
                 } catch (error) {
 
                     console.error(
@@ -30228,7 +30444,30 @@ function renderMedicationInteractions() {
         );
 
     }
+if (PrivateMedicationCatalog.summary().loaded) {
 
+    const summary =
+        PrivateMedicationCatalog.summary();
+
+    const status =
+        document.getElementById(
+            "medicationCatalogStatus"
+        );
+
+    if (status) {
+
+        status.textContent =
+            "✅ Catalogus geladen: " +
+            summary.medications +
+            " geneesmiddelen en " +
+            summary.combinations +
+            " combinaties.";
+
+    }
+
+    renderMedicationCatalogResults();
+
+}
 }
 
 function renderMedicationIBDImpact() {

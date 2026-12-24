@@ -29716,6 +29716,207 @@ function renderMedicationEffects() {
     `;
 }
 
+// ============================================
+// PRIVÉ MEDICATIECATALOGUS
+// JSON IMPORT - ALLEEN LEZEN
+// ============================================
+
+const PrivateMedicationCatalog = (() => {
+
+    let catalog = null;
+
+    function validate(data) {
+
+        if (
+            !data ||
+            data.schemaVersion !== "1.1" ||
+            !Array.isArray(data.medications) ||
+            !Array.isArray(data.combinations) ||
+            !data.sources ||
+            typeof data.sources !== "object"
+        ) {
+            throw new Error(
+                "Ongeldige medicatiecatalogus."
+            );
+        }
+
+        const names = new Set(
+            data.medications.map(item => item.name)
+        );
+
+        const pairs = new Set();
+
+        for (const item of data.combinations) {
+
+            if (
+                !item ||
+                !names.has(item.medicationA) ||
+                !names.has(item.medicationB) ||
+                item.medicationA === item.medicationB
+            ) {
+                throw new Error(
+                    "Ongeldige geneesmiddelcombinatie."
+                );
+            }
+
+            const key = [
+                item.medicationA,
+                item.medicationB
+            ].sort().join("|");
+
+            if (pairs.has(key)) {
+                throw new Error(
+                    "Dubbele geneesmiddelcombinatie."
+                );
+            }
+
+            pairs.add(key);
+
+            if (
+                !item.verification ||
+                typeof item.verification.status !== "string"
+            ) {
+                throw new Error(
+                    "Verificatiegegevens ontbreken."
+                );
+            }
+
+        }
+
+        return data;
+    }
+
+    async function importFile(file) {
+
+        catalog = null;
+
+        if (
+            !(file instanceof File) ||
+            !file.name.toLowerCase().endsWith(".json") ||
+            file.size > 1024 * 1024
+        ) {
+            throw new Error(
+                "Selecteer een geldig JSON-bestand kleiner dan 1 MB."
+            );
+        }
+
+        const text = await file.text();
+
+        const parsed = JSON.parse(text);
+
+        catalog = structuredClone(
+            validate(parsed)
+        );
+
+        return summary();
+    }
+
+    function summary() {
+
+        if (!catalog) {
+            return {
+                loaded: false
+            };
+        }
+
+        return {
+
+            loaded: true,
+
+            version:
+                catalog.schemaVersion,
+
+            medications:
+                catalog.medications.length,
+
+            combinations:
+                catalog.combinations.length,
+
+            clinicallyVerified:
+                catalog.combinations.filter(item =>
+                    item.verification.status ===
+                    "clinically_verified" &&
+                    item.verification.verifiedBy &&
+                    item.verification.verifiedAt
+                ).length
+
+        };
+
+    }
+
+    function snapshot() {
+
+        return catalog
+            ? structuredClone(catalog)
+            : null;
+
+    }
+
+    function clear() {
+        catalog = null;
+    }
+
+    function chooseFile() {
+
+        return new Promise((resolve, reject) => {
+
+            const input =
+                document.createElement("input");
+
+            input.type = "file";
+            input.accept = ".json,application/json";
+
+            input.addEventListener(
+                "change",
+                async () => {
+
+                    if (!input.files?.length) {
+
+                        resolve({
+                            loaded: false,
+                            cancelled: true
+                        });
+
+                        return;
+                    }
+
+                    try {
+
+                        const result =
+                            await importFile(
+                                input.files[0]
+                            );
+
+                        resolve(result);
+
+                    } catch (error) {
+
+                        reject(error);
+
+                    }
+
+                },
+                { once: true }
+            );
+
+            input.click();
+
+        });
+
+    }
+
+    return Object.freeze({
+
+        importFile,
+        chooseFile,
+        summary,
+        snapshot,
+        clear
+
+    });
+
+})();
+
 function renderMedicationInteractions() {
 
     const interactions =

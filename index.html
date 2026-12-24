@@ -5494,6 +5494,109 @@ function inspectDuplicateMedications() {
 
 }
 
+// ============================================
+// MEDICATIE DUPLICATEN CLASSIFICEREN
+// ALLEEN-LEZEN
+// ============================================
+
+function classifyMedicationDuplicates() {
+
+    const health = databaseCache?.healthData;
+
+    if (!health) {
+        console.warn("Geen medische gegevens beschikbaar.");
+        return [];
+    }
+
+    const medication =
+        Array.isArray(health.medication)
+            ? health.medication
+            : [];
+
+    const schedules =
+        Array.isArray(health.medicationSchedules)
+            ? health.medicationSchedules
+            : [];
+
+    const records = [];
+
+    // Medicatieregistraties
+
+    medication.forEach(item => {
+
+        const normalized =
+            normalizeMedicationName(item.name);
+
+        records.push({
+            source: "medication",
+            id: String(item.id),
+            name: item.name,
+            normalized,
+            active: item.active,
+            start: item.start || null
+        });
+
+    });
+
+    // Medicatieschema's
+
+    schedules.forEach(item => {
+
+        const normalized =
+            normalizeMedicationName(item.medication);
+
+        records.push({
+            source: "medicationSchedules",
+            id: String(item.id),
+            name: item.medication,
+            normalized,
+            active: item.active,
+            start: item.startDate || null
+        });
+
+    });
+
+    const results = records.map(record => {
+
+        const sameName = records.filter(other =>
+            other.normalized === record.normalized
+        );
+
+        const linked = sameName.some(other =>
+            other.source !== record.source &&
+            other.id === record.id
+        );
+
+        const possibleDuplicate = sameName.some(other =>
+            other.source === record.source &&
+            other.id !== record.id
+        );
+
+        let classification = "UNIQUE";
+
+        if (record.active === undefined) {
+            classification = "UNKNOWN_STATUS";
+        }
+        else if (possibleDuplicate) {
+            classification = "POSSIBLE_DUPLICATE";
+        }
+        else if (linked) {
+            classification = "LINKED_SCHEDULE";
+        }
+
+        return {
+            ...record,
+            classification
+        };
+
+    });
+
+    console.table(results);
+
+    return results;
+
+}
+
 async function buildMedicationIndex()
 {
     const entries =

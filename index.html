@@ -10815,10 +10815,7 @@ async function saveDatabaseJson()
    =================================== */
 
 const USERS_CONFIG = {
-
-    fileId:
-        "HIER_FILEID_VAN_USERS_JSON"
-
+    fileId: "2B4CCFD79FF4714A!s020b00ce15934e67a3555487dc4048ec"
 };
 
 const WEBSITES_CONFIG = {
@@ -11036,23 +11033,65 @@ DatabaseService.save = function()
     return currentSave;
 };
 
-async function loadUsers(){
+async function loadUsers() {
 
-    return [
+    try {
 
-        {
+        const token = await getAccessToken();
 
-            email:
-
-                "ccv_vzw@outlook.com",
-
-            role:
-
-                "Administrator"
-
+        if (!token) {
+            throw new Error(
+                "Geen Microsoft-toegangstoken."
+            );
         }
 
-    ];
+        const response = await fetch(
+            "https://graph.microsoft.com/v1.0/me/drive/items/" +
+            encodeURIComponent(USERS_CONFIG.fileId) +
+            "/content",
+            {
+                headers: {
+                    Authorization: "Bearer " + token
+                }
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                "Gebruikers laden mislukt. HTTP " +
+                response.status
+            );
+        }
+
+        const users = await response.json();
+
+        if (!Array.isArray(users)) {
+            throw new Error(
+                "Ongeldige gebruikersstructuur."
+            );
+        }
+
+        usersCache = users;
+
+        console.log(
+            "Gebruikers geladen:",
+            users.length
+        );
+
+        return users;
+
+    } catch (error) {
+
+        console.error(
+            "Gebruikersbeheer:",
+            error
+        );
+
+        // Geen automatische vervanging
+        // van de bestaande gebruikerslijst.
+        throw error;
+
+    }
 
 }
 

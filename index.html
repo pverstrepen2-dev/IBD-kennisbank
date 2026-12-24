@@ -3905,6 +3905,473 @@ searchInitialized = true;
     
 }
 
+// ============================================
+// PUBLIEKE KENNISBANKINDEX
+// ============================================
+
+let publicKnowledgeIndex = [];
+
+let publicKnowledgeInitialized = false;
+
+async function buildPublicKnowledgeIndex() {
+
+    console.log(
+        "Publieke kennisbankindex laden..."
+    );
+
+    const response = await fetch(
+        "./public-knowledge.json",
+        {
+            cache: "no-store"
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error(
+            "Publieke kennisbank niet bereikbaar. HTTP " +
+            response.status
+        );
+    }
+
+    const data = await response.json();
+
+    const documents =
+        Array.isArray(data)
+            ? data
+            : data.documents;
+
+    if (!Array.isArray(documents)) {
+        throw new Error(
+            "Ongeldige publieke kennisbankstructuur."
+        );
+    }
+
+    publicKnowledgeIndex =
+        documents
+            .filter(item =>
+                item &&
+                item.publicationStatus === "published" &&
+                item.visibility === "public" &&
+                item.approved === true
+            )
+            .map(item => ({
+                id: item.id,
+                title: item.title,
+                description: item.description || "",
+
+tags: Array.isArray(item.tags)
+    ? item.tags.filter(tag =>
+        typeof tag === "string"
+    )
+    : [],
+
+source: "knowledge",
+                taxonomy: item.taxonomy || {},
+                public: true
+            }));
+
+    publicKnowledgeInitialized = true;
+
+    console.log(
+        "Publieke kennisbankitems:",
+        publicKnowledgeIndex.length
+    );
+
+    return publicKnowledgeIndex;
+
+}
+
+// ============================================
+// PUBLIEK KENNISCENTRUM MET ZOEKFUNCTIE
+// ============================================
+
+async function renderPublicKnowledgeCenter() {
+
+    const container =
+        document.getElementById("ccvContent");
+
+    if (!container) return;
+
+    container.replaceChildren();
+
+    const loading = document.createElement("p");
+    loading.textContent = "Publieke kennisbank laden...";
+    container.appendChild(loading);
+
+    try {
+
+        if (!publicKnowledgeInitialized) {
+            await buildPublicKnowledgeIndex();
+        }
+
+        container.replaceChildren();
+
+        // Titel
+
+        const title = document.createElement("div");
+        title.className = "page-title";
+        title.textContent = "📚 IBD-Kennisbank";
+
+        container.appendChild(title);
+
+        // Zoekveld
+
+        const searchBox = document.createElement("input");
+
+        searchBox.type = "search";
+        searchBox.placeholder =
+            "🔎 Zoek in de kennisbank...";
+
+        searchBox.setAttribute(
+            "aria-label",
+            "Zoeken in de publieke kennisbank"
+        );
+
+        searchBox.style.cssText = `
+            width:100%;
+            padding:12px;
+            margin:15px 0;
+            border:1px solid #cbd5e1;
+            border-radius:8px;
+            font-size:16px;
+            box-sizing:border-box;
+        `;
+
+        container.appendChild(searchBox);
+
+        // Resultatengebied
+
+        const results = document.createElement("div");
+
+        results.setAttribute(
+            "aria-live",
+            "polite"
+        );
+
+        container.appendChild(results);
+
+        // Tekst normaliseren
+
+        const normalize = value =>
+            String(value ?? "")
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .toLowerCase()
+                .trim();
+
+        // Zoekfunctie
+
+        function searchPublicKnowledge(query) {
+
+            const words = normalize(query)
+                .split(/\s+/)
+                .filter(Boolean);
+
+            if (words.length === 0) {
+                return [...publicKnowledgeIndex];
+            }
+
+            return publicKnowledgeIndex.filter(item => {
+
+                const text = normalize([
+                    item.title,
+                    item.description,
+                    item.taxonomy?.mainCategory,
+                    item.taxonomy?.subCategory,
+                    ...(Array.isArray(item.tags)
+                        ? item.tags
+                        : [])
+                ].join(" "));
+
+                return words.every(word =>
+                    text.includes(word)
+                );
+
+            });
+
+        }
+
+        // Resultaten weergeven
+
+        function renderResults(query = "") {
+
+            results.replaceChildren();
+
+            const matches =
+                searchPublicKnowledge(query);
+
+            const heading =
+                document.createElement("h3");
+
+            heading.textContent =
+                query.trim()
+                    ? `Zoekresultaten (${matches.length})`
+                    : "Categorieën";
+
+            results.appendChild(heading);
+
+            if (matches.length === 0) {
+
+                const empty =
+                    document.createElement("p");
+
+                empty.textContent =
+                    "Geen resultaten gevonden.";
+
+                results.appendChild(empty);
+                return;
+
+            }
+
+            const grid =
+                document.createElement("div");
+
+            grid.style.cssText = `
+                display:grid;
+                grid-template-columns:
+                    repeat(auto-fit,minmax(220px,1fr));
+                gap:15px;
+                margin-top:15px;
+            `;
+
+            if (!query.trim()) {
+
+                const categories = [
+                    ...new Set(
+                        matches.map(item =>
+                            item.taxonomy?.mainCategory ||
+                            "Overig"
+                        )
+                    )
+                ].sort();
+
+                categories.forEach(category => {
+
+                    const button =
+                        document.createElement("button");
+
+                    button.type = "button";
+                    button.className = "card";
+
+                    const count = matches.filter(item =>
+                        (
+                            item.taxonomy?.mainCategory ||
+                            "Overig"
+                        ) === category
+                    ).length;
+
+                    button.textContent =
+                        `${category} (${count})`;
+
+                    button.addEventListener(
+                        "click",
+                        () => renderPublicKnowledgeCategory(
+                            category
+                        )
+                    );
+
+                    grid.appendChild(button);
+
+                });
+
+            } else {
+
+                matches.forEach(item => {
+
+                    const button =
+                        document.createElement("button");
+
+                    button.type = "button";
+                    button.className = "card";
+
+                    button.style.textAlign = "left";
+
+                    const itemTitle =
+                        document.createElement("strong");
+
+                    itemTitle.textContent =
+                        item.title || "Kennisitem";
+
+                    const description =
+                        document.createElement("p");
+
+                    description.textContent =
+                        item.description || "";
+
+                    button.append(
+                        itemTitle,
+                        description
+                    );
+
+                    button.addEventListener(
+                        "click",
+                        () => renderPublicKnowledgeItem(item)
+                    );
+
+                    grid.appendChild(button);
+
+                });
+
+            }
+
+            results.appendChild(grid);
+
+        }
+
+        // Direct zoeken tijdens typen
+
+        searchBox.addEventListener(
+            "input",
+            () => {
+                renderResults(searchBox.value);
+            }
+        );
+
+        // Eerste weergave
+
+        renderResults();
+
+    } catch (error) {
+
+        console.error(
+            "Publieke kennisbank:",
+            error
+        );
+
+        container.replaceChildren();
+
+        const message =
+            document.createElement("p");
+
+        message.textContent =
+            "De publieke kennisbank kon niet worden geladen.";
+
+        container.appendChild(message);
+
+    }
+
+}
+
+// ============================================
+// PUBLIEKE CATEGORIE
+// ============================================
+
+function renderPublicKnowledgeCategory(category) {
+
+    const container =
+        document.getElementById("ccvContent");
+
+    if (!container) return;
+
+    const items =
+        publicKnowledgeIndex.filter(item =>
+            (
+                item.taxonomy?.mainCategory ||
+                "Overig"
+            ) === category
+        );
+
+    container.replaceChildren();
+
+    const title =
+        document.createElement("h2");
+
+    title.textContent = category;
+
+    container.appendChild(title);
+
+    const back =
+        document.createElement("button");
+
+    back.type = "button";
+    back.className = "action-btn";
+    back.textContent = "⬅ Terug";
+
+    back.addEventListener(
+        "click",
+        renderPublicKnowledgeCenter
+    );
+
+    container.appendChild(back);
+
+    items.forEach(item => {
+
+        const button =
+            document.createElement("button");
+
+        button.type = "button";
+        button.className = "card";
+
+        button.textContent =
+            item.title ||
+            "Kennisitem";
+
+        button.addEventListener(
+            "click",
+            () => renderPublicKnowledgeItem(item)
+        );
+
+        container.appendChild(button);
+
+    });
+
+}
+
+
+// ============================================
+// PUBLIEK KENNISITEM
+// ============================================
+
+function renderPublicKnowledgeItem(item) {
+
+    const container =
+        document.getElementById("ccvContent");
+
+    if (!container) return;
+
+    container.replaceChildren();
+
+    const title =
+        document.createElement("h2");
+
+    title.textContent =
+        item.title ||
+        "Kennisitem";
+
+    container.appendChild(title);
+
+    const description =
+        document.createElement("div");
+
+    description.className = "card";
+
+    description.textContent =
+        item.description ||
+        "Geen beschrijving beschikbaar.";
+
+    container.appendChild(description);
+
+    const back =
+        document.createElement("button");
+
+    back.type = "button";
+    back.className = "action-btn";
+
+    back.textContent =
+        "⬅ Terug naar categorie";
+
+    back.addEventListener(
+        "click",
+        () => renderPublicKnowledgeCategory(
+            item.taxonomy?.mainCategory ||
+            "Overig"
+        )
+    );
+
+    container.appendChild(back);
+
+}
+
 async function buildKnowledgeIndex(){
     console.trace("buildKnowledgeIndex gestart");
 

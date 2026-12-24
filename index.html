@@ -11035,6 +11035,214 @@ DatabaseService.save = function()
     return currentSave;
 };
 
+// ============================================
+// CCV-VZW TOEGANGSCONFIGURATIE
+// ============================================
+
+const KnowledgeAccess = {
+
+    publicRead: true,
+
+    requireLoginForReading: false,
+
+    publicDocumentStatus: "published",
+
+    roles: {
+
+        Administrator: {
+            knowledgeRead: true,
+            knowledgeEdit: true,
+            userManagement: true
+        },
+
+        Redacteur: {
+            knowledgeRead: true,
+            knowledgeEdit: true,
+            userManagement: false
+        },
+
+        Lezen: {
+            knowledgeRead: true,
+            knowledgeEdit: false,
+            userManagement: false
+        }
+
+    },
+
+    canRead() {
+        return this.publicRead === true;
+    },
+
+    canEdit() {
+
+        return (
+            typeof currentRole !== "undefined" &&
+            (
+                currentRole === "Administrator" ||
+                currentRole === "Redacteur"
+            )
+        );
+
+    },
+
+    canManageUsers() {
+
+        return (
+            typeof currentRole !== "undefined" &&
+            currentRole === "Administrator"
+        );
+
+    },
+
+    isPublished(document) {
+
+        return (
+            document &&
+            document.publicationStatus ===
+                this.publicDocumentStatus &&
+            document.visibility === "public" &&
+            document.approved === true
+        );
+
+    }
+
+};
+
+// ============================================
+// PUBLIEKE KENNISBANKDOCUMENTEN
+// ============================================
+
+function getPublicKnowledgeDocuments(documents) {
+
+    if (!Array.isArray(documents)) {
+        return [];
+    }
+
+    return documents.filter(document =>
+        KnowledgeAccess.isPublished(document)
+    );
+
+}
+
+// ============================================
+// PUBLIEKE KENNISBANK
+// ============================================
+
+async function renderPublicKnowledgeBase() {
+
+    const container =
+        document.getElementById("ccvContent");
+
+    if (!container) {
+        console.error(
+            "ccvContent ontbreekt."
+        );
+        return;
+    }
+
+    container.innerHTML = `
+        <div class="page-title">
+            📚 IBD-Kennisbank
+        </div>
+
+        <div class="card">
+            Publieke kennisbank laden...
+        </div>
+    `;
+
+    try {
+
+        // Publieke gegevens moeten afkomstig zijn
+        // uit een afzonderlijke publicatiebron.
+        // Geen toegang tot DatabaseService.cache.
+
+        const response = await fetch(
+            "./public-knowledge.json",
+            {
+                cache: "no-store"
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                "Publieke kennisbank niet bereikbaar. HTTP " +
+                response.status
+            );
+        }
+
+        const data = await response.json();
+
+        const documents =
+            getPublicKnowledgeDocuments(
+                Array.isArray(data)
+                    ? data
+                    : data.documents
+            );
+
+        const title = document.createElement("div");
+        title.className = "page-title";
+        title.textContent = "📚 IBD-Kennisbank";
+
+        const card = document.createElement("div");
+        card.className = "card";
+
+        const heading = document.createElement("h3");
+        heading.textContent = "Publieke documenten";
+
+        card.appendChild(heading);
+
+        if (documents.length === 0) {
+
+            const empty = document.createElement("p");
+            empty.textContent =
+                "Er zijn nog geen goedgekeurde documenten gepubliceerd.";
+
+            card.appendChild(empty);
+
+        } else {
+
+            const list = document.createElement("ul");
+
+            documents.forEach(item => {
+
+                const li = document.createElement("li");
+
+                li.textContent =
+                    item.title ||
+                    "Document zonder titel";
+
+                list.appendChild(li);
+
+            });
+
+            card.appendChild(list);
+
+        }
+
+        container.replaceChildren(title, card);
+
+    } catch (error) {
+
+        console.error(
+            "Publieke kennisbank:",
+            error
+        );
+
+        container.innerHTML = `
+            <div class="page-title">
+                IBD-Kennisbank
+            </div>
+
+            <div class="card">
+                De publieke kennisbank is momenteel
+                niet beschikbaar.
+            </div>
+        `;
+
+    }
+
+}
+
 async function loadUsers() {
 
     try {

@@ -1,0 +1,51 @@
+{
+  "documents": [
+    {
+      "id": "demo-ibd-001",
+      "title": "Wat is IBD?",
+      "description": "Voorbeeldtekst: een algemene introductie tot inflammatoire darmziekten. Vervang deze tekst na inhoudelijke controle.",
+      "taxonomy": {
+        "mainCategory": "Basisinformatie",
+        "subCategory": "Algemeen"
+      },
+      "tags": [
+        "IBD",
+        "introductie"
+      ],
+      "publicationStatus": "published",
+      "visibility": "public",
+      "approved": true
+    },
+    {
+      "id": "demo-ibd-002",
+      "title": "Leven met IBD",
+      "description": "Voorbeeldtekst voor een toekomstige patiëntenpagina. Nog niet medisch of redactioneel gevalideerd.",
+      "taxonomy": {
+        "mainCategory": "Leven met IBD",
+        "subCategory": "Dagelijks leven"
+      },
+      "tags": [
+        "dagelijks leven",
+        "zelfzorg"
+      ],
+      "publicationStatus": "published",
+      "visibility": "public",
+      "approved": true
+    },
+    {
+      "id": "demo-ibd-003",
+      "title": "Concept over voeding",
+      "description": "Demonstratie van een niet-gepubliceerd item.",
+      "taxonomy": {
+        "mainCategory": "Voeding",
+        "subCategory": "Algemeen"
+      },
+      "tags": [
+        "voeding"
+      ],
+      "publicationStatus": "draft",
+      "visibility": "private",
+      "approved": false
+    }
+  ]
+}

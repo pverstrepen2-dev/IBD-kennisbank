@@ -2058,31 +2058,33 @@ async function addMicrosoftAccount()
     }
 }
 
-async function loadCurrentRole(){
+async function loadCurrentRole() {
 
-    const users =
-        await loadUsers();
+    const users = await loadUsers();
 
-    const user =
-        users.find(
+    const email =
+        currentUser?.email
+            ?.trim()
+            ?.toLowerCase();
 
-            u =>
+    const user = users.find(u =>
 
-                currentUser &&
+        typeof u.email === "string" &&
 
-                u.email.toLowerCase()
+        u.email.trim().toLowerCase() === email &&
 
-                ===
+        u.active === true
 
-                currentUser.email.toLowerCase()
+    );
 
-        );
+    currentRole = user?.role || "Geen toegang";
 
-    currentRole =
+    console.log(
+        "Gebruikersrol geladen:",
+        currentRole
+    );
 
-        user?.role ||
-
-        "Lezen";
+    return currentRole;
 
 }
 

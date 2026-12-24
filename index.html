@@ -11617,40 +11617,365 @@ console.log(
 
 }
 
-async function renderUsers(){
+async function renderUsers() {
 
-    const users =
-        await loadUsers();
+    const container =
+        document.getElementById("ccvContent");
 
-    document.getElementById(
-        "ccvContent"
-    ).innerHTML = `
+    if (!container) {
+        console.error("ccvContent ontbreekt.");
+        return;
+    }
 
-        <div class="page-title">
+    container.innerHTML =
+        '<div class="page-title">Gebruikersbeheer</div>' +
+        '<div class="card">Gebruikers laden...</div>';
 
-            Gebruikersbeheer
+    try {
 
-        </div>
+        const role = await loadCurrentRole();
 
-        <div class="card">
+        if (role !== "Administrator") {
+            container.innerHTML =
+                '<div class="page-title">Gebruikersbeheer</div>' +
+                '<div class="card">Geen toegang tot gebruikersbeheer.</div>';
+            return;
+        }
 
-            Gebruikers:
+        const users = await loadUsers();
 
-            <br><br>
+        const escapeHtml = value =>
+            String(value ?? "").replace(
+                /[&<>"']/g,
+                char => ({
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#39;"
+                })[char]
+            );
 
-            ${users.map(
+        const administratorEmail =
+            "ccv_vzw@outlook.com";
 
-                u =>
+        const rows = users.map((user, index) => {
 
-                `${u.email}
-                (${u.role})`
+            const email =
+                String(user.email || "").toLowerCase();
 
-            ).join("<br>")}
+            const protectedAdmin =
+                email === administratorEmail;
 
-        </div>
+            const status =
+                user.active === true
+                    ? "Actief"
+                    : "Inactief";
 
-    `;
+            return `
+                <tr>
+                    <td>${escapeHtml(user.email)}</td>
+                    <td>${escapeHtml(user.role)}</td>
+                    <td>${status}</td>
+                    <td>
+                        ${
+                            protectedAdmin
+                                ? "Beschermde administrator"
+                                : `
+                                    <button
+                                        type="button"
+                                        class="action-btn"
+                                        data-user-action="toggle"
+                                        data-user-index="${index}"
+                                    >
+                                        ${
+                                            user.active
+                                                ? "Deactiveren"
+                                                : "Activeren"
+                                        }
+                                    </button>
+                                `
+                        }
+                    </td>
+                </tr>
+            `;
 
+        }).join("");
+
+        container.innerHTML = `
+
+            <div class="page-title">
+                👥 Gebruikersbeheer
+            </div>
+
+            <div class="card">
+
+                <h3>Geregistreerde gebruikers</h3>
+
+                <div style="overflow-x:auto">
+
+                    <table style="
+                        width:100%;
+                        border-collapse:collapse;
+                    ">
+
+                        <thead>
+                            <tr>
+                                <th>E-mailadres</th>
+                                <th>Rol</th>
+                                <th>Status</th>
+                                <th>Actie</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            ${rows}
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+            <div class="card">
+
+                <h3>➕ Gebruiker toevoegen</h3>
+
+                <form id="addUserForm">
+
+                    <label for="newUserEmail">
+                        Microsoft-e-mailadres
+                    </label>
+
+                    <input
+                        id="newUserEmail"
+                        type="email"
+                        required
+                        autocomplete="off"
+                        style="
+                            width:100%;
+                            padding:10px;
+                            margin:10px 0;
+                        "
+                    >
+
+                    <label for="newUserRole">
+                        Gebruikersrol
+                    </label>
+
+                    <select
+                        id="newUserRole"
+                        style="
+                            width:100%;
+                            padding:10px;
+                            margin:10px 0;
+                        "
+                    >
+                        <option value="Lezen">
+                            Lezen
+                        </option>
+
+                        <option value="Redacteur">
+                            Redacteur
+                        </option>
+
+                        <option value="Administrator">
+                            Administrator
+                        </option>
+                    </select>
+
+                    <button
+                        type="submit"
+                        class="action-btn"
+                    >
+                        Gebruiker toevoegen
+                    </button>
+
+                </form>
+
+                <p id="userManagementMessage"
+                   role="status"
+                   aria-live="polite"></p>
+
+            </div>
+        `;
+
+        const message =
+            document.getElementById(
+                "userManagementMessage"
+            );
+
+        const form =
+            document.getElementById("addUserForm");
+
+        let busy = false;
+
+        async function commitUsers(nextUsers) {
+
+            if (busy) return;
+
+            busy = true;
+
+            const previous =
+                structuredClone(usersCache);
+
+            try {
+
+                // Beheerder opnieuw controleren.
+                const verifiedRole =
+                    await loadCurrentRole();
+
+                if (verifiedRole !== "Administrator") {
+                    throw new Error(
+                        "Geen administratorrechten."
+                    );
+                }
+
+                // loadCurrentRole kan de cache vernieuwen.
+                // Controleer daarom de uitgangsversie.
+                if (
+                    JSON.stringify(usersCache) !==
+                    JSON.stringify(previous)
+                ) {
+                    throw new Error(
+                        "Gebruikerslijst is gewijzigd. " +
+                        "Vernieuw het overzicht."
+                    );
+                }
+
+                usersCache =
+                    structuredClone(nextUsers);
+
+                await saveUsers();
+
+                message.textContent =
+                    "Gebruikerslijst opgeslagen.";
+
+                await renderUsers();
+
+            } catch (error) {
+
+                usersCache = previous;
+
+                message.textContent =
+                    "Opslag niet bevestigd: " +
+                    error.message;
+
+                console.error(error);
+
+            } finally {
+
+                busy = false;
+
+            }
+        }
+
+        form.addEventListener(
+            "submit",
+            async event => {
+
+                event.preventDefault();
+
+                if (busy) return;
+
+                const email =
+                    document.getElementById(
+                        "newUserEmail"
+                    ).value.trim().toLowerCase();
+
+                const selectedRole =
+                    document.getElementById(
+                        "newUserRole"
+                    ).value;
+
+                if (
+                    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+                ) {
+                    message.textContent =
+                        "Ongeldig e-mailadres.";
+                    return;
+                }
+
+                if (
+                    usersCache.some(user =>
+                        String(user.email).toLowerCase() === email
+                    )
+                ) {
+                    message.textContent =
+                        "Deze gebruiker bestaat al.";
+                    return;
+                }
+
+                const nextUsers =
+                    structuredClone(usersCache);
+
+                nextUsers.push({
+                    email,
+                    role: selectedRole,
+                    active: true
+                });
+
+                await commitUsers(nextUsers);
+
+            }
+        );
+
+        container.querySelectorAll(
+            '[data-user-action="toggle"]'
+        ).forEach(button => {
+
+            button.addEventListener(
+                "click",
+                async () => {
+
+                    if (busy) return;
+
+                    const index =
+                        Number(button.dataset.userIndex);
+
+                    const nextUsers =
+                        structuredClone(usersCache);
+
+                    if (
+                        !Number.isInteger(index) ||
+                        !nextUsers[index]
+                    ) {
+                        return;
+                    }
+
+                    const user = nextUsers[index];
+
+                    if (
+                        String(user.email).toLowerCase() ===
+                        administratorEmail
+                    ) {
+                        message.textContent =
+                            "De hoofdadministrator is beschermd.";
+                        return;
+                    }
+
+                    user.active = !user.active;
+
+                    await commitUsers(nextUsers);
+
+                }
+            );
+
+        });
+
+    } catch (error) {
+
+        console.error(
+            "Gebruikersbeheer laden mislukt:",
+            error
+        );
+
+        container.innerHTML =
+            '<div class="page-title">Gebruikersbeheer</div>' +
+            '<div class="card">Gebruikersbeheer kon niet worden geladen.</div>';
+
+    }
 }
 
 async function renderWebsites(){

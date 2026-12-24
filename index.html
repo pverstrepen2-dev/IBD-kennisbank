@@ -11951,8 +11951,47 @@ async function renderUsers() {
         container.querySelectorAll(
             '[data-user-action="toggle"]'
         ).forEach(button => {
+       
+            button.addEventListener(
+                "click",
+                async () => {
 
-        // ============================================
+                    if (busy) return;
+
+                    const index =
+                        Number(button.dataset.userIndex);
+
+                    const nextUsers =
+                        structuredClone(usersCache);
+
+                    if (
+                        !Number.isInteger(index) ||
+                        !nextUsers[index]
+                    ) {
+                        return;
+                    }
+
+                    const user = nextUsers[index];
+
+                    if (
+                        String(user.email).toLowerCase() ===
+                        administratorEmail
+                    ) {
+                        message.textContent =
+                            "De hoofdadministrator is beschermd.";
+                        return;
+                    }
+
+                    user.active = !user.active;
+
+                    await commitUsers(nextUsers);
+
+                }
+            );
+
+        });
+
+    // ============================================
 // GEBRUIKERSROL WIJZIGEN
 // ============================================
 
@@ -12037,45 +12076,6 @@ container.querySelectorAll(
     );
 
 });
-
-            button.addEventListener(
-                "click",
-                async () => {
-
-                    if (busy) return;
-
-                    const index =
-                        Number(button.dataset.userIndex);
-
-                    const nextUsers =
-                        structuredClone(usersCache);
-
-                    if (
-                        !Number.isInteger(index) ||
-                        !nextUsers[index]
-                    ) {
-                        return;
-                    }
-
-                    const user = nextUsers[index];
-
-                    if (
-                        String(user.email).toLowerCase() ===
-                        administratorEmail
-                    ) {
-                        message.textContent =
-                            "De hoofdadministrator is beschermd.";
-                        return;
-                    }
-
-                    user.active = !user.active;
-
-                    await commitUsers(nextUsers);
-
-                }
-            );
-
-        });
 
     } catch (error) {
 

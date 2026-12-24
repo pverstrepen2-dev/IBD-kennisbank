@@ -30091,6 +30091,33 @@ function renderMedicationInteractions() {
 
         <div class="card">
 
+    <h3>📂 Medicatiecatalogus</h3>
+
+    <p>
+        Laad de medicatiecatalogus vanuit
+        je beveiligde OneDrive-map of computer.
+    </p>
+
+    <button
+        type="button"
+        class="action-btn"
+        id="loadMedicationCatalogBtn"
+    >
+        📂 Medicatiecatalogus laden
+    </button>
+
+    <p
+        id="medicationCatalogStatus"
+        aria-live="polite"
+        style="margin-top:12px;"
+    >
+        Nog geen catalogus geladen.
+    </p>
+
+</div>
+
+        <div class="card">
+
             <h3>🔍 Geregistreerde interacties</h3>
 
             ${
@@ -30129,7 +30156,79 @@ function renderMedicationInteractions() {
             </p>
 
         </div>
-    `;
+        `;
+
+    const loadButton =
+        document.getElementById(
+            "loadMedicationCatalogBtn"
+        );
+
+    const statusElement =
+        document.getElementById(
+            "medicationCatalogStatus"
+        );
+
+    if (loadButton && statusElement) {
+
+        loadButton.addEventListener(
+            "click",
+            async () => {
+
+                loadButton.disabled = true;
+
+                statusElement.textContent =
+                    "Catalogus selecteren...";
+
+                try {
+
+                    const result =
+                        await PrivateMedicationCatalog
+                            .chooseFile();
+
+                    if (result.cancelled) {
+
+                        statusElement.textContent =
+                            "Geen bestand geselecteerd.";
+
+                        return;
+                    }
+
+                    if (!result.loaded) {
+
+                        statusElement.textContent =
+                            "Catalogus niet geladen.";
+
+                        return;
+                    }
+
+                    statusElement.textContent =
+                        "✅ Catalogus geladen: " +
+                        result.medications +
+                        " geneesmiddelen en " +
+                        result.combinations +
+                        " combinaties.";
+
+                } catch (error) {
+
+                    console.error(
+                        "Catalogus laden:",
+                        error
+                    );
+
+                    statusElement.textContent =
+                        "❌ " + error.message;
+
+                } finally {
+
+                    loadButton.disabled = false;
+
+                }
+
+            }
+        );
+
+    }
+
 }
 
 function renderMedicationIBDImpact() {

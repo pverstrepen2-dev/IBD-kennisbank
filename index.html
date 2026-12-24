@@ -11073,14 +11073,17 @@ async function loadUsers() {
             );
         }
 
-        usersCache = users;
+       usersCache = users;
 
-        console.log(
-            "Gebruikers geladen:",
-            users.length
-        );
+saveUsers.baseline =
+    structuredClone(users);
 
-        return users;
+console.log(
+    "Gebruikers geladen:",
+    users.length
+);
+
+return users;
 
     } catch (error) {
 

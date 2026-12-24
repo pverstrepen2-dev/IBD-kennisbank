@@ -29717,26 +29717,61 @@ function renderMedicationEffects() {
 }
 
 // ============================================
-// PRIVÉ MEDICATIECATALOGUS
+// PRIVÉ MEDICATIECATALOGUS V1.2
 // JSON IMPORT - ALLEEN LEZEN
 // ============================================
 
 const PrivateMedicationCatalog = (() => {
 
     let catalog = null;
+    let lastError = null;
+
+    function makeError(code, message) {
+
+        const error = new Error(message);
+        error.code = code;
+
+        return error;
+    }
 
     function validate(data) {
 
+        if (!data || typeof data !== "object") {
+            throw makeError(
+                "INVALID_JSON",
+                "Het bestand bevat geen geldige catalogus."
+            );
+        }
+
+        if (data.schemaVersion !== "1.1") {
+            throw makeError(
+                "INVALID_VERSION",
+                "Onjuiste catalogusversie. Versie 1.1 is vereist."
+            );
+        }
+
+        if (!Array.isArray(data.medications)) {
+            throw makeError(
+                "MISSING_MEDICATIONS",
+                "De geneesmiddelenlijst ontbreekt."
+            );
+        }
+
+        if (!Array.isArray(data.combinations)) {
+            throw makeError(
+                "MISSING_COMBINATIONS",
+                "De interactiecombinaties ontbreken."
+            );
+        }
+
         if (
-            !data ||
-            data.schemaVersion !== "1.1" ||
-            !Array.isArray(data.medications) ||
-            !Array.isArray(data.combinations) ||
             !data.sources ||
-            typeof data.sources !== "object"
+            typeof data.sources !== "object" ||
+            Array.isArray(data.sources)
         ) {
-            throw new Error(
-                "Ongeldige medicatiecatalogus."
+            throw makeError(
+                "MISSING_SOURCES",
+                "De bronvermeldingen ontbreken."
             );
         }
 
@@ -29754,8 +29789,9 @@ const PrivateMedicationCatalog = (() => {
                 !names.has(item.medicationB) ||
                 item.medicationA === item.medicationB
             ) {
-                throw new Error(
-                    "Ongeldige geneesmiddelcombinatie."
+                throw makeError(
+                    "INVALID_COMBINATION",
+                    "Een geneesmiddelcombinatie is ongeldig."
                 );
             }
 
@@ -29765,22 +29801,37 @@ const PrivateMedicationCatalog = (() => {
             ].sort().join("|");
 
             if (pairs.has(key)) {
-                throw new Error(
-                    "Dubbele geneesmiddelcombinatie."
+                throw makeError(
+                    "DUPLICATE_COMBINATION",
+                    "Dubbele geneesmiddelcombinatie gevonden: " +
+                    key
                 );
             }
 
             pairs.add(key);
 
             if (
-                !item.verification ||
-                typeof item.verification.status !== "string"
+                !Array.isArray(item.sourceIds) ||
+                item.sourceIds.some(
+                    id => !Object.hasOwn(data.sources, id)
+                )
             ) {
-                throw new Error(
-                    "Verificatiegegevens ontbreken."
+                throw makeError(
+                    "INVALID_SOURCE",
+                    "Een bronverwijzing ontbreekt of is ongeldig."
                 );
             }
 
+            if (
+                !item.verification ||
+                typeof item.verification.status !== "string"
+            ) {
+                throw makeError(
+                    "MISSING_VERIFICATION",
+                    "Verificatiegegevens ontbreken voor " +
+                    item.id
+                );
+            }
         }
 
         return data;
@@ -29789,49 +29840,100 @@ const PrivateMedicationCatalog = (() => {
     async function importFile(file) {
 
         catalog = null;
+        lastError = null;
 
-        if (
-            !(file instanceof File) ||
-            !file.name.toLowerCase().endsWith(".json") ||
-            file.size > 1024 * 1024
-        ) {
-            throw new Error(
-                "Selecteer een geldig JSON-bestand kleiner dan 1 MB."
+        try {
+
+            if (!(file instanceof File)) {
+                throw makeError(
+                    "NO_FILE",
+                    "Er werd geen geldig bestand geselecteerd."
+                );
+            }
+
+            if (!file.name.toLowerCase().endsWith(".json")) {
+                throw makeError(
+                    "INVALID_EXTENSION",
+                    "Selecteer een bestand met de extensie .json."
+                );
+            }
+
+            if (file.size === 0) {
+                throw makeError(
+                    "EMPTY_FILE",
+                    "Het geselecteerde bestand is leeg."
+                );
+            }
+
+            if (file.size > 1024 * 1024) {
+                throw makeError(
+                    "FILE_TOO_LARGE",
+                    "Het bestand is groter dan 1 MB."
+                );
+            }
+
+            let text;
+
+            try {
+                text = await file.text();
+            } catch {
+                throw makeError(
+                    "READ_ERROR",
+                    "Het bestand kon niet worden gelezen."
+                );
+            }
+
+            let parsed;
+
+            try {
+                parsed = JSON.parse(text);
+            } catch {
+                throw makeError(
+                    "JSON_PARSE_ERROR",
+                    "De JSON bevat een syntaxisfout."
+                );
+            }
+
+            catalog = structuredClone(
+                validate(parsed)
             );
+
+            return summary();
+
+        } catch (error) {
+
+            catalog = null;
+
+            lastError = {
+                code: error.code || "UNKNOWN_ERROR",
+                message:
+                    error.message ||
+                    "Onbekende fout bij het laden."
+            };
+
+            console.error(
+                "Medicatiecatalogus:",
+                lastError
+            );
+
+            throw error;
         }
-
-        const text = await file.text();
-
-        const parsed = JSON.parse(text);
-
-        catalog = structuredClone(
-            validate(parsed)
-        );
-
-        return summary();
     }
 
     function summary() {
 
         if (!catalog) {
             return {
-                loaded: false
+                loaded: false,
+                error: lastError
             };
         }
 
         return {
-
             loaded: true,
-
-            version:
-                catalog.schemaVersion,
-
-            medications:
-                catalog.medications.length,
-
-            combinations:
-                catalog.combinations.length,
-
+            version: catalog.schemaVersion,
+            medications: catalog.medications.length,
+            combinations: catalog.combinations.length,
             clinicallyVerified:
                 catalog.combinations.filter(item =>
                     item.verification.status ===
@@ -29839,9 +29941,7 @@ const PrivateMedicationCatalog = (() => {
                     item.verification.verifiedBy &&
                     item.verification.verifiedAt
                 ).length
-
         };
-
     }
 
     function snapshot() {
@@ -29849,11 +29949,12 @@ const PrivateMedicationCatalog = (() => {
         return catalog
             ? structuredClone(catalog)
             : null;
-
     }
 
     function clear() {
+
         catalog = null;
+        lastError = null;
     }
 
     function chooseFile() {
@@ -29883,16 +29984,13 @@ const PrivateMedicationCatalog = (() => {
                     try {
 
                         const result =
-                            await importFile(
-                                input.files[0]
-                            );
+                            await importFile(input.files[0]);
 
                         resolve(result);
 
                     } catch (error) {
 
                         reject(error);
-
                     }
 
                 },
@@ -29900,19 +29998,15 @@ const PrivateMedicationCatalog = (() => {
             );
 
             input.click();
-
         });
-
     }
 
     return Object.freeze({
-
         importFile,
         chooseFile,
         summary,
         snapshot,
         clear
-
     });
 
 })();

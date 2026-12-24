@@ -1,51 +1,94 @@
 {
   "documents": [
     {
-      "id": "demo-ibd-001",
+      "id": "ccv-public-001",
       "title": "Wat is IBD?",
-      "description": "Voorbeeldtekst: een algemene introductie tot inflammatoire darmziekten. Vervang deze tekst na inhoudelijke controle.",
+      "description": "IBD is een verzamelnaam voor chronische ontstekingsziekten van het spijsverteringskanaal. De ziekte van Crohn en colitis ulcerosa zijn bekende vormen. Het verloop verschilt per persoon.",
       "taxonomy": {
         "mainCategory": "Basisinformatie",
         "subCategory": "Algemeen"
       },
       "tags": [
         "IBD",
-        "introductie"
+        "ontsteking"
       ],
       "publicationStatus": "published",
       "visibility": "public",
-      "approved": true
+      "approved": true,
+      "editorialReview": "nog te bevestigen door CCV-VZW",
+      "sourceUrl": "https://www.crohn-colitis.nl/over-crohn-colitis/ziekte-en-behandeling/inflammatory-bowel-disease-ibd/"
     },
     {
-      "id": "demo-ibd-002",
-      "title": "Leven met IBD",
-      "description": "Voorbeeldtekst voor een toekomstige patiëntenpagina. Nog niet medisch of redactioneel gevalideerd.",
+      "id": "ccv-public-002",
+      "title": "Ziekte van Crohn",
+      "description": "Bij de ziekte van Crohn kunnen ontstekingen voorkomen in verschillende delen van het spijsverteringskanaal, van mond tot anus. De ziekte kent vaak perioden met meer en minder klachten.",
       "taxonomy": {
-        "mainCategory": "Leven met IBD",
-        "subCategory": "Dagelijks leven"
-      },
-      "tags": [
-        "dagelijks leven",
-        "zelfzorg"
-      ],
-      "publicationStatus": "published",
-      "visibility": "public",
-      "approved": true
-    },
-    {
-      "id": "demo-ibd-003",
-      "title": "Concept over voeding",
-      "description": "Demonstratie van een niet-gepubliceerd item.",
-      "taxonomy": {
-        "mainCategory": "Voeding",
+        "mainCategory": "Ziektebeelden",
         "subCategory": "Algemeen"
       },
       "tags": [
-        "voeding"
+        "Crohn",
+        "darm"
       ],
-      "publicationStatus": "draft",
-      "visibility": "private",
-      "approved": false
+      "publicationStatus": "published",
+      "visibility": "public",
+      "approved": true,
+      "editorialReview": "nog te bevestigen door CCV-VZW",
+      "sourceUrl": "https://www.crohn-colitis.nl/over-crohn-colitis/ziekte-en-behandeling/ziekte-van-crohn/"
+    },
+    {
+      "id": "ccv-public-003",
+      "title": "Colitis ulcerosa",
+      "description": "Colitis ulcerosa veroorzaakt een chronische ontsteking van het slijmvlies van de dikke darm. De ontsteking begint in de endeldarm en kan zich verder uitbreiden.",
+      "taxonomy": {
+        "mainCategory": "Ziektebeelden",
+        "subCategory": "Algemeen"
+      },
+      "tags": [
+        "colitis",
+        "dikke darm"
+      ],
+      "publicationStatus": "published",
+      "visibility": "public",
+      "approved": true,
+      "editorialReview": "nog te bevestigen door CCV-VZW",
+      "sourceUrl": "https://www.crohn-colitis.nl/over-crohn-colitis/ziekte-en-behandeling/colitis-ulcerosa/"
+    },
+    {
+      "id": "ccv-public-004",
+      "title": "Veelvoorkomende klachten bij IBD",
+      "description": "Klachten kunnen onder meer bestaan uit langdurige diarree, buikpijn, vermoeidheid en onbedoeld gewichtsverlies. Bloed bij de ontlasting kan ook voorkomen. Neem bij aanhoudende of ernstige klachten contact op met een zorgverlener.",
+      "taxonomy": {
+        "mainCategory": "Klachten",
+        "subCategory": "Algemeen"
+      },
+      "tags": [
+        "symptomen",
+        "vermoeidheid"
+      ],
+      "publicationStatus": "published",
+      "visibility": "public",
+      "approved": true,
+      "editorialReview": "nog te bevestigen door CCV-VZW",
+      "sourceUrl": "https://www.nhs.uk/conditions/inflammatory-bowel-disease/"
+    },
+    {
+      "id": "ccv-public-005",
+      "title": "Opstoten en remissie",
+      "description": "Bij IBD kunnen perioden met actieve klachten (opstoten) worden afgewisseld met perioden waarin klachten verminderen of verdwijnen (remissie). Behandeling en opvolging worden afgestemd met het behandelteam.",
+      "taxonomy": {
+        "mainCategory": "Leven met IBD",
+        "subCategory": "Algemeen"
+      },
+      "tags": [
+        "opstoot",
+        "remissie"
+      ],
+      "publicationStatus": "published",
+      "visibility": "public",
+      "approved": true,
+      "editorialReview": "nog te bevestigen door CCV-VZW",
+      "sourceUrl": "https://www.niddk.nih.gov/health-information/digestive-diseases/crohns-disease/definition-facts."
     }
   ]
 }

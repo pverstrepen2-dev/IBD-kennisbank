@@ -62822,37 +62822,64 @@ analyzeMedicationIBDImpact(){
 analyzeMedicationInteractions(){
 
     const health =
-        DatabaseService.cache
-        ?.healthData || {};
+        DatabaseService.cache?.healthData || {};
 
     const schedules =
-        health.medicationSchedules || [];
+        Array.isArray(health.medicationSchedules)
+            ? health.medicationSchedules
+            : [];
 
     const interactions =
-        health.medicationInteractions || [];
+        Array.isArray(health.medicationInteractions)
+            ? health.medicationInteractions
+            : [];
 
-    return interactions.filter(
+    // Alleen actieve medicatieschema's
 
-        interaction =>
-
-            schedules.some(
-                s =>
-                s.medication ===
-                interaction.medicationA
+    const activeNames = new Set(
+        schedules
+            .filter(s => s?.active === true)
+            .map(s =>
+                normalizeMedicationName(
+                    s.medication
+                )
             )
-
-            &&
-
-            schedules.some(
-                s =>
-                s.medication ===
-                interaction.medicationB
-            )
-
+            .filter(Boolean)
     );
 
-}
-,
+    // Alleen geregistreerde interacties
+    // tussen actieve geneesmiddelen
+
+    return interactions.filter(interaction => {
+
+        if (!interaction) return false;
+
+        const medicationA =
+            normalizeMedicationName(
+                interaction.medicationA
+            );
+
+        const medicationB =
+            normalizeMedicationName(
+                interaction.medicationB
+            );
+
+        if (
+            !medicationA ||
+            !medicationB ||
+            medicationA === medicationB
+        ) {
+            return false;
+        }
+
+        return (
+            activeNames.has(medicationA) &&
+            activeNames.has(medicationB)
+        );
+
+    });
+
+},
 
 calculateMedicationAdjustedFlareRisk(){
 

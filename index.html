@@ -5323,6 +5323,177 @@ function analyzeHealthData()
     return insights;
 }
 
+// ============================================
+// MEDICATIENAMEN NORMALISEREN
+// ============================================
+
+function normalizeMedicationName(name) {
+
+    if (!name) return "";
+
+    const original = String(name);
+
+    const value = original
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[_-]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+    if (/remsima|infliximab/.test(value)) {
+        return "Remsima";
+    }
+
+    if (/tranxene|clorazepaat/.test(value)) {
+        return "Tranxene";
+    }
+
+    if (/venlafax|velanfax/.test(value)) {
+        return "Venlafaxine Retard";
+    }
+
+    if (/sevikar/.test(value)) {
+        return "Sevikar";
+    }
+
+    if (/bisoprolol/.test(value)) {
+        return "Bisoprolol";
+    }
+
+    return original.trim();
+
+}
+
+// ============================================
+// DUBBELE MEDICATIEREGISTRATIES CONTROLEREN
+// ALLEEN-LEZEN
+// ============================================
+
+function inspectDuplicateMedications() {
+
+    const health = databaseCache?.healthData;
+
+    if (!health) {
+        console.warn(
+            "Geen medische gegevens beschikbaar."
+        );
+        return [];
+    }
+
+    const records = [];
+
+    // Actieve medicatie
+
+    (health.medication || [])
+        .filter(item => item?.active === true)
+        .forEach(item => {
+
+            records.push({
+
+                source: "medication",
+
+                id: item.id,
+
+                originalName: item.name,
+
+                normalizedName:
+                    normalizeMedicationName(item.name)
+
+            });
+
+        });
+
+    // Actieve medicatieschema's
+
+    (health.medicationSchedules || [])
+        .filter(item => item?.active === true)
+        .forEach(item => {
+
+            records.push({
+
+                source: "medicationSchedules",
+
+                id: item.id,
+
+                originalName: item.medication,
+
+                normalizedName:
+                    normalizeMedicationName(
+                        item.medication
+                    )
+
+            });
+
+        });
+
+    // Groeperen
+
+    const groups = {};
+
+    records.forEach(record => {
+
+        const key =
+            record.normalizedName.toLowerCase();
+
+        if (!groups[key]) {
+            groups[key] = [];
+        }
+
+        groups[key].push(record);
+
+    });
+
+    // Markeringen uitsluitend in het resultaat
+
+    const results = [];
+
+    Object.values(groups).forEach(group => {
+
+        const duplicate =
+            group.length > 1;
+
+        group.forEach(record => {
+
+            results.push({
+
+                ...record,
+
+                duplicate,
+
+                duplicateCount:
+                    group.length
+
+            });
+
+        });
+
+    });
+
+    console.table(results);
+
+    console.log(
+        "Totaal actieve registraties:",
+        records.length
+    );
+
+    console.log(
+        "Unieke geneesmiddelen:",
+        Object.keys(groups).length
+    );
+
+    console.log(
+        "Groepen met meerdere registraties:",
+        Object.values(groups)
+            .filter(group =>
+                group.length > 1
+            ).length
+    );
+
+    return results;
+
+}
+
 async function buildMedicationIndex()
 {
     const entries =

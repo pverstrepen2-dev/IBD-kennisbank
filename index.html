@@ -11675,7 +11675,34 @@ async function renderUsers() {
             return `
                 <tr>
                     <td>${escapeHtml(user.email)}</td>
-                    <td>${escapeHtml(user.role)}</td>
+                    <td>
+    ${
+        protectedAdmin
+            ? `<strong>Administrator</strong>`
+            : `
+                <select
+                    class="user-role-select"
+                    data-user-index="${index}"
+                    aria-label="Rol van ${escapeHtml(user.email)}"
+                >
+                    <option value="Lezen"
+                        ${user.role === "Lezen" ? "selected" : ""}>
+                        Lezen
+                    </option>
+
+                    <option value="Redacteur"
+                        ${user.role === "Redacteur" ? "selected" : ""}>
+                        Redacteur
+                    </option>
+
+                    <option value="Administrator"
+                        ${user.role === "Administrator" ? "selected" : ""}>
+                        Administrator
+                    </option>
+                </select>
+            `
+    }
+</td>
                     <td>${status}</td>
                     <td>
                         ${
@@ -11924,6 +11951,92 @@ async function renderUsers() {
         container.querySelectorAll(
             '[data-user-action="toggle"]'
         ).forEach(button => {
+
+        // ============================================
+// GEBRUIKERSROL WIJZIGEN
+// ============================================
+
+container.querySelectorAll(
+    ".user-role-select"
+).forEach(select => {
+
+    select.addEventListener(
+        "change",
+        async () => {
+
+            if (busy) return;
+
+            const index =
+                Number(select.dataset.userIndex);
+
+            const nieuweRol =
+                select.value;
+
+            const toegestaneRollen = [
+                "Administrator",
+                "Redacteur",
+                "Lezen"
+            ];
+
+            if (
+                !Number.isInteger(index) ||
+                !toegestaneRollen.includes(nieuweRol)
+            ) {
+                message.textContent =
+                    "Ongeldige rolkeuze.";
+                return;
+            }
+
+            const nextUsers =
+                structuredClone(usersCache);
+
+            const user =
+                nextUsers[index];
+
+            if (!user) {
+                message.textContent =
+                    "Gebruiker niet gevonden.";
+                return;
+            }
+
+            if (
+                String(user.email).toLowerCase() ===
+                "ccv_vzw@outlook.com"
+            ) {
+                message.textContent =
+                    "De hoofdadministrator is beschermd.";
+                return;
+            }
+
+            if (user.role === nieuweRol) {
+                return;
+            }
+
+            const oudeRol =
+                user.role;
+
+            const bevestigd = confirm(
+                "Rol wijzigen voor " +
+                user.email +
+                "?\n\n" +
+                oudeRol +
+                " → " +
+                nieuweRol
+            );
+
+            if (!bevestigd) {
+                select.value = oudeRol;
+                return;
+            }
+
+            user.role = nieuweRol;
+
+            await commitUsers(nextUsers);
+
+        }
+    );
+
+});
 
             button.addEventListener(
                 "click",

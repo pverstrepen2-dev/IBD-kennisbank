@@ -11173,47 +11173,337 @@ async function saveWebsites(){
 
 }
 
-async function saveUsers(){
+async function saveUsers() {
 
-    const token =
-        await getAccessToken();
+    if (saveUsers.busy) {
+        throw new Error(
+            "Er is al een gebruikersopslag bezig."
+        );
+    }
 
-    await fetch(
+    saveUsers.busy = true;
 
-        `https://graph.microsoft.com/v1.0/me/drive/items/${USERS_CONFIG.fileId}/content`,
+    try {
 
-        {
+        // 1. Controleer de aangemelde beheerder.
 
-            method:"PUT",
+        const token = await getAccessToken();
 
-            headers:{
-
-                Authorization:
-
-                    "Bearer " + token,
-
-                "Content-Type":
-
-                    "application/json"
-
-            },
-
-            body:
-
-                JSON.stringify(
-
-                    usersCache,
-
-                    null,
-
-                    2
-
-                )
-
+        if (!token) {
+            throw new Error(
+                "Geen Microsoft-toegangstoken."
+            );
         }
 
-    );
+        const accountResponse = await fetch(
+            "https://graph.microsoft.com/v1.0/me",
+            {
+                headers: {
+                    Authorization: "Bearer " + token
+                }
+            }
+        );
 
+        if (!accountResponse.ok) {
+            throw new Error(
+                "Microsoft-account controleren mislukt."
+            );
+        }
+
+        const account = await accountResponse.json();
+
+        const accountEmail = String(
+            account.mail ||
+            account.userPrincipalName ||
+            ""
+        ).trim().toLowerCase();
+
+        const beheerderEmail =
+            "ccv_vzw@outlook.com";
+
+        if (accountEmail !== beheerderEmail) {
+            throw new Error(
+                "Opslag geweigerd: verkeerd Microsoft-account."
+            );
+        }
+
+        // 2. Controleer de lokale gebruikerslijst.
+
+        if (!Array.isArray(usersCache)) {
+            throw new Error(
+                "Gebruikerscache is ongeldig."
+            );
+        }
+
+        const kandidaten =
+            structuredClone(usersCache);
+
+        if (kandidaten.length === 0) {
+            throw new Error(
+                "Een lege gebruikerslijst mag niet worden opgeslagen."
+            );
+        }
+
+        const emails = new Set();
+
+        for (const user of kandidaten) {
+
+            if (
+                !user ||
+                typeof user.email !== "string" ||
+                typeof user.role !== "string" ||
+                typeof user.active !== "boolean"
+            ) {
+                throw new Error(
+                    "Ongeldige gebruikersregistratie."
+                );
+            }
+
+            const email =
+                user.email.trim().toLowerCase();
+
+            if (
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+            ) {
+                throw new Error(
+                    "Ongeldig e-mailadres."
+                );
+            }
+
+            if (emails.has(email)) {
+                throw new Error(
+                    "Dubbele gebruiker: " + email
+                );
+            }
+
+            emails.add(email);
+
+            if (![
+                "Administrator",
+                "Redacteur",
+                "Lezen"
+            ].includes(user.role)) {
+                throw new Error(
+                    "Onbekende gebruikersrol."
+                );
+            }
+
+            user.email = email;
+        }
+
+        const administrators =
+            kandidaten.filter(user =>
+                user.role === "Administrator" &&
+                user.active === true
+            );
+
+        if (administrators.length === 0) {
+            throw new Error(
+                "Minstens één actieve administrator is verplicht."
+            );
+        }
+
+        if (!administrators.some(user =>
+            user.email === beheerderEmail
+        )) {
+            throw new Error(
+                "De bestaande administrator moet behouden blijven."
+            );
+        }
+
+        // 3. Controleer het OneDrive-bestand.
+
+        const fileId = USERS_CONFIG?.fileId;
+
+        if (!fileId) {
+            throw new Error(
+                "Gebruikersbestand-ID ontbreekt."
+            );
+        }
+
+        const baseUrl =
+            "https://graph.microsoft.com/v1.0/me/drive/items/" +
+            encodeURIComponent(fileId);
+
+        const headers = {
+            Authorization: "Bearer " + token
+        };
+
+        const metadataResponse = await fetch(
+            baseUrl + "?$select=id,name,eTag,file",
+            { headers }
+        );
+
+        if (!metadataResponse.ok) {
+            throw new Error(
+                "Bestandscontrole mislukt. HTTP " +
+                metadataResponse.status
+            );
+        }
+
+        const metadata =
+            await metadataResponse.json();
+
+        if (
+            metadata.id !== fileId ||
+            metadata.name !== "users.json" ||
+            !metadata.file ||
+            !metadata.eTag
+        ) {
+            throw new Error(
+                "Onverwacht gebruikersbestand."
+            );
+        }
+
+        const oorspronkelijkeETag =
+            metadata.eTag;
+
+        // 4. Lees de actuele OneDrive-inhoud.
+
+        const contentResponse = await fetch(
+            baseUrl + "/content",
+            { headers }
+        );
+
+        if (!contentResponse.ok) {
+            throw new Error(
+                "Gebruikersbestand lezen mislukt."
+            );
+        }
+
+        const huidigeGebruikers =
+            await contentResponse.json();
+
+        if (!Array.isArray(huidigeGebruikers)) {
+            throw new Error(
+                "Ongeldige OneDrive-gebruikerslijst."
+            );
+        }
+
+        // De cache moet overeenkomen met de
+        // laatst succesvol geladen versie.
+
+        if (!Array.isArray(saveUsers.baseline)) {
+            throw new Error(
+                "Geen gecontroleerde uitgangsversie. " +
+                "Laad de gebruikers eerst opnieuw."
+            );
+        }
+
+        if (
+            JSON.stringify(huidigeGebruikers) !==
+            JSON.stringify(saveUsers.baseline)
+        ) {
+            throw new Error(
+                "OneDrive bevat andere gebruikersgegevens. " +
+                "Opslag afgebroken."
+            );
+        }
+
+        // 5. Controleer de ETag opnieuw.
+
+        const checkResponse = await fetch(
+            baseUrl + "?$select=eTag",
+            { headers }
+        );
+
+        if (!checkResponse.ok) {
+            throw new Error(
+                "Laatste ETag-controle mislukt."
+            );
+        }
+
+        const laatsteMetadata =
+            await checkResponse.json();
+
+        if (
+            laatsteMetadata.eTag !==
+            oorspronkelijkeETag
+        ) {
+            throw new Error(
+                "Het gebruikersbestand is ondertussen gewijzigd."
+            );
+        }
+
+        // 6. Sla de nieuwe gebruikerslijst op.
+
+        const inhoud =
+            JSON.stringify(kandidaten, null, 2);
+
+        const saveResponse = await fetch(
+            baseUrl + "/content",
+            {
+                method: "PUT",
+
+                headers: {
+                    Authorization: "Bearer " + token,
+                    "Content-Type": "text/plain",
+                    "If-Match": oorspronkelijkeETag
+                },
+
+                body: inhoud
+            }
+        );
+
+        if (!saveResponse.ok) {
+            throw new Error(
+                "Gebruikers opslaan mislukt. HTTP " +
+                saveResponse.status
+            );
+        }
+
+        // 7. Controleer de opgeslagen inhoud.
+
+        const verifyResponse = await fetch(
+            baseUrl + "/content",
+            { headers }
+        );
+
+        if (!verifyResponse.ok) {
+            throw new Error(
+                "Opslag uitgevoerd, maar verificatie mislukt."
+            );
+        }
+
+        const opgeslagen =
+            await verifyResponse.json();
+
+        if (
+            JSON.stringify(opgeslagen) !==
+            JSON.stringify(kandidaten)
+        ) {
+            throw new Error(
+                "Opgeslagen gebruikers verschillen van de aanvraag."
+            );
+        }
+
+        saveUsers.baseline =
+            structuredClone(opgeslagen);
+
+        usersCache =
+            structuredClone(opgeslagen);
+
+        console.log(
+            "✅ Gebruikersopslag gecontroleerd:",
+            opgeslagen.length
+        );
+
+        return true;
+
+    } catch (error) {
+
+        console.error(
+            "❌ Gebruikersopslag:",
+            error
+        );
+
+        throw error;
+
+    } finally {
+
+        saveUsers.busy = false;
+
+    }
 }
 
 /* =====================================================

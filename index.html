@@ -24341,7 +24341,7 @@ Medicatie
 
 <select
     id="medName"
-    onchange="updateMedicationRouteUI()"
+    onchange="toggleCustomMedication(); updateMedicationRouteUI()"
     style="
     width:100%;
     padding:10px;
@@ -24363,7 +24363,14 @@ Medicatie
     }
 
 </select>
-
+<div id="customMedicationFields" style="display:none;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:12px">
+ <label for="customMedName">Naam van het geneesmiddel *</label><input id="customMedName" maxlength="120" style="width:100%;padding:9px" placeholder="Naam op de verpakking">
+ <label for="customMedIngredient">Werkzame stof (indien bekend)</label><input id="customMedIngredient" maxlength="120" style="width:100%;padding:9px">
+ <label for="customMedManufacturer">Fabrikant</label><input id="customMedManufacturer" maxlength="120" style="width:100%;padding:9px">
+ <label for="customMedStrength">Sterkte per tablet/eenheid (bijv. 20 mg)</label><input id="customMedStrength" maxlength="60" style="width:100%;padding:9px">
+ <label for="customMedInstructions">Inname-instructies volgens voorschrift</label><textarea id="customMedInstructions" maxlength="500" style="width:100%;padding:9px"></textarea>
+ <small>Gebruik het dosisveld hieronder voor de werkelijk voorgeschreven in te nemen dosis. Controleer de gegevens op verpakking of voorschrift.</small>
+</div>
 <label>
 Werkzame stof
 </label>
@@ -25186,9 +25193,9 @@ async function saveMedication()
     HealthService.ensureStructure();
 
     const medicationName =
-        document.getElementById(
-            "medName"
-        )?.value?.trim();
+        (document.getElementById("medName")?.value === "Andere..."
+            ? document.getElementById("customMedName")?.value?.trim()
+            : document.getElementById("medName")?.value?.trim());
 
     if(!medicationName)
     {
@@ -25238,10 +25245,12 @@ async function saveMedication()
             "medInjectionSite"
         )?.value || "";
 
-    const medicationInfo =
-        getMedicationInfo(
-            medicationName
-        ) || {};
+    const custom = document.getElementById("medName")?.value === "Andere...";
+    const manufacturer = custom ? (document.getElementById("customMedManufacturer")?.value.trim() || "") : "";
+    const strength = custom ? (document.getElementById("customMedStrength")?.value.trim() || "") : "";
+    const instructions = custom ? (document.getElementById("customMedInstructions")?.value.trim() || "") : "";
+    const medicationInfo = getMedicationInfo(medicationName) || {};
+    if (custom) medicationInfo.activeIngredient = document.getElementById("customMedIngredient")?.value.trim() || "";
 
     //--------------------------------------------------
     // VALIDATIE
@@ -25386,6 +25395,7 @@ if(
 
         name :
             medicationName,
+        manufacturer, strength, instructions,
 
         dose,
 
@@ -25417,6 +25427,7 @@ if(
 
         medication :
             medicationName,
+        manufacturer, strength, instructions,
 
         activeIngredient :
             medicationInfo
@@ -67347,6 +67358,48 @@ const FoodPickerUXV10=(()=>{
      alert('Verwijderen niet bevestigd. De wijziging is lokaal teruggedraaid: '+(err?.message||err));
    }finally{pending=false;btn.disabled=false;}
  });
+})();
+</script>
+
+<script>
+// Uitbreiding 22: eigen medicatie en gedeelde periodeweergave, zonder wijziging van bestaande registraties.
+function toggleCustomMedication() {
+ const custom=document.getElementById('medName')?.value==='Andere...';
+ const box=document.getElementById('customMedicationFields');
+ if(box)box.style.display=custom?'block':'none';
+}
+// Bestaande renderfuncties blijven intact; historiek wordt achteraf toegevoegd.
+(function(){
+ const items=[['renderSleepTracker','sleep'],['renderEnergyTracker','energy'],['renderAbdominalPainTracker','abdominalPain'],['renderJointPainTracker','jointPain']];
+ for(const [fn,category] of items){
+  const original=window[fn]; if(typeof original!=='function')continue;
+  window[fn]=function(...args){
+   const result=original.apply(this,args);
+   const host=document.getElementById('ccvContent');
+   if(host && typeof renderHealthHistory==='function'){
+    const section=document.createElement('section');section.className='card';
+    section.innerHTML='<h2>📊 Periodeoverzicht</h2><label for="periodChoice">Groepeer registraties per</label> <select id="periodChoice" style="padding:9px"><option value="week">Week</option><option value="month" selected>Maand</option><option value="year">Jaar</option><option value="all">Alles</option></select><div id="healthHistoryOverview"></div>';
+    host.appendChild(section);
+    const select=section.querySelector('#periodChoice');
+    select.addEventListener('change',()=>renderHealthHistory(category,select.value));
+    renderHealthHistory(category,'month');
+   }
+   return result;
+  };
+ }
+ const originalAI=window.renderAIAnalysis;
+ if(typeof originalAI==='function')window.renderAIAnalysis=function(...args){
+  const result=originalAI.apply(this,args),host=document.getElementById('ccvContent');
+  if(host){
+   const box=document.createElement('section');box.className='card';
+   box.innerHTML='<h2>📈 Gezondheidstrends per periode</h2><p>Verken geregistreerde gemiddelden. Dit zijn beschrijvende trends, geen diagnose of bewezen oorzakelijk verband.</p><label for="aiCategory">Onderdeel</label> <select id="aiCategory" style="padding:9px"><option value="energy">Energie</option><option value="sleep">Slaap</option><option value="abdominalPain">Buikpijn</option><option value="jointPain">Gewrichtspijn</option><option value="stress">Stress</option></select> <label for="aiPeriod">Periode</label> <select id="aiPeriod" style="padding:9px"><option value="week">Week</option><option value="month" selected>Maand</option><option value="year">Jaar</option><option value="all">Alles</option></select><div id="healthHistoryOverview"></div>';
+   host.appendChild(box);
+   const refresh=()=>renderHealthHistory(box.querySelector('#aiCategory').value,box.querySelector('#aiPeriod').value);
+   box.querySelector('#aiCategory').addEventListener('change',refresh);
+   box.querySelector('#aiPeriod').addEventListener('change',refresh);refresh();
+  }
+  return result;
+ };
 })();
 </script>
 </body>

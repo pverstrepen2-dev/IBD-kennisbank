@@ -67704,5 +67704,38 @@ function toggleCustomMedication() {
  };
 })();
 </script>
+
+<script>
+// Versie 27: positionering, actualisatie na verwijdering en expliciete datadekking.
+(function(){
+ const original=window.renderMedicationTracker;
+ if(typeof original==='function')window.renderMedicationTracker=function(...args){
+  const ret=original.apply(this,args),host=document.getElementById('ccvContent');if(!host)return ret;
+  const card=[...host.querySelectorAll('.card')].find(x=>x.querySelector('h2')?.textContent.includes('Medicatie per geneesmiddel: periodeoverzicht'));
+  const history=[...host.querySelectorAll('.card')].find(x=>/^\s*Historiek\s*$/i.test(x.querySelector('h2')?.textContent||''));
+  if(card&&history)history.before(card);
+  if(card){
+   const logs=DatabaseService.cache?.healthData?.medicationLogs||[];
+   const valid=logs.map(x=>String(x.date||x.actualDate||'').slice(0,10)).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)&&!isNaN(new Date(x+'T12:00:00')));
+   const unique=[...new Set(valid)].sort();const note=document.createElement('p');note.style.cssText='font-size:13px;padding:10px;background:#eef6ff;border-radius:6px';
+   if(unique.length){const start=new Date(unique[0]+'T12:00:00'),end=new Date(unique.at(-1)+'T12:00:00');const days=Math.round((Date.UTC(end.getFullYear(),end.getMonth(),end.getDate())-Date.UTC(start.getFullYear(),start.getMonth(),start.getDate()))/86400000)+1;note.textContent='Datadekking tussen eerste en laatste medicatielog: '+unique.length+' dagen met registraties op '+days+' kalenderdagen; '+(days-unique.length)+' dagen zonder log. Ontbrekende dagen zijn onbekend, niet automatisch gemiste innames.';}
+   else note.textContent='Geen gedateerde medicatielogs gevonden. Ontbrekende dagen worden niet als nul geteld.';
+   card.append(note);
+  }
+  return ret;
+ };
+ // Herbouw de zoekindex na een bevestigde verwijdering, zodat index-gebaseerde analyses geen oude records blijven tonen.
+ const deletionFunctions=['deleteMedication','deleteSleepEntry','deleteStressEntry','deleteCalprotectineResult','deleteExerciseEntry','deleteWebsite','deleteCapture','deleteMedicationReminder'];
+ for(const name of deletionFunctions){
+  const fn=window[name];if(typeof fn!=='function')continue;
+  window[name]=async function(...args){
+   const result=await fn.apply(this,args);
+   try{if(typeof rebuildIndexes==='function')await rebuildIndexes(true);}
+   catch(error){console.warn('Index na wijziging niet volledig bijgewerkt:',name,error);}
+   return result;
+  };
+ }
+})();
+</script>
 </body>
 </html>

@@ -67019,7 +67019,7 @@ const PersonalFoodCatalog = (() => {
   return true;
 }
  function add(name,values,category){name=clean(name);if(!name)return false;const all=list();if(all.some(x=>x.name.toLocaleLowerCase()===name.toLocaleLowerCase())){alert('Dit voedingsmiddel staat al in de lijst.');return false;}all.push({name,source:values?'Zelf ingevoerde etiketwaarden':'Voedingswaarden niet geverifieerd',nutrients:values||null,category:category||'Overige'});return store(all);}
- function setup(){for(const [slot,id] of fields){const el=document.getElementById(id);if(!el||el.dataset.foodPicker==='yes')continue;el.dataset.foodPicker='yes';const box=document.createElement('div');box.className='personal-food-picker';box.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px';const sel=document.createElement('select');sel.setAttribute('aria-label','Kies voedingsmiddel voor '+slot);sel.style.cssText='flex:2;min-width:180px;padding:8px';const grams=document.createElement('input');grams.type='number';grams.min='1';grams.max='10000';grams.step='1';grams.placeholder='Gram (optioneel)';grams.style.cssText='flex:1;min-width:110px;padding:8px';const btn=document.createElement('button');btn.type='button';btn.textContent='Voeg toe aan maaltijd';btn.onclick=()=>{if(!sel.value)return;const n=Number(grams.value);const entry=(Number.isFinite(n)&&n>0?`${n} g `:'')+sel.value;el.value+=(el.value.trim()?'\n':'')+entry;el.dispatchEvent(new Event('input',{bubbles:true}));};box.append(sel,grams,btn);el.insertAdjacentElement('afterend',box);refresh(sel);}}
+ function setup(){for(const [slot,id] of fields){const el=document.getElementById(id);if(!el||el.dataset.foodPicker==='yes')continue;el.dataset.foodPicker='yes';const box=document.createElement('div');box.className='personal-food-picker';box.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px';const sel=document.createElement('select');sel.setAttribute('aria-label','Kies voedingsmiddel voor '+slot);sel.style.cssText='flex:2;min-width:180px;padding:8px';const grams=document.createElement('input');grams.type='number';grams.min='1';grams.max='10000';grams.step='1';grams.placeholder='Hoeveelheid (g/ml)';grams.style.cssText='flex:1;min-width:110px;padding:8px';const btn=document.createElement('button');btn.type='button';btn.textContent='Voeg toe aan maaltijd';btn.onclick=()=>{if(!sel.value)return;const n=Number(grams.value);const selected=list().find(f=>f.name===sel.value);const unit=selected?.category==='Dranken'?'ml':'g';const entry=(Number.isFinite(n)&&n>0?`${n} ${unit} `:'')+sel.value;el.value+=(el.value.trim()?'\n':'')+entry;el.dispatchEvent(new Event('input',{bubbles:true}));};box.append(sel,grams,btn);el.insertAdjacentElement('afterend',box);refresh(sel);}}
  function refresh(sel){const v=sel.value;sel.replaceChildren(new Option('Kies uit mijn voedingslijst',''));for(const x of list().sort((a,b)=>a.name.localeCompare(b.name,'nl')))sel.add(new Option(x.name,x.name));sel.value=v;}
  function refreshAll(){document.querySelectorAll('.personal-food-picker select').forEach(refresh);}
  function manage(){
@@ -67067,7 +67067,7 @@ const PersonalFoodCatalog = (() => {
         const label=document.createElement('span');label.textContent=food.name+(food.nutrients?' (waarden ingevoerd)':' (waarden onbekend)');label.style.cssText='flex:1;min-width:180px';
         const actions=document.createElement('div');actions.style.cssText='display:flex;gap:6px';
         const edit=document.createElement('button');edit.type='button';edit.textContent='Bewerk';edit.style.cssText='padding:8px 12px;border:1px solid #176a43;border-radius:6px;background:#eef8f1;color:#145c39';
-        edit.onclick=()=>{const newName=prompt('Naam aanpassen:',food.name);if(newName===null)return;const trimmed=clean(newName);if(!trimmed){alert('Naam is verplicht.');return;}const all=list();if(all.some(x=>x!==food&&x.name.toLowerCase()===trimmed.toLowerCase())){alert('Naam bestaat al.');return;}const item=all.find(x=>x.name===food.name);if(!item)return;item.name=trimmed;item.category=categoryName;if(store(all)){drawList();refreshAll();}};
+        edit.onclick=()=>{const newName=prompt('Naam aanpassen:',food.name);if(newName===null)return;const trimmed=clean(newName);if(!trimmed){alert('Naam is verplicht.');return;}const all=list();if(all.some(x=>x!==food&&x.name.toLowerCase()===trimmed.toLowerCase())){alert('Naam bestaat al.');return;}const item=all.find(x=>x.name===food.name);if(!item)return;item.name=trimmed;const changedCategory=prompt('Categorie: '+categories.join(', '),item.category||'Overige');if(changedCategory===null)return;if(!categories.includes(changedCategory.trim())){alert('Kies een bestaande categorie.');return;}item.category=changedCategory.trim();if(store(all)){drawList();refreshAll();}};
         const del=document.createElement('button');del.type='button';del.textContent='Verwijder';del.style.cssText='padding:8px 12px;border:1px solid #b42318;border-radius:6px;background:#fff1f0;color:#9f1d14';
         del.onclick=()=>{if(confirm('Verwijder '+food.name+'?')&&store(list().filter(x=>x.name!==food.name))){drawList();refreshAll();}};
         actions.append(edit,del);row.append(label,actions);ul.append(row);
@@ -67218,8 +67218,8 @@ window.DatabaseService = DatabaseService;
  function showOverview(){
   const date=document.getElementById('mealDate')?.value, target=document.getElementById('foodDayOverview');if(!target)return;
   const meals=DatabaseService?.cache?.healthData?.meals||[];
-  const items=[];for(const m of meals.filter(x=>x.date===date)){for(const [k,label] of slots){if(m[k])items.push({label,text:m[k],time:m.mealTimes?.[k]||''});}}
-  target.innerHTML='<h3>Dagoverzicht ('+items.length+' registraties)</h3>'+(items.length?items.map(x=>'<div style="padding:10px;border-bottom:1px solid #ddd"><strong>'+esc(x.label)+' '+esc(x.time)+'</strong><div style="white-space:pre-wrap">'+esc(x.text)+'</div></div>').join(''):'<p>Nog geen opgeslagen eetmomenten op deze datum.</p>');
+  const items=[];for(const m of meals.filter(x=>x.date===date)){for(const [k,label] of slots){if(m[k])items.push({label,text:m[k],time:m.mealTimes?.[k]||'',id:m.id,key:k});}}
+  target.innerHTML='<h3>Dagoverzicht ('+items.length+' registraties)</h3>'+(items.length?items.map(x=>'<div style="padding:10px;border-bottom:1px solid #ddd"><strong>'+esc(x.label)+' '+esc(x.time)+'</strong><div style="white-space:pre-wrap">'+esc(x.text)+'</div><button type="button" class="food-edit-record" data-id="'+esc(x.id)+'" data-key="'+esc(x.key)+'" style="padding:7px;margin-top:7px">Bewerk opgeslagen maaltijd</button></div>').join(''):'<p>Nog geen opgeslagen eetmomenten op deze datum.</p>');
  }
  function scan(){const date=document.getElementById('mealDate');if(!date)return;
   if(!document.getElementById('foodDayOverview')){const target=document.createElement('section');target.id='foodDayOverview';target.className='card';target.style.cssText='padding:14px;margin:12px 0;border:1px solid #b7d6c5';date.insertAdjacentElement('afterend',target);date.addEventListener('change',showOverview);showOverview();}
@@ -67229,6 +67229,73 @@ window.DatabaseService = DatabaseService;
   }
  }
  setInterval(scan,1500);
+})();
+</script>
+
+<script>
+/* Uitbreiding index 14: opgeslagen eetmomenten bewerken en activiteitenlog. */
+(function(){
+const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&quot;',"'":'&#39;'}[c]));
+const h=()=>window.DatabaseService?.cache?.healthData;
+const buttonStyle='padding:9px 13px;border:0;border-radius:6px;background:#176a43;color:#fff;cursor:pointer;margin:5px';
+let busy=false;
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('.food-edit-record');if(!b||busy)return;
+ const meals=h()?.meals;if(!Array.isArray(meals))return;
+ const record=meals.find(x=>String(x.id)===b.dataset.id),key=b.dataset.key;
+ if(!record||!['breakfast','lunch','dinner','snack','eveningSnack'].includes(key))return;
+ const edited=prompt('Bewerk maaltijd (leegmaken verwijdert de tekst):',record[key]||'');if(edited===null)return;
+ const newTime=prompt('Tijdstip (UU:MM, leeg toegestaan):',record.mealTimes?.[key]||'');if(newTime===null)return;
+ if(newTime&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(newTime)){alert('Ongeldig tijdstip. Gebruik UU:MM.');return;}
+ const oldText=record[key],oldTimes=structuredClone(record.mealTimes||{});
+ busy=true;b.disabled=true;record[key]=edited.trim();record.mealTimes={...oldTimes,[key]:newTime};
+ try{await DatabaseService.save();alert('Wijziging opgeslagen.');const date=document.getElementById('mealDate');if(date){date.dispatchEvent(new Event('change'));}}
+ catch(err){record[key]=oldText;record.mealTimes=oldTimes;alert('Wijziging niet bevestigd: '+err.message);}
+ finally{busy=false;b.disabled=false;}
+});
+function addActivityUI(){
+ const root=document.getElementById('ccvContent');if(!root||document.getElementById('ibdActivityPanel'))return;
+ const title=root.querySelector('.page-title');if(!title||!/(gezondheid|voeding|activiteiten|medisch)/i.test(title.textContent))return;
+ const panel=document.createElement('section');panel.id='ibdActivityPanel';panel.className='card';panel.style.cssText='padding:16px;margin:14px 0;border:1px solid #b7d6c5';
+ panel.innerHTML='<h3>🚶 Activiteiten en IBD-observaties</h3><p>Registreer activiteit, duur en klachten. Dit bewijst geen oorzakelijk verband.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">'+
+ '<label>Datum<input id="ibdActDate" type="date" style="width:100%"></label><label>Activiteit<select id="ibdActType" style="width:100%"><option>Wandelen</option><option>Fietsen</option><option>Sport</option><option>Huishouden</option><option>Werk</option><option>Rust</option><option>Andere</option></select></label>'+
+ '<label>Duur (minuten)<input id="ibdActMinutes" type="number" min="1" max="1440" value="30" style="width:100%"></label><label>Inspanning (1-10)<input id="ibdActIntensity" type="number" min="1" max="10" value="3" style="width:100%"></label>'+
+ '<label>Buikpijn vóór (0-10)<input id="ibdActPainBefore" type="number" min="0" max="10"></label><label>Buikpijn na (0-10)<input id="ibdActPainAfter" type="number" min="0" max="10"></label>'+
+ '<label>Energie vóór (0-10)<input id="ibdActEnergyBefore" type="number" min="0" max="10"></label><label>Energie na (0-10)<input id="ibdActEnergyAfter" type="number" min="0" max="10"></label></div>'+
+ '<label>Opmerkingen<textarea id="ibdActNotes" style="width:100%;min-height:55px"></textarea></label><div><button id="ibdActSave" type="button" style="'+buttonStyle+'">Activiteit opslaan</button></div><div id="ibdActList" aria-live="polite"></div>';
+ title.insertAdjacentElement('afterend',panel);panel.querySelector('#ibdActDate').value=new Date().toLocaleDateString('sv-SE');panel.querySelector('#ibdActSave').addEventListener('click',saveActivity);drawActivities();
+}
+async function saveActivity(){
+ if(busy)return;const get=id=>document.getElementById(id)?.value??'';
+ const date=get('ibdActDate'),minutes=Number(get('ibdActMinutes')),intensity=Number(get('ibdActIntensity'));
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(minutes)||minutes<1||minutes>1440||!Number.isInteger(minutes)||intensity<1||intensity>10){alert('Controleer datum, duur (1-1440) en inspanning (1-10).');return;}
+ const score=id=>{const v=get(id);return v===''?null:Number(v);};
+ const scores=['ibdActPainBefore','ibdActPainAfter','ibdActEnergyBefore','ibdActEnergyAfter'].map(score);
+ if(scores.some(x=>x!==null&&(!Number.isFinite(x)||x<0||x>10))){alert('Scores moeten tussen 0 en 10 liggen.');return;}
+ const health=h();if(!health){alert('Database niet geladen.');return;}
+ const logs=health.ibdActivityEntries||(health.ibdActivityEntries=[]);
+ const entry={id:'act-'+Date.now()+'-'+Math.random().toString(36).slice(2),date,type:get('ibdActType'),minutes,intensity,painBefore:scores[0],painAfter:scores[1],energyBefore:scores[2],energyAfter:scores[3],notes:get('ibdActNotes').slice(0,1000)};
+ busy=true;logs.push(entry);try{await DatabaseService.save();drawActivities();alert('Activiteit opgeslagen.');}catch(err){logs.splice(logs.indexOf(entry),1);alert('Opslag niet bevestigd: '+err.message);}finally{busy=false;}
+}
+function drawActivities(){const target=document.getElementById('ibdActList');if(!target)return;const logs=h()?.ibdActivityEntries||[];
+ target.innerHTML='<h4>Laatste activiteiten ('+logs.length+')</h4>'+logs.slice(-10).reverse().map(x=>'<div style="padding:8px;border-bottom:1px solid #ddd">'+safe(x.date)+' | '+safe(x.type)+' | '+safe(x.minutes)+' min | inspanning '+safe(x.intensity)+'</div>').join('');
+}
+function reportAddition(){const root=document.getElementById('ccvContent');if(!root||document.getElementById('ibdExtraReport'))return;
+ const heading=root.querySelector('.page-title');if(!heading||!/rapport/i.test(heading.textContent))return;
+ const health=h()||{},acts=health.ibdActivityEntries||[],schedules=health.medicationSchedules||[];
+ const active=schedules.filter(x=>x.active===true),names=active.map(x=>x.medication||x.name||'').filter(Boolean);
+ const remsima=names.some(x=>/remsima|infliximab/i.test(x));
+ const section=document.createElement('section');section.id='ibdExtraReport';section.className='card';section.style.cssText='padding:16px;margin:16px 0';
+ const complete=acts.filter(x=>x.painBefore!=null&&x.painAfter!=null);
+ const average=complete.length?(complete.reduce((sum,x)=>sum+x.painAfter-x.painBefore,0)/complete.length).toFixed(1):null;
+ section.innerHTML='<h3>Activiteit, IBD en medicatie: aanvullende observaties</h3><p>Geregistreerde activiteiten: '+acts.length+'. Activiteiten met twee buikpijnmetingen: '+complete.length+'.'+(average!==null?' Gemiddeld verschil na versus vóór: '+average+' punten.':'')+'</p>'+
+ '<p>Actieve medicatieschema’s: '+names.length+'. '+(remsima?'Remsima (infliximab) is opgenomen.':'Remsima is niet bevestigd als actief in de huidige schema’s.')+'</p>'+
+ '<p><strong>Medicatiecontext:</strong> Remsima is een TNF-remmer die bij Crohn en colitis ulcerosa wordt toegepast. Andere geregistreerde geneesmiddelen: '+safe(names.filter(x=>!/remsima|infliximab/i.test(x)).join(', ')||'geen bevestigd')+'. Deze opsomming is geen interactiecontrole; combinaties en mogelijke bijwerkingen moeten door arts of apotheker worden beoordeeld.</p>'+
+ '<p>Verschillen vóór en na activiteit zijn uitsluitend zelfgerapporteerde observaties. Geen bewijs voor een effect op ontstekingsactiviteit, een flare, of medicatiewerking. Andere factoren, zoals slaap, voeding, stress en behandeling, kunnen meespelen.</p>'+
+ '<p>Bron: Europees Geneesmiddelenbureau (EMA), Remsima productinformatie; ECCO onderzoek over beweging bij IBD. Klinische verificatie van individuele interacties: niet uitgevoerd.</p>';
+ root.append(section);
+}
+setInterval(()=>{addActivityUI();reportAddition();},1800);
 })();
 </script>
 </body>

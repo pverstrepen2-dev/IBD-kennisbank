@@ -21724,6 +21724,7 @@ width:100%;
 padding:10px;
 margin-bottom:10px;
 ">
+<label>Tijdstip buikpijn (optioneel)</label><input type="time" id="painTime" style="width:100%;padding:10px;margin-bottom:8px">
 
 <label>
 🤕 Pijnscore
@@ -23827,6 +23828,8 @@ async function saveAbdominalPainEntry()
                 "painDate"
             ).value,
 
+        time: document.getElementById("painTime")?.value || "",
+
         level:
             parseInt(
                 document.getElementById(
@@ -25575,6 +25578,8 @@ margin-bottom:15px;
 
 <label>🌅 Ontbijt</label>
 
+<label>Tijdstip Ontbijt (optioneel, voor latere klachtenanalyse)</label>
+<input type="time" id="mealTime_breakfast" style="width:100%;padding:10px;margin-bottom:8px">
 <textarea
 id="mealBreakfast"
 style="
@@ -25586,6 +25591,8 @@ margin-bottom:10px;
 
 <label>🍽 Middagmaal</label>
 
+<label>Tijdstip Middagmaal (optioneel, voor latere klachtenanalyse)</label>
+<input type="time" id="mealTime_lunch" style="width:100%;padding:10px;margin-bottom:8px">
 <textarea
 id="mealLunch"
 style="
@@ -25597,6 +25604,8 @@ margin-bottom:10px;
 
 <label>🌙 Avondmaal</label>
 
+<label>Tijdstip Avondmaal (optioneel, voor latere klachtenanalyse)</label>
+<input type="time" id="mealTime_dinner" style="width:100%;padding:10px;margin-bottom:8px">
 <textarea
 id="mealDinner"
 style="
@@ -25608,6 +25617,8 @@ margin-bottom:10px;
 
 <label>🍎 Tussendoortje</label>
 
+<label>Tijdstip Tussendoortje (optioneel, voor latere klachtenanalyse)</label>
+<input type="time" id="mealTime_snack" style="width:100%;padding:10px;margin-bottom:8px">
 <textarea
 id="mealSnack"
 style="
@@ -25619,6 +25630,8 @@ margin-bottom:10px;
 
 <label>🍪 Snack</label>
 
+<label>Tijdstip Avondsnack (optioneel, voor latere klachtenanalyse)</label>
+<input type="time" id="mealTime_eveningSnack" style="width:100%;padding:10px;margin-bottom:8px">
 <textarea
 id="mealEveningSnack"
 style="
@@ -25971,6 +25984,8 @@ margin-bottom:15px;
 
 <label>🌅 Ontbijt</label>
 
+<label>Tijdstip Ontbijt (optioneel, voor latere klachtenanalyse)</label>
+<input type="time" id="mealTime_breakfast" style="width:100%;padding:10px;margin-bottom:8px">
 <textarea
 id="mealBreakfast"
 style="
@@ -25982,6 +25997,8 @@ margin-bottom:10px;
 
 <label>🍽 Middagmaal</label>
 
+<label>Tijdstip Middagmaal (optioneel, voor latere klachtenanalyse)</label>
+<input type="time" id="mealTime_lunch" style="width:100%;padding:10px;margin-bottom:8px">
 <textarea
 id="mealLunch"
 style="
@@ -25993,6 +26010,8 @@ margin-bottom:10px;
 
 <label>🌙 Avondmaal</label>
 
+<label>Tijdstip Avondmaal (optioneel, voor latere klachtenanalyse)</label>
+<input type="time" id="mealTime_dinner" style="width:100%;padding:10px;margin-bottom:8px">
 <textarea
 id="mealDinner"
 style="
@@ -26004,6 +26023,8 @@ margin-bottom:10px;
 
 <label>🍎 Tussendoortje</label>
 
+<label>Tijdstip Tussendoortje (optioneel, voor latere klachtenanalyse)</label>
+<input type="time" id="mealTime_snack" style="width:100%;padding:10px;margin-bottom:8px">
 <textarea
 id="mealSnack"
 style="
@@ -26015,6 +26036,8 @@ margin-bottom:10px;
 
 <label>🍪 Snack</label>
 
+<label>Tijdstip Avondsnack (optioneel, voor latere klachtenanalyse)</label>
+<input type="time" id="mealTime_eveningSnack" style="width:100%;padding:10px;margin-bottom:8px">
 <textarea
 id="mealEveningSnack"
 style="
@@ -28316,6 +28339,7 @@ const nutritionAnalysis =
     id : Date.now(),
 
     date : mealDate,
+    mealTimes: Object.fromEntries(["breakfast","lunch","dinner","snack","eveningSnack"].map(k=>[k,document.getElementById("mealTime_"+k)?.value||""])),
 
     breakfast :
         document.getElementById("mealBreakfast").value,
@@ -66855,6 +66879,90 @@ const PatientReportV4 = (() => {
 })();
 function renderPatientReport(){PatientReportV4.render();}
 
+
+/* V5: tijdsgebonden maaltijd-klachtkoppeling, alleen als beide tijdstippen expliciet zijn ingevoerd. */
+const PatientFoodLinksV5 = (() => {
+  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const getCatalog=()=>JSON.parse(document.getElementById('verifiedFoodCatalogV2').textContent).foods;
+  const validTime=t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(t||''));
+  const stamp=(d,t)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(d||''))||!validTime(t))return null;const x=new Date(`${d}T${t}:00`);return Number.isFinite(x.getTime())?x.getTime():null;};
+  const mealKeys=['breakfast','lunch','dinner','snack','eveningSnack'];
+  const fmt=x=>x.toLocaleString('nl-BE',{maximumFractionDigits:1});
+  function calculate(h){
+    const foods=getCatalog(),meals=Array.isArray(h.meals)?h.meals:[];
+    const totals={kcal:0,protein:0,fat:0,carbs:0,fiber:0};
+    const recognized=[],events=[];let unmatched=0, missingTime=0;
+    const names=foods.flatMap(f=>[f.name,...f.aliases].map(name=>({name,food:f}))).sort((a,b)=>b.name.length-a.name.length);
+    for(const meal of meals){
+      for(const key of mealKeys){
+        const text=String(meal[key]||'').toLowerCase();if(!text.trim())continue;
+        const t=meal.mealTimes?.[key]??(mealKeys.filter(k=>String(meal[k]||'').trim()).length===1?meal.time:null);
+        const when=stamp(meal.date,t);
+        if(when!=null)events.push({when,key,text,day:meal.date});else missingTime++;
+        const segments=text.split(/[,;\n]+/);
+        for(const segment of segments){
+          const m=segment.trim().match(/^(\d+(?:[.,]\d+)?)\s*g\s+(.+)$/);
+          if(!m){unmatched++;continue;}
+          const grams=Number(m[1].replace(',','.'));const name=m[2].trim();
+          const match=names.find(x=>x.name===name);
+          if(!match||!(grams>0&&grams<=2000)){unmatched++;continue;}
+          recognized.push({name:match.food.name,grams,code:match.food.nevoCode});
+          for(const k of Object.keys(totals))totals[k]+=match.food[k]*grams/100;
+        }
+      }
+    }
+    return {totals,recognized,unmatched,events,missingTime};
+  }
+  function link(h,meals){
+    const stool=Array.isArray(h.stoolEntries)?h.stoolEntries:[];
+    const pain=Array.isArray(h.abdominalPainEntries)?h.abdominalPainEntries:[];
+    const symptoms=[];let missingSymptomTime=0;
+    for(const x of stool){const when=stamp(x.date,x.time);if(when==null){missingSymptomTime++;continue;}
+      const meaningful=String(x.blood).toLowerCase()==='ja'||Number(x.bristol)>=6||Number(x.urgency)>=2;
+      if(meaningful)symptoms.push({when,type:'stoelgangsignaal'});
+    }
+    for(const x of pain){const when=stamp(x.date,x.time);if(when==null){missingSymptomTime++;continue;}
+      if(x.level!=null&&Number(x.level)>=4)symptoms.push({when,type:'buikpijnregistratie'});
+    }
+    const pairs=[];
+    for(const m of meals.events){for(const s of symptoms){const hours=(s.when-m.when)/3600000;if(hours>0&&hours<=24){pairs.push({meal:m.key,hours,type:s.type});}}}
+    return {pairs,missingSymptomTime,symptomCount:symptoms.length};
+  }
+  function audit(h){
+    const food=calculate(h),association=link(h,food),fmtN=x=>fmt(x);
+    return {meals:Array.isArray(h.meals)?h.meals.length:0,food,association,
+      lines:[
+        `Voedingscatalogus: ${getCatalog().length} officieel gecontroleerde NEVO-producten.`,
+        `Herkenbare hoeveelheden: ${food.recognized.length}. Niet-kwantificeerbare maaltijdonderdelen: ${food.unmatched}.`,
+        food.recognized.length?`Deelsom: ${fmtN(food.totals.kcal)} kcal, eiwit ${fmtN(food.totals.protein)} g, koolhydraten ${fmtN(food.totals.carbs)} g, vet ${fmtN(food.totals.fat)} g, vezels ${fmtN(food.totals.fiber)} g.`:'Geen controleerbare hoeveelheden gevonden. Formaat: 80 g bruinbrood; 100 g andijvie rauw.',
+        `Maaltijdonderdelen zonder expliciete tijd: ${food.missingTime}; klachten zonder expliciete tijd: ${association.missingSymptomTime}.`,
+        `Tijdvolgorde bevestigd: ${association.pairs.length} combinaties waarbij een geregistreerd klachtensignaal binnen 24 uur NA een maaltijd ligt.`,
+        association.pairs.length?`Voorbeeld van een tijdsvolgorde: ${association.pairs[0].meal}, ${fmtN(association.pairs[0].hours)} uur later ${association.pairs[0].type}.`:'Geen bevestigde maaltijd-klacht-tijdvolgorde. Oudere maaltijden zonder tijd worden bewust niet gekoppeld.',
+        'Deze telling is geen statistisch bewijs van voedselintolerantie, oorzaak of flare. Meerdere maaltijden en klachten kunnen overlappen; de vergelijking is beschrijvend.'
+      ]};
+  }
+  function render(){
+    PatientReportV4.render();
+    const root=document.getElementById('ccvContent');if(!root)return;
+    const h=DatabaseService.cache?.healthData||{};let result;
+    try{result=audit(h);}catch(err){console.error('Voedingscontrole V5:',err);return;}
+    const section=document.createElement('section');section.className='card';section.style.cssText='margin:14px 0;padding:16px';
+    section.innerHTML='<h3>Voeding en klachten: tijdsvolgorde (V5)</h3><ul>'+result.lines.map(x=>`<li style="margin:7px 0">${esc(x)}</li>`).join('')+'</ul>';
+    const parent=root.querySelector('#patient-report-v4');if(parent)parent.after(section);else root.append(section);
+    const btn=document.createElement('button');btn.type='button';btn.className='action-btn';btn.textContent='Controleer mijn geladen registraties';btn.style.margin='8px 0';
+    const resultBox=document.createElement('p');resultBox.setAttribute('aria-live','polite');
+    btn.addEventListener('click',()=>{
+      const current=DatabaseService.cache?.healthData;
+      if(!current){resultBox.textContent='Geen gezondheidsdatabase geladen.';return;}
+      const a=audit(current);
+      resultBox.textContent=`Controle uitgevoerd op geladen gegevens: ${a.meals} maaltijdregistraties, ${a.food.recognized.length} herkende hoeveelheden, ${a.association.pairs.length} tijdsvolgordes. Geen gegevens opgeslagen of verstuurd.`;
+    });
+    section.append(btn,resultBox);
+  }
+  return {audit,calculate,link,render};
+})();
+function renderPatientReport(){PatientFoodLinksV5.render();}
+
 </script>
 
 <script>
@@ -66863,6 +66971,21 @@ window.DatabaseService = DatabaseService;
 
 <script src="./remsima_veilig_v2.js"></script>
 
+<script type="application/json" id="verifiedFoodCatalogV2">
+{
+  "version":"2.0",
+  "verifiedOn":"2026-12-29",
+  "basis":"NEVO-online 2025/9.0; waarden per 100 gram; beperkte gecontroleerde selectie, geen volledige NEVO-export",
+  "foods":[
+    {"name":"bruinbrood","aliases":["tarwebrood bruin"],"nevoCode":236,"kcal":239,"protein":9.9,"fat":1.8,"carbs":43.3,"fiber":4.9,"source":"https://nevo-online.rivm.nl/Home/GetProductsDetailsByNevoCode?nevoCode=236&langSetting=nl"},
+    {"name":"roggebrood volkoren","aliases":["donker roggebrood"],"nevoCode":242,"kcal":193,"protein":5.6,"fat":1.3,"carbs":35.6,"fiber":8.3,"source":"https://nevo-online.rivm.nl/Home/GetProductsDetailsByNevoCode?nevoCode=242&langSetting=nl"},
+    {"name":"slagroom onbereid","aliases":[],"nevoCode":299,"kcal":339,"protein":2.3,"fat":35.3,"carbs":3.1,"fiber":0,"source":"https://nevo-online.rivm.nl/Home/GetProductsDetailsByNevoCode?nevoCode=299&langSetting=nl"},
+    {"name":"andijvie rauw","aliases":[],"nevoCode":7,"kcal":16,"protein":1.5,"fat":0.3,"carbs":1,"fiber":1.7,"source":"https://nevo-online.rivm.nl/Home/GetProductsDetailsByNevoCode?nevoCode=7&langSetting=nl"},
+    {"name":"sprotfilet gerookt","aliases":[],"nevoCode":1607,"kcal":212,"protein":19.9,"fat":14.8,"carbs":0,"fiber":0,"source":"https://nevo-online.rivm.nl/Home/GetProductsDetailsByNevoCode?nevoCode=1607&langSetting=nl"}
+  ]
+}
+
+</script>
 <script type="application/json" id="ibdNutritionEvidenceCatalog">
 {
   "version": "1.0",

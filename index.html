@@ -47,6 +47,14 @@ console.log("TESSERACT TEST", typeof Tesseract);
 }
 
 </style>
+<style>
+.personal-food-picker{display:grid!important;grid-template-columns:minmax(200px,2fr) minmax(125px,1fr) auto!important;gap:10px!important;align-items:stretch!important;margin:10px 0 22px!important;padding:12px!important;background:#f2f7fc!important;border:1px solid #d2e2ef!important;border-radius:12px!important}
+.personal-food-picker select,.personal-food-picker input{min-height:44px!important;padding:10px!important;font-size:15px!important;border:1px solid #aabdd0!important;border-radius:8px!important;background:white!important;color:#162b40!important;box-sizing:border-box!important}
+.personal-food-picker button{min-height:44px!important;padding:10px 16px!important;background:#176a43!important;color:white!important;border:0!important;border-radius:8px!important;font-size:15px!important;font-weight:600!important;cursor:pointer!important}
+#personalFoodManager button{font-family:Arial,sans-serif!important}#personalFoodManager input{box-sizing:border-box!important}#personalFoodManager ul{columns:2;column-gap:25px}#personalFoodManager li{break-inside:avoid;margin-bottom:7px}
+@media(max-width:720px){.personal-food-picker{grid-template-columns:1fr!important}#personalFoodManager ul{columns:1}}
+@media print{#personalFoodManager,.personal-food-picker{display:none!important}}
+</style>
 </head>
 <style>
 
@@ -25665,6 +25673,15 @@ margin-bottom:10px;
 
 <label>📝 Opmerkingen</label>
 
+<div class="beverage-entry" style="margin:16px 0;padding:14px;border:1px solid #cbd9e8;border-radius:12px;background:#f5f9ff">
+ <label style="font-weight:700;display:block;margin-bottom:8px">🥤 Andere dranken (naast water)</label>
+ <div style="display:flex;flex-wrap:wrap;gap:10px">
+ <select id="mealBeverageType" aria-label="Soort drank" style="flex:2;min-width:180px;padding:12px"><option value="">Kies een drank</option><option>Frisdrank met suiker</option><option>Frisdrank zonder suiker</option><option>Koffie</option><option>Koffie met melk</option><option>Chocolademelk</option><option>Thee</option><option>Vruchtensap</option><option>Melk</option><option>Andere drank</option></select>
+ <input id="mealBeverageMl" type="number" min="1" max="5000" step="1" placeholder="Hoeveelheid (ml)" aria-label="Hoeveelheid drank in milliliter" style="flex:1;min-width:130px;padding:12px">
+ <button type="button" onclick="FoodBeveragesV8.add()" style="padding:12px;background:#176a43;color:white;border:0;border-radius:7px">+ Drank toevoegen</button>
+ </div><textarea id="mealBeverages" placeholder="Geregistreerde dranken verschijnen hier; je kunt ook zelf aanvullen, bijvoorbeeld: 250 ml chocolademelk" style="width:100%;min-height:75px;margin-top:10px;padding:12px;box-sizing:border-box"></textarea>
+ <small>Registreer de werkelijke hoeveelheid. Suiker en cafeïne worden niet geschat zonder betrouwbare productwaarden.</small>
+ </div>
 <textarea
 id="mealNotes"
 style="
@@ -26071,6 +26088,15 @@ margin-bottom:10px;
 
 <label>📝 Opmerkingen</label>
 
+<div class="beverage-entry" style="margin:16px 0;padding:14px;border:1px solid #cbd9e8;border-radius:12px;background:#f5f9ff">
+ <label style="font-weight:700;display:block;margin-bottom:8px">🥤 Andere dranken (naast water)</label>
+ <div style="display:flex;flex-wrap:wrap;gap:10px">
+ <select id="mealBeverageType" aria-label="Soort drank" style="flex:2;min-width:180px;padding:12px"><option value="">Kies een drank</option><option>Frisdrank met suiker</option><option>Frisdrank zonder suiker</option><option>Koffie</option><option>Koffie met melk</option><option>Chocolademelk</option><option>Thee</option><option>Vruchtensap</option><option>Melk</option><option>Andere drank</option></select>
+ <input id="mealBeverageMl" type="number" min="1" max="5000" step="1" placeholder="Hoeveelheid (ml)" aria-label="Hoeveelheid drank in milliliter" style="flex:1;min-width:130px;padding:12px">
+ <button type="button" onclick="FoodBeveragesV8.add()" style="padding:12px;background:#176a43;color:white;border:0;border-radius:7px">+ Drank toevoegen</button>
+ </div><textarea id="mealBeverages" placeholder="Geregistreerde dranken verschijnen hier; je kunt ook zelf aanvullen, bijvoorbeeld: 250 ml chocolademelk" style="width:100%;min-height:75px;margin-top:10px;padding:12px;box-sizing:border-box"></textarea>
+ <small>Registreer de werkelijke hoeveelheid. Suiker en cafeïne worden niet geschat zonder betrouwbare productwaarden.</small>
+ </div>
 <textarea
 id="mealNotes"
 style="
@@ -28360,6 +28386,8 @@ const nutritionAnalysis =
         Number(
             document.getElementById("mealWater").value
         ),
+
+    beverages: document.getElementById("mealBeverages")?.value || "",
 
     notes :
         document.getElementById("mealNotes").value,
@@ -66963,6 +66991,9 @@ const PatientFoodLinksV5 = (() => {
 })();
 function renderPatientReport(){PatientFoodLinksV5.render();}
 /* Eigen voedingslijst: lokale voorkeuren, geen onbevestigde voedingswaarden. */
+
+const FoodBeveragesV8={add(){const type=document.getElementById('mealBeverageType')?.value;const ml=Number(document.getElementById('mealBeverageMl')?.value);const text=document.getElementById('mealBeverages');if(!type||!text){alert('Kies eerst een drank.');return;}if(!Number.isFinite(ml)||ml<=0||ml>5000){alert('Vul een geldige hoeveelheid in milliliter in.');return;}text.value+=(text.value.trim()?'\n':'')+`${ml} ml ${type}`;document.getElementById('mealBeverageMl').value='';}};
+
 const PersonalFoodCatalog = (() => {
  const key='ccv.personalFoods.v1';
  const defaults=['Beschuit','Pistolet','Appel','Banaan','Peer','Mandarijn','Chocoladewafel','Suikerwafel','Aardappelen','Steak','Stoofvlees','Varkensvlees','Wortelen','Broccoli','Bloemkool','Sperziebonen','Spinazie','Erwten','Sla','Tomaat'];
@@ -66991,11 +67022,39 @@ const PersonalFoodCatalog = (() => {
  function setup(){for(const [slot,id] of fields){const el=document.getElementById(id);if(!el||el.dataset.foodPicker==='yes')continue;el.dataset.foodPicker='yes';const box=document.createElement('div');box.className='personal-food-picker';box.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px';const sel=document.createElement('select');sel.setAttribute('aria-label','Kies voedingsmiddel voor '+slot);sel.style.cssText='flex:2;min-width:180px;padding:8px';const grams=document.createElement('input');grams.type='number';grams.min='1';grams.max='10000';grams.step='1';grams.placeholder='Gram (optioneel)';grams.style.cssText='flex:1;min-width:110px;padding:8px';const btn=document.createElement('button');btn.type='button';btn.textContent='Voeg toe aan maaltijd';btn.onclick=()=>{if(!sel.value)return;const n=Number(grams.value);const entry=(Number.isFinite(n)&&n>0?`${n} g `:'')+sel.value;el.value+=(el.value.trim()?'\n':'')+entry;el.dispatchEvent(new Event('input',{bubbles:true}));};box.append(sel,grams,btn);el.insertAdjacentElement('afterend',box);refresh(sel);}}
  function refresh(sel){const v=sel.value;sel.replaceChildren(new Option('Kies uit mijn voedingslijst',''));for(const x of list().sort((a,b)=>a.name.localeCompare(b.name,'nl')))sel.add(new Option(x.name,x.name));sel.value=v;}
  function refreshAll(){document.querySelectorAll('.personal-food-picker select').forEach(refresh);}
- function manage(){let modal=document.getElementById('personalFoodManager');if(!modal){modal=document.createElement('section');modal.id='personalFoodManager';modal.style.cssText='position:fixed;z-index:99999;inset:5%;overflow:auto;background:white;color:#222;padding:20px;border:2px solid #4b76a8;box-shadow:0 0 0 100vmax #0008';document.body.appendChild(modal);}modal.replaceChildren();const h=document.createElement('h2');h.textContent='Mijn voedingsmiddelen';const note=document.createElement('p');note.textContent='De lijst wordt lokaal in deze browser bewaard. Vul alleen gecontroleerde etiketwaarden per 100 gram in; leeg betekent onbekend. Maak regelmatig een export.';const name=document.createElement('input');name.placeholder='Nieuw voedingsmiddel';name.style.width='100%';const inputs={};const row=document.createElement('div');for(const [k,label] of [['energyKcal','kcal'],['proteinG','Eiwit (g)'],['carbohydratesG','Koolhydraten (g)'],['fatG','Vet (g)'],['fiberG','Vezels (g)']]){const inp=document.createElement('input');inp.type='number';inp.min='0';inp.step='any';inp.placeholder=label+' per 100 g';inp.style.cssText='width:145px;margin:5px;padding:8px';row.append(inp);inputs[k]=inp;}
- const save=document.createElement('button');save.textContent='Voeg voedingsmiddel toe';save.onclick=()=>{const filled=Object.values(inputs).filter(x=>x.value!=='');if(filled.length&&filled.length!==5){alert('Vul alle vijf voedingswaarden in of laat ze allemaal leeg.');return;}const vals=filled.length?Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,Number(v.value)])):null;if(vals&&Object.values(vals).some(v=>!Number.isFinite(v)||v<0)){alert('Ongeldige voedingswaarde');return;}if(add(name.value,vals)){name.value='';Object.values(inputs).forEach(x=>x.value='');manage();refreshAll();}};
- const migrate=document.createElement('button');migrate.textContent='Lokale lijst naar OneDrive overzetten';migrate.onclick=()=>{try{const local=JSON.parse(localStorage.getItem(key));if(!Array.isArray(local))throw Error('Geen lokale lijst');if(confirm('De bestaande OneDrive-voedingslijst vervangen door de lokale lijst?')&&store(local)){manage();refreshAll();}}catch(e){alert('Geen geldige lokale lijst gevonden.');}};
- const exp=document.createElement('button');exp.textContent='Exporteer JSON-back-up';exp.onclick=()=>{const blob=new Blob([JSON.stringify(list(),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mijn-voedingsmiddelen.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};const imp=document.createElement('input');imp.type='file';imp.accept='.json,application/json';imp.onchange=async()=>{try{const x=JSON.parse(await imp.files[0].text());if(!Array.isArray(x)||x.length>3000||!x.every(i=>i&&typeof i.name==='string'&&i.name.length<=100))throw Error('Ongeldige lijst');if(confirm('Huidige persoonlijke voedingslijst vervangen door de import?')&&store(x)){manage();refreshAll();}}catch(e){alert('Import mislukt: '+e.message);}};
- const close=document.createElement('button');close.textContent='Sluiten';close.onclick=()=>modal.remove();const ul=document.createElement('ul');for(const item of list().sort((a,b)=>a.name.localeCompare(b.name,'nl'))){const li=document.createElement('li');li.textContent=item.name+(item.nutrients?' (etiketwaarden aanwezig)':' (voedingswaarden onbekend)')+' ';const del=document.createElement('button');del.textContent='Verwijder';del.onclick=()=>{if(confirm('Verwijder '+item.name+' uit de keuzelijst?')){store(list().filter(x=>x.name!==item.name));manage();refreshAll();}};li.append(del);ul.append(li);}modal.append(h,note,name,row,save,document.createElement('br'),migrate,exp,document.createTextNode(' JSON importeren: '),imp,document.createElement('br'),close,ul);}
+ function manage(){
+  let overlay=document.getElementById('personalFoodManager');
+  if(overlay)overlay.remove();
+  overlay=document.createElement('div');overlay.id='personalFoodManager';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Mijn voedingsmiddelen');
+  overlay.style.cssText='position:fixed!important;inset:0!important;z-index:2147483647!important;background:rgba(0,0,0,.6)!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:16px!important;box-sizing:border-box!important';
+  const panel=document.createElement('div');panel.style.cssText='background:#fff!important;color:#172334!important;width:min(800px,100%)!important;max-height:90vh!important;overflow:auto!important;padding:22px!important;border-radius:12px!important;box-sizing:border-box!important;box-shadow:0 15px 55px #0005!important;font:16px Arial,sans-serif!important';
+  overlay.append(panel);document.body.append(overlay);
+  const dismiss=()=>{document.removeEventListener('keydown',onKey);overlay.remove();};
+  const onKey=e=>{if(e.key==='Escape')dismiss();};document.addEventListener('keydown',onKey);
+  overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss();});
+  const heading=document.createElement('div');heading.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px';
+  const title=document.createElement('h2');title.textContent='Mijn voedingsmiddelen';title.style.margin='0';
+  const x=document.createElement('button');x.type='button';x.textContent='✕ Sluiten';x.style.cssText='background:#b42318!important;color:white!important;border:0!important;padding:12px 16px!important;border-radius:7px!important;cursor:pointer!important;font-size:16px!important';x.addEventListener('click',dismiss);heading.append(title,x);panel.append(heading);
+  const info=document.createElement('p');info.textContent='Voeg een voedingsmiddel toe. Voedingswaarden per 100 gram zijn optioneel, maar moeten volledig ingevuld zijn voor berekeningen. Opslag in OneDrive wordt afzonderlijk bevestigd.';panel.append(info);
+  const form=document.createElement('form');form.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0';
+  const name=document.createElement('input');name.type='text';name.required=true;name.maxLength=100;name.placeholder='Naam, bijvoorbeeld rijstwafel';name.setAttribute('aria-label','Naam voedingsmiddel');name.style.cssText='grid-column:1/-1;padding:12px!important;font-size:16px!important;min-height:44px!important;border:1px solid #aaa!important;border-radius:6px!important;color:#111!important;background:#fff!important';form.append(name);
+  const inputs={};for(const [key,label] of [['energyKcal','Energie (kcal)'],['proteinG','Eiwitten (g)'],['carbohydratesG','Koolhydraten (g)'],['fatG','Vetten (g)'],['fiberG','Vezels (g)']]){
+   const wrap=document.createElement('label');wrap.textContent=label+' per 100 g';wrap.style.cssText='display:flex;flex-direction:column;gap:5px;font-size:14px';const inp=document.createElement('input');inp.type='number';inp.min='0';inp.step='any';inp.placeholder='Optioneel';inp.style.cssText='padding:10px!important;min-height:42px!important;font-size:16px!important;border:1px solid #aaa!important;border-radius:6px!important;color:#111!important;background:#fff!important';wrap.append(inp);form.append(wrap);inputs[key]=inp;
+  }
+  const status=document.createElement('p');status.setAttribute('role','status');status.style.color='#175d37';
+  const save=document.createElement('button');save.type='submit';save.textContent='➕ Voedingsmiddel toevoegen';save.style.cssText='grid-column:1/-1;background:#176a43!important;color:white!important;border:0!important;padding:13px!important;font-size:16px!important;border-radius:7px!important;cursor:pointer!important';form.append(save);
+  form.addEventListener('submit',e=>{e.preventDefault();const values=Object.values(inputs);const filled=values.filter(v=>v.value.trim()!=='');if(filled.length&&filled.length!==5){status.textContent='Vul alle vijf voedingswaarden in, of laat ze allemaal leeg.';return;}const nutrient=filled.length?Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,Number(v.value)])):null;if(nutrient&&Object.values(nutrient).some(v=>!Number.isFinite(v)||v<0)){status.textContent='Controleer de voedingswaarden.';return;}if(add(name.value,nutrient)){status.textContent='Toegevoegd. OneDrive-opslag wordt verwerkt; controleer na herladen.';name.value='';values.forEach(v=>v.value='');refreshAll();drawList();name.focus();}else status.textContent='Niet toegevoegd. Controleer de naam, aanmelding of opslagmelding.';});
+  panel.append(form,status);
+  const tools=document.createElement('div');tools.style.cssText='display:flex;flex-wrap:wrap;gap:10px;margin:12px 0';
+  const exportButton=document.createElement('button');exportButton.type='button';exportButton.textContent='⬇ Exporteer JSON';exportButton.onclick=()=>{const blob=new Blob([JSON.stringify(list(),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mijn-voedingsmiddelen.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);};
+  const importInput=document.createElement('input');importInput.type='file';importInput.accept='.json,application/json';importInput.setAttribute('aria-label','Importeer voedingsmiddelen JSON');importInput.onchange=async()=>{try{const file=importInput.files?.[0];if(!file)return;const items=JSON.parse(await file.text());if(!Array.isArray(items)||items.length>3000||!items.every(i=>i&&typeof i.name==='string'&&i.name.length<=100))throw Error('Ongeldige lijst');if(confirm('De huidige lijst vervangen door de import?')&&store(items)){drawList();refreshAll();status.textContent='Import gestart. Controleer de OneDrive-opslag.';}}catch(err){status.textContent='Import mislukt: '+err.message;}};
+  const migrate=document.createElement('button');migrate.type='button';migrate.textContent='Lokale lijst overzetten';migrate.onclick=()=>{try{const items=JSON.parse(localStorage.getItem(key));if(!Array.isArray(items))throw Error();if(confirm('OneDrive-lijst vervangen door lokale lijst?')&&store(items)){drawList();refreshAll();}}catch(e){status.textContent='Geen geldige lokale lijst beschikbaar.';}};
+  for(const item of [exportButton,migrate])item.style.cssText='padding:10px!important;border:1px solid #888!important;border-radius:6px!important;background:#eef3f8!important;color:#172334!important;font-size:15px!important;cursor:pointer!important';tools.append(exportButton,importInput,migrate);panel.append(tools);
+  const count=document.createElement('h3');const ul=document.createElement('ul');ul.style.cssText='padding-left:20px;line-height:1.9';panel.append(count,ul);
+  function drawList(){const foods=list().sort((a,b)=>a.name.localeCompare(b.name,'nl'));count.textContent='Opgeslagen keuzelijst ('+foods.length+')';ul.replaceChildren();for(const food of foods){const li=document.createElement('li');li.textContent=food.name+(food.nutrients?' (waarden ingevoerd)':' (waarden onbekend)')+' ';const del=document.createElement('button');del.type='button';del.textContent='Verwijder';del.style.cssText='margin:4px;padding:5px 10px!important;cursor:pointer!important';del.onclick=()=>{if(confirm('Verwijder '+food.name+'?')&&store(list().filter(x=>x.name!==food.name))){drawList();refreshAll();}};li.append(del);ul.append(li);}}
+  drawList();name.focus();
+ }
+
  function button(parent){if(!parent||parent.querySelector('#personalFoodOpen'))return;const b=document.createElement('button');b.id='personalFoodOpen';b.type='button';b.textContent='🥗 Mijn voedingsmiddelen beheren';b.onclick=manage;b.style.cssText='padding:10px;margin:8px;background:#e8f3ed;border:1px solid #7c9';parent.prepend(b);}
  function scan(){setup();const first=document.getElementById('mealBreakfast');if(first){const container=first.closest('.card')||first.parentElement;if(container)button(container);} }
  function report(){const target=document.querySelector('#patientReportContent')||document.getElementById('ccvContent');if(!target)return;const meals=DatabaseService?.cache?.healthData?.meals||[];const foods=list();const counts=new Map();let matched=0,unknown=0;for(const m of meals){for(const [k] of fields){const text=String(m[k]||'').toLocaleLowerCase();for(const f of foods){if(text.includes(f.name.toLocaleLowerCase())){counts.set(f.name,(counts.get(f.name)||0)+1);matched++;if(!f.nutrients)unknown++;}}}}const card=document.createElement('section');card.className='card';const title=document.createElement('h3');title.textContent='🥗 Persoonlijke voedingsmiddelen in registraties';const p=document.createElement('p');p.textContent=`${foods.length} voedingsmiddelen in persoonlijke lijst; ${matched} tekstvermeldingen in ${meals.length} maaltijddagboeken; ${unknown} vermeldingen zonder zelf ingevoerde voedingswaarden. Dit zijn geen volledige voedingsstofberekeningen.`;card.append(title,p);const ul=document.createElement('ul');for(const [name,n] of [...counts].sort((a,b)=>b[1]-a[1]).slice(0,20)){const li=document.createElement('li');li.textContent=`${name}: ${n} vermeldingen`;ul.append(li);}card.append(ul);target.append(card);}
@@ -67025,6 +67084,9 @@ const PersonalFoodNutrientsV7=(()=>{
  return {calculate,render};})();
 const _reportBeforeV7=renderPatientReport;
 renderPatientReport=function(){_reportBeforeV7();PersonalFoodNutrientsV7.render();};
+
+const _drinkReportBefore=renderPatientReport;
+renderPatientReport=function(){_drinkReportBefore();const root=document.querySelector('#patientReportContent')||document.getElementById('ccvContent');if(!root)return;const meals=DatabaseService?.cache?.healthData?.meals||[];const lines=meals.flatMap(m=>String(m.beverages||'').split(/\n/).map(s=>s.trim()).filter(Boolean));const card=document.createElement('section');card.className='card';const title=document.createElement('h3');title.textContent='🥤 Andere dranken';const p=document.createElement('p');p.textContent=`${lines.length} drankregistraties bij ${meals.length} maaltijddagboeken. Suiker- en cafeïnegehalte niet berekend zonder productspecifieke waarden.`;card.append(title,p);const ul=document.createElement('ul');for(const line of lines.slice(0,30)){const li=document.createElement('li');li.textContent=line;ul.append(li);}card.append(ul);root.append(card);};
 
 const _foodNavigatorBefore=renderKnowledgeOverview;
 renderKnowledgeOverview=async function(...args){const result=await _foodNavigatorBefore.apply(this,args);const area=document.getElementById('ccvContent');if(area){const card=document.createElement('div');card.className='card';const b=document.createElement('button');b.textContent='🥗 Persoonlijke voedingsmiddelen';b.onclick=PersonalFoodCatalog.manage;card.append(b);const p=document.createElement('p');p.textContent='Beheer eigen voedingsmiddelen, etiketwaarden en JSON-back-ups. Eigen waarden zijn geen geverifieerde NEVO-gegevens.';card.append(p);area.prepend(card);}return result;};

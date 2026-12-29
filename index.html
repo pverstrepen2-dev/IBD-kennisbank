@@ -67566,5 +67566,71 @@ function toggleCustomMedication() {
  };
 })();
 </script>
+
+<script>
+// Versie 25: portkosten 2027 en gecombineerde zoekmachine op de reeds geladen index.
+(function(){
+ const port2027='https://onedrive.live.com/personal/2B4CCFD79FF4714A/_layouts/15/Doc.aspx?sourcedoc=%7B73258554-618F-4B48-8FD9-1DAA7C2CC0AB%7D&file=Overzicht_portkost_items_2027.xlsx&action=default&mobileredirect=true';
+ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const originalShipping=window.renderManagementCategory;
+ if(typeof originalShipping==='function')window.renderManagementCategory=function(category){
+  const ret=originalShipping.apply(this,arguments);
+  if(category==='shipping'){
+   const host=document.getElementById('ccvContent');if(!host)return ret;
+   const box=document.createElement('section');box.className='card';
+   box.innerHTML='<h2>📦 Portkosten en verzenditems 2027</h2><p>Het nieuwe jaar is afzonderlijk gekoppeld. De originele Excel blijft op OneDrive.</p><a class="action-btn" target="_blank" rel="noopener noreferrer" id="port2027Link">📊 Open Overzicht_portkost_items_2027.xlsx</a> <button type="button" class="action-btn" id="port2027View">Toon 2027 in deze pagina</button> <button type="button" class="action-btn" id="port2027Embed">Insluitlink 2027 instellen</button><div id="port2027Frame" style="margin-top:12px"></div>';
+   box.querySelector('#port2027Link').href=port2027;
+   host.append(box);
+   let embed='';try{embed=sessionStorage.getItem('ccvPortcostEmbed2027')||port2027;}catch(e){embed=port2027;}
+   box.querySelector('#port2027Embed').addEventListener('click',()=>{
+    const input=prompt('Plak de officiële URL uit OneDrive > Insluiten > Genereren voor 2027.',embed);if(input===null)return;
+    try{const u=new URL(input);if(u.protocol!=='https:'||!/(^|\.)(onedrive\.live\.com|1drv\.ms|office\.com|officeapps\.live\.com)$/.test(u.hostname))throw Error();embed=u.href;try{sessionStorage.setItem('ccvPortcostEmbed2027',embed);}catch(e){}alert('Insluitlink voor 2027 ingesteld.');}catch(e){alert('Gebruik een geldige Microsoft OneDrive-insluitlink.');}
+   });
+   box.querySelector('#port2027View').addEventListener('click',()=>{
+    const area=box.querySelector('#port2027Frame');area.replaceChildren();const frame=document.createElement('iframe');frame.title='Excel portkosten 2027';frame.src=embed;frame.style.cssText='width:100%;height:580px;border:1px solid #cbd5e1;border-radius:8px';area.append(frame);
+    const note=document.createElement('p');note.textContent='Blijft de weergave leeg? Gebruik Insluitlink 2027 instellen. Het bestand kan altijd via Open worden bekeken.';area.append(note);
+   });
+  }return ret;
+ };
+ const normalize=x=>String(x||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('nl').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ const label={knowledge:'Kennisitem',file:'Bestand',folder:'Map',website:'Website',capture:'Captatie',email:'E-mail',blood:'Bloedwaarde',medication:'Medicatie',meal:'Voeding',sleep:'Slaap',stress:'Stress',calprotectine:'Calprotectine',exam:'Onderzoek'};
+ const previous=window.renderKnowledgeOverview;
+ if(typeof previous==='function')window.renderKnowledgeOverview=async function(...args){
+  const result=await previous.apply(this,args);const host=document.getElementById('ccvContent');if(!host||!host.querySelector('#aiSearchBox'))return result;
+  const panel=document.createElement('section');panel.className='card';panel.style.cssText='border-left:5px solid #2563eb;padding:16px';
+  panel.innerHTML='<h2>🔎 Kenniszoekmachine</h2><p>Zoek tegelijk in kennisitems, bestanden, websites, captaties en andere geïndexeerde bronnen. Open resultaten rechtstreeks.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><label style="flex:2;min-width:200px">Zoekwoord(en)<input type="search" id="unifiedQuery" placeholder="Bijvoorbeeld calprotectine, voeding, Remsima" style="width:100%;padding:10px"></label><label style="flex:1;min-width:160px">Bron<select id="unifiedSource" style="width:100%;padding:10px"><option value="all">Alle bronnen</option></select></label></div><div id="unifiedResults" aria-live="polite" style="margin-top:12px"></div>';
+  const searchCard=host.querySelector('#aiSearchBox')?.closest('.card');if(searchCard)searchCard.after(panel);else host.prepend(panel);
+  const query=panel.querySelector('#unifiedQuery'),source=panel.querySelector('#unifiedSource'),results=panel.querySelector('#unifiedResults');
+  const items=Array.isArray(globalIndex)?globalIndex:[];
+  [...new Set(items.map(x=>x.source).filter(Boolean))].sort().forEach(type=>{const o=document.createElement('option');o.value=type;o.textContent=label[type]||type;source.append(o);});
+  query.value=window.__lastUnifiedSearch||'';
+  function run(){
+   const terms=normalize(query.value).split(' ').filter(Boolean).slice(0,12);window.__lastUnifiedSearch=query.value;
+   results.replaceChildren();if(!terms.length){results.textContent='Typ een zoekwoord om gerelateerde informatie te vinden.';return;}
+   const matches=[];const seen=new Set();
+   for(const item of items){
+    if(source.value!=='all'&&item.source!==source.value)continue;
+    const title=normalize(item.title||item.name||item.label||'');
+    const tags=normalize([item.tags,item.category,item.subCategory,item.mainCategory].flat().filter(Boolean).join(' '));
+    const body=normalize([item.searchText,item.description,item.summary,item.content,item.text,item.path].filter(Boolean).join(' '));
+    if(!terms.every(t=>title.includes(t)||tags.includes(t)||body.includes(t)))continue;
+    const identity=String(item.source)+'|'+String(item.id||item.oneDriveId||item.url||item.path||title);if(seen.has(identity))continue;seen.add(identity);
+    const score=terms.reduce((n,t)=>n+(title.includes(t)?6:0)+(tags.includes(t)?3:0)+(body.includes(t)?1:0),0);
+    matches.push({item,score});
+   }
+   matches.sort((a,b)=>b.score-a.score||String(a.item.title||'').localeCompare(String(b.item.title||''),'nl'));
+   const count=document.createElement('p');count.textContent=matches.length+' unieke resultaten in de geladen zoekindex. '+(matches.length>100?'De eerste 100 worden getoond.':'');results.append(count);
+   for(const {item} of matches.slice(0,100)){
+    const row=document.createElement('div');row.style.cssText='padding:10px;border-bottom:1px solid #ddd';
+    const b=document.createElement('button');b.type='button';b.className='action-btn';b.style.cssText='text-align:left;max-width:100%;white-space:normal';b.textContent=(item.title||item.name||item.label||'Zonder titel')+' · '+(label[item.source]||item.source||'Bron');
+    b.addEventListener('click',async()=>{
+     try{if(typeof openSearchResult==='function'&&item.id!=null)await openSearchResult(item.source,item.id);else if(item.url&&/^https:\/\//.test(item.url))window.open(item.url,'_blank','noopener,noreferrer');else alert('Deze bron heeft nog geen openbare bestandskoppeling.');}catch(e){alert('Openen mislukt: '+(e?.message||e));}
+    });row.append(b);const p=document.createElement('small');p.style.display='block';p.textContent=String(item.description||item.summary||item.path||'').slice(0,180);row.append(p);results.append(row);
+   }
+  }
+  query.addEventListener('input',run);source.addEventListener('change',run);run();return result;
+ };
+})();
+</script>
 </body>
 </html>

@@ -739,9 +739,7 @@ body{
     🔍 Slim Zoeken
 </button>
 
-<button class="menu-button" onclick="renderKnowledgeCenter()">
-    📚 Kenniscentrum
-</button>
+
 
 
 
@@ -51008,109 +51006,33 @@ function renderSearchPage(){
 }
 
 async function renderKnowledgeCenter(){
-
-    if(!searchInitialized){
-
-        await buildSearchIndex();
-
+    if(!searchInitialized) await buildSearchIndex();
+    const all=Array.isArray(globalIndex)?globalIndex:[];
+    const items=all.filter(x=>x.source==='knowledge');
+    const cats=Array.isArray(CCV_TAXONOMY)?CCV_TAXONOMY.map(x=>x.name):[];
+    const groups=cats.map(name=>({name,count:items.filter(x=>(x.taxonomy?.mainCategory||x.data?.mainCategory||x.mainCategory||'')===name).length})).filter(x=>x.count>0);
+    const unclassified=items.filter(x=>!cats.includes(x.taxonomy?.mainCategory||x.data?.mainCategory||x.mainCategory||'')).length;
+    const esc=KnowledgeNavigatorUX.escape;
+    const root=document.getElementById('ccvContent');if(!root)return;
+    root.innerHTML=`<div class="page-title">📚 Kenniscentrum</div>
+      <button class="action-btn" onclick="renderKnowledgeOverview()">⬅ Terug naar AI Kennisnavigator</button>
+      <div class="card" style="padding:16px;margin:14px 0">
+        <h3>Bladeren door kennis</h3>
+        <p>${items.length} kennisitems in de huidige zoekindex; ${groups.length} gevulde categorieën.</p>
+        <p><small>Dit scherm toont alleen gestructureerde kennisitems. Bestanden, websites en captaties blijven via de AI Kennisnavigator doorzoekbaar.</small></p>
+        ${!items.length?'<p><strong>Geen gestructureerde kennisitems gevonden.</strong> Dit betekent niet dat je kennisbank leeg is. Bekijk de andere bronnen via de navigator of vernieuw de zoekindex.</p>':''}
+        <div id="knowledgeCenterCategories" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px"></div>
+      </div>
+      <div class="card" style="padding:16px"><h3>Andere kennisbronnen</h3>
+        <p>Bestanden: ${all.filter(x=>x.source==='file').length} · Websites: ${all.filter(x=>x.source==='website').length} · Captaties: ${all.filter(x=>x.source==='capture').length}</p>
+        <button class="action-btn" onclick="renderKnowledgeOverview()">🔎 Doorzoek alle bronnen</button>
+      </div>`;
+    const box=root.querySelector('#knowledgeCenterCategories');
+    for(const group of groups){
+      const btn=document.createElement('button');btn.type='button';btn.className='card';btn.style.cssText='text-align:left;padding:14px;cursor:pointer;border-left:5px solid #2563eb';
+      btn.textContent=group.name+' · '+group.count+' items';btn.addEventListener('click',()=>renderKnowledgeCategory(group.name));box.append(btn);
     }
-
-    const knowledgeItems =
-
-        globalIndex.filter(
-
-            item =>
-                item.source === "knowledge"
-        );
-
-    const categories =
-    CCV_TAXONOMY.map(
-        category =>
-            category.name
-    );
-
-    document.getElementById(
-        "ccvContent"
-    ).innerHTML = `
-
-<div class="page-title">
-
-    📚 Kenniscentrum
-
-</div>
-
-<div
-style="
-display:grid;
-grid-template-columns:
-repeat(
-auto-fit,
-minmax(260px,1fr)
-);
-gap:20px;
-"
->
-
-${categories.map(category=>{
-
-    const count =
-
-        knowledgeItems.filter(
-
-            item=>
-
-                (
-    item.taxonomy?.mainCategory ||
-
-    item.data?.mainCategory ||
-
-    item.mainCategory ||
-
-    "Overig"
-)
-
-
-                === category
-
-        ).length;
-
-    return `
-
-<div
-class="card"
-style="
-cursor:pointer;
-border-left:6px solid #2563eb;
-"
-onclick="
-renderKnowledgeCategory(
-'${category}'
-)
-"
->
-
-<h2>
-
-${getCategoryIcon(category)}
-
-${category}
-
-</h2>
-
-<br>
-
-${count} items
-
-</div>
-
-`;
-
-}).join("")}
-
-</div>
-
-`;
-
+    if(unclassified){const p=document.createElement('p');p.textContent=unclassified+' kennisitems hebben geen herkenbare hoofdcategorie. Controleer deze in het Taxonomie Dashboard.';box.after(p);}
 }
 
 function renderKnowledgeItem(
@@ -54163,22 +54085,9 @@ function renderMedicationKnowledgeNavigator() {
 
 async function renderKnowledgeOverview(){
 
-    if(
-    !searchInitialized ||
-    globalIndex.filter(
-        x =>
-            x.source === "file" ||
-            x.source === "folder"
-    ).length === 0
-){
-
-    console.log(
-        "Index opnieuw bouwen..."
-    );
-
-    await buildSearchIndex();
-
-}
+    if(!searchInitialized){
+        await buildSearchIndex();
+    }
 
      console.log(
         "AI Navigator geopend"
@@ -54322,6 +54231,13 @@ stress :
 🧠 AI Kennisnavigator
 
 </div>
+<div class="card" style="padding:16px;margin-bottom:14px;border-left:5px solid #176a43">
+ <h3>📚 Mijn kennisomgeving</h3>
+ <p>Zoek in de beschikbare bronnen of blader per kennisthema. Het Kenniscentrum is nu een onderdeel van deze navigator.</p>
+ <button class="action-btn" type="button" onclick="renderKnowledgeCenter()">📚 Blader door kenniscentrum</button>
+ <button class="action-btn" type="button" onclick="KnowledgeNavigatorUX.rebuild()">🔄 Zoekindex vernieuwen</button>
+ <p><small>Zoekindex: ${globalIndex.length} items · kennisitems: ${globalIndex.filter(x=>x.source==='knowledge').length} · bestanden: ${globalIndex.filter(x=>x.source==='file').length}. Deze aantallen zijn alleen de geladen index, niet de volledige OneDrive-inhoud.</small></p>
+</div>
 
 <div class="card">
 
@@ -54349,8 +54265,8 @@ gap:10px;
 <input
 id="aiSearchBox"
 placeholder="🔍 Zoek..."
-value="${searchText}"
-onkeyup="renderKnowledgeOverview()"
+value="${KnowledgeNavigatorUX.escape(searchText)}"
+oninput="KnowledgeNavigatorUX.scheduleSearch(this)"
 style="padding:10px;"
 >
 
@@ -54394,7 +54310,7 @@ ${sourceFilter==="blood"?"selected":""}>
 Bloedanalyses
 </option>
 
-<option value="medication">
+<option value="medication" ${sourceFilter==="medication"?"selected":""}>
 Medicatie
 </option>
 
@@ -54407,23 +54323,23 @@ Medicatie
     Medicatiekennis
 </option>
 
-<option value="exam">
+<option value="exam" ${sourceFilter==="exam"?"selected":""}>
 Onderzoeken
 </option>
 
-<option value="calprotectine">
+<option value="calprotectine" ${sourceFilter==="calprotectine"?"selected":""}>
 Calprotectine
 </option>
 
-<option value="meal">
+<option value="meal" ${sourceFilter==="meal"?"selected":""}>
 Voeding
 </option>
 
-<option value="sleep">
+<option value="sleep" ${sourceFilter==="sleep"?"selected":""}>
 Slaap
 </option>
 
-<option value="stress">
+<option value="stress" ${sourceFilter==="stress"?"selected":""}>
 Stress
 </option>
 
@@ -67317,6 +67233,27 @@ const FoodNutritionV9 = (()=>{
  function refresh(){const root=document.getElementById('nutritionAnalysis');if(root){root.innerHTML=analysis(DatabaseService?.cache?.healthData?.meals||[],day());}}
  document.addEventListener('change',e=>{if(e.target?.id==='mealDate')refresh();});
  return {analysis,history,refresh};
+})();
+</script>
+
+<script>
+const KnowledgeNavigatorUX = (()=>{
+ let timer=null;
+ const escape=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function scheduleSearch(input){
+   const value=input.value,selection=input.selectionStart??value.length;
+   clearTimeout(timer);
+   timer=setTimeout(async()=>{
+     if(!document.getElementById('aiSearchBox'))return;
+     await renderKnowledgeOverview();
+     const box=document.getElementById('aiSearchBox');if(box){box.focus();try{box.setSelectionRange(selection,selection);}catch(e){}}
+   },300);
+ }
+ async function rebuild(){
+   if(!confirm('Zoekindex opnieuw opbouwen? Bestaande documenten worden niet gewijzigd.'))return;
+   try{await buildSearchIndex();await renderKnowledgeOverview();}catch(e){alert('Index vernieuwen mislukt: '+e.message);}
+ }
+ return {escape,scheduleSearch,rebuild};
 })();
 </script>
 </body>

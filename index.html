@@ -67816,5 +67816,92 @@ function toggleCustomMedication() {
  };
 })();
 </script>
+
+<script>
+/* Versie 29: veilig labimport-proeftraject en gecontroleerde bronopschoning. */
+(function(){
+ const $=id=>document.getElementById(id);
+ const norm=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const catalog=['Erytrocyten','Hemoglobine','Hematocriet','MCV','MCH','MCHC','Leukocyten','Neutrofiele segmenten','Eosinofielen','Basofielen','Lymfocyten','Monocyten','Trombocyten','IJzer','Transferrine','IJzersaturatie','Ferritine','Vitamine B12','Foliumzuur','Creatinine','eGFR','Urinezuur','Natrium','Kalium','Totaal eiwit','Albumine','Alfa-1-globulines','Alfa-2-globulines','Beta-globulines','Gamma-globulines','Cholesterol totaal','HDL-cholesterol','Non-HDL-cholesterol','LDL-cholesterol','Triglyceriden','GOT','GPT','Gamma-GT','Fibrosis-4 index','Alkalische fosfatase','Amylase','Lipase','Glucose nuchter','CRP','25-OH-vitamine D','TSH','FT4','Prostaat specifiek antigeen','Vrij PSA','Ratio vrij/tot. PSA'];
+ const aliases={'GOT':'GOT (AST)','GPT':'GPT (ALT)','Prostaat specifiek antigeen':'PSA','Ratio vrij/tot. PSA':'Ratio vrij/totaal PSA','Beta-globulines':'Bèta-globulines'};
+ const datePattern=/^\d{4}-\d{2}-\d{2}$/;
+ function download(name,obj){const blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ function backup(){const payload={backupType:'CCV-kennisnavigator',created:new Date().toISOString(),database:structuredClone(DatabaseService.cache||{}),websites:structuredClone(typeof websitesCache!=='undefined'?websitesCache:[]),index:structuredClone(typeof globalIndex!=='undefined'?globalIndex:[])};download('CCV-backup-'+new Date().toISOString().slice(0,10)+'.json',payload);return true;}
+ // Vervangt het oude onveilige automatische opslaan na een eenvoudige regex-extractie.
+ window.analyzeBloodReport=async function(){
+  const file=$('bloodReportFile')?.files?.[0],area=$('bloodReportResult');if(!area)return;
+  area.replaceChildren();if(!file){area.textContent='Selecteer eerst een PDF-bestand.';return;}
+  if(!/\.pdf$/i.test(file.name)||file.size>15*1024*1024){area.textContent='Selecteer een PDF van maximaal 15 MB.';return;}
+  if(typeof pdfjsLib==='undefined'){area.textContent='PDF-lezer is niet geladen. Probeer de app opnieuw te openen.';return;}
+  area.textContent='PDF wordt lokaal gelezen. Er wordt nog niets opgeslagen.';
+  let rows=[];let pageCount=0;
+  try{
+   const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;pageCount=pdf.numPages;
+   if(pageCount>30)throw Error('Meer dan 30 pagina’s: importeer het rapport in delen.');
+   for(let pageNo=1;pageNo<=pageCount;pageNo++){
+    const page=await pdf.getPage(pageNo),content=await page.getTextContent(),lines=new Map();
+    for(const item of content.items){if(!item.str?.trim())continue;const y=Math.round((item.transform?.[5]||0)*2)/2;if(!lines.has(y))lines.set(y,[]);lines.get(y).push({x:item.transform?.[4]||0,text:item.str});}
+    for(const parts of lines.values()){
+     const line=parts.sort((a,b)=>a.x-b.x).map(x=>x.text).join(' ').replace(/\s+/g,' ').trim();
+     const matches=catalog.filter(name=>new RegExp('(^|[^a-z0-9])'+norm(name).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[^a-z0-9])').test(norm(line)));
+     for(const name of matches){
+      const canonical=aliases[name]||name;
+      // Geen automatische waarde-overname: labtabellen kunnen resultaat en referentie omwisselen.
+      rows.push({name:canonical,page:pageNo,context:line.slice(0,260)});
+     }
+    }
+   }
+  }catch(error){area.textContent='PDF niet verwerkt: '+(error?.message||error)+'. Bij gescande PDF is OCR nodig.';return;}
+  const dedup=new Map();for(const row of rows){const key=row.page+'|'+row.name+'|'+row.context;if(!dedup.has(key))dedup.set(key,row);}rows=[...dedup.values()];
+  area.replaceChildren();const panel=document.createElement('section');panel.className='card';
+  panel.innerHTML='<h2>🔍 Controle vóór opslag</h2><p>Alle herkende testnamen worden getoond. <strong>Geen waarden zijn automatisch ingevuld.</strong> Controleer het originele PDF en vul alleen correcte waarden, eenheden en referenties in. Niet aangevinkte rijen worden niet opgeslagen.</p><label>Datum staalname * <input id="safeLabDate" type="date" required></label> <label>Laboratorium <input id="safeLabName" maxlength="120" placeholder="Naam op verslag"></label><p id="safeLabStatus"></p><div id="safeLabRows" style="max-height:480px;overflow:auto"></div><label><input id="safeLabConfirm" type="checkbox"> Ik heb de geselecteerde waarden, eenheden en staalnamedatum gecontroleerd op het originele verslag.</label><br><button id="safeLabBackup" type="button" class="action-btn">⬇ Back-up downloaden</button> <button id="safeLabSave" type="button" class="action-btn" disabled>💾 Gecontroleerde waarden opslaan</button>';
+  area.append(panel);const list=panel.querySelector('#safeLabRows');panel.querySelector('#safeLabStatus').textContent=rows.length+' herkende regels uit '+pageCount+' pagina(’s). Mogelijk ontbreken testen bij andere opmaak of scans.';
+  for(const row of rows){const div=document.createElement('div');div.style.cssText='border-bottom:1px solid #ddd;padding:10px 0';
+   const label=document.createElement('label');label.style.display='block';const check=document.createElement('input');check.type='checkbox';check.className='safeLabInclude';label.append(check,document.createTextNode(' '+row.name+' (pagina '+row.page+')'));div.append(label);
+   const fields=document.createElement('div');fields.style.cssText='display:flex;flex-wrap:wrap;gap:6px';
+   for(const [field,placeholder] of [['value','Waarde'],['unit','Eenheid'],['reference','Referentie volgens labo']]){const input=document.createElement('input');input.dataset.field=field;input.placeholder=placeholder;input.style.cssText='flex:1;min-width:100px;padding:8px';fields.append(input);}div.append(fields);
+   const ctx=document.createElement('small');ctx.textContent='PDF-regel: '+row.context;ctx.style.display='block';div.append(ctx);div.dataset.testName=row.name;list.append(div);
+  }
+  if(!rows.length){const p=document.createElement('p');p.textContent='Geen testnamen herkend. Er wordt niets opgeslagen. Een gescand rapport of afwijkende lay-out vereist aanvullende OCR of handmatige invoer.';list.append(p);}
+  let backedUp=false;panel.querySelector('#safeLabBackup').addEventListener('click',()=>{try{backup();backedUp=true;panel.querySelector('#safeLabSave').disabled=false;}catch(e){alert('Back-up mislukt: '+e.message);}});
+  panel.querySelector('#safeLabSave').addEventListener('click',async()=>{
+   if(!backedUp){alert('Download eerst een back-up.');return;}
+   const date=panel.querySelector('#safeLabDate').value;if(!datePattern.test(date)||isNaN(new Date(date+'T12:00:00'))){alert('Vul de correcte staalnamedatum in.');return;}
+   if(!panel.querySelector('#safeLabConfirm').checked){alert('Bevestig eerst de controle van het originele verslag.');return;}
+   const selected=[];for(const div of list.children){if(!div.querySelector('.safeLabInclude')?.checked)continue;const field=k=>div.querySelector('[data-field="'+k+'"]')?.value.trim()||'';const raw=field('value').replace(',','.');if(!/^[<>]?\s*-?\d+(\.\d+)?$/.test(raw)){alert('Controleer de numerieke waarde voor '+div.dataset.testName);return;}if(!field('unit')){alert('Eenheid ontbreekt voor '+div.dataset.testName);return;}selected.push({name:div.dataset.testName,value:raw,unit:field('unit'),reference:field('reference')});}
+   if(!selected.length){alert('Selecteer minstens één gecontroleerde meetwaarde.');return;}
+   const health=DatabaseService.cache?.healthData;if(!health){alert('Gezondheidsgegevens zijn niet geladen.');return;}
+   health.bloodResults??=[];const existing=health.bloodResults.some(x=>x.testDate===date&&x.sourceFileName===file.name);if(existing){alert('Dit verslag met dezelfde datum en bestandsnaam is al opgeslagen.');return;}
+   if(!confirm(selected.length+' gecontroleerde waarden van '+date+' opslaan? De bron-PDF blijft ongewijzigd.'))return;
+   const record={id:'blood_review_'+Date.now(),title:'Gecontroleerd labrapport '+date,testDate:date,sourceFileName:file.name,laboratory:panel.querySelector('#safeLabName').value.trim(),reviewed:true,reviewedAt:new Date().toISOString(),measurements:selected,values:Object.fromEntries(selected.filter(x=>Number.isFinite(Number(x.value))).map(x=>[x.name,Number(x.value)]))};
+   health.bloodResults.unshift(record);const btn=panel.querySelector('#safeLabSave');btn.disabled=true;
+   try{await DatabaseService.save();if(typeof rebuildIndexes==='function'){try{await rebuildIndexes(true);}catch(e){console.warn('Index bijwerken mislukt',e);}}panel.querySelector('#safeLabStatus').textContent='Opgeslagen: '+selected.length+' gecontroleerde meetwaarden. Controleer de historiek.';}
+   catch(e){health.bloodResults=health.bloodResults.filter(x=>x!==record);btn.disabled=false;alert('Opslaan mislukt. Wijziging lokaal teruggedraaid: '+(e?.message||e));}
+  });
+ };
+ // Backup en selectieve opschoning: alleen aantoonbaar identieke website-URL's uit websitesCache.
+ function addReviewControls(){const panel=$('knowledgeReviewV10');if(!panel||$('safeDupBackup'))return;
+  const controls=document.createElement('section');controls.className='card';controls.innerHTML='<h3>🛡️ Veilige controle van dubbels</h3><p>Een gelijke titel is niet genoeg om te verwijderen. Alleen websites met exact dezelfde URL kunnen hier na controle worden opgeschoond. Bestanden, e-mails en medische registraties worden nooit automatisch verwijderd.</p><button id="safeDupBackup" type="button" class="action-btn">⬇ Back-up van database en zoekindex</button> <button id="safeDupScan" type="button" class="action-btn">🔎 Controleer identieke website-URL’s</button><div id="safeDupResults"></div>';
+  panel.append(controls);let backed=false;
+  controls.querySelector('#safeDupBackup').addEventListener('click',()=>{try{backup();backed=true;alert('Back-updownload gestart. Bewaar het bestand veilig voordat je iets verwijdert.');}catch(e){alert('Back-up mislukt: '+e.message);}});
+  controls.querySelector('#safeDupScan').addEventListener('click',()=>{
+   const out=controls.querySelector('#safeDupResults');out.replaceChildren();const websites=typeof websitesCache!=='undefined'&&Array.isArray(websitesCache)?websitesCache:[];const seen=new Map(),pairs=[];
+   for(const x of websites){const url=String(x.url||'').trim().toLowerCase().replace(/\/$/,'');if(!url)continue;if(seen.has(url))pairs.push({keep:seen.get(url),duplicate:x});else seen.set(url,x);}
+   const p=document.createElement('p');p.textContent=pairs.length+' kandidaten met exact gelijke URL in websitesCache. Controleer iedere regel afzonderlijk.';out.append(p);
+   for(const pair of pairs.slice(0,100)){const row=document.createElement('div');row.style.cssText='padding:9px;border-bottom:1px solid #ddd';const text=document.createElement('span');text.textContent=(pair.duplicate.name||pair.duplicate.title||'Website')+' | URL: '+pair.duplicate.url+' | bewaren ID '+pair.keep.id+' | verwijderen ID '+pair.duplicate.id;row.append(text);
+    const button=document.createElement('button');button.type='button';button.className='action-btn';button.textContent='Deze dubbele website verwijderen';button.style.marginLeft='8px';row.append(button);
+    button.addEventListener('click',async()=>{
+     if(!backed){alert('Maak eerst een back-up.');return;}if(String(pair.keep.id)===String(pair.duplicate.id)){alert('IDs zijn gelijk; niet veilig te verwijderen.');return;}
+     if(!confirm('Alleen website ID '+pair.duplicate.id+' verwijderen? Dit verwijdert geen OneDrive-bestanden.'))return;
+     const i=websitesCache.findIndex(x=>x===pair.duplicate);if(i<0){alert('Website niet meer gevonden.');return;}const removed=websitesCache.splice(i,1)[0];button.disabled=true;
+     try{await saveWebsites();if(typeof rebuildIndexes==='function')await rebuildIndexes(true);row.remove();alert('Dubbele website verwijderd en opgeslagen.');}
+     catch(e){websitesCache.splice(i,0,removed);button.disabled=false;alert('Opslaan of indexeren mislukt; lokale verwijdering hersteld. Controleer de OneDrive-versie: '+(e?.message||e));}
+    });out.append(row);
+   }
+  });
+ }
+ setInterval(addReviewControls,900);
+})();
+</script>
 </body>
 </html>

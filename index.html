@@ -10902,6 +10902,23 @@ function renderPatientReport()
         <br>
 
         ${report.introduction}
+        ${(() => {
+            const h = DatabaseService.cache?.healthData || {};
+            const keys = [
+                ["Maaltijden", "meals"],
+                ["Voedingsregistraties", "nutritionEntries"],
+                ["Ontlastingsregistraties", "stoolEntries"],
+                ["Welzijnsregistraties", "wellbeingEntries"],
+                ["Medicatieschema's", "medicationSchedules"],
+                ["Medicatie-innames", "medicationLogs"]
+            ];
+            const counts = keys.map(([label,key]) => ({label, count: Array.isArray(h[key]) ? h[key].length : 0}));
+            return `<div class="card" style="margin-top:14px;padding:12px;background:#eef6ff">
+                <h3>Registratiecontrole (huidige cache)</h3>
+                ${counts.map(x => `<div>${x.label}: <strong>${x.count}</strong></div>`).join("")}
+                <small>Dit zijn aantallen, geen medische analyse. Een nul kan ook betekenen dat gegevens elders zijn opgeslagen of nog niet geladen zijn.</small>
+            </div>`;
+        })()}
 
     </div>
 

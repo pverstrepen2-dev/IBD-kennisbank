@@ -743,9 +743,7 @@ body{
     📚 Kenniscentrum
 </button>
 
-<button class="menu-button" onclick="renderManagementCenter()">
-🏛 Verenigingsbeheer
-</button>
+
 
 <button class="menu-button" onclick="renderAssociationPortals()">
 🤝 Verenigingen
@@ -6879,6 +6877,14 @@ renderAssociationProjects(
 >
 📋 Projecten
 </div>
+
+${String(name).trim().toUpperCase().replace(/[^A-Z0-9]/g,'') === 'CCVVZW' ? `
+<div class="card" style="cursor:pointer;border-left:4px solid #176a43" role="button" tabindex="0"
+ onclick="renderManagementCenter()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();renderManagementCenter();}">
+ <strong>🏛 Verenigingsbeheer</strong><br>
+ <small>Ledenbeheer · Projecten · Financieel · Verzendingen · Administratie</small>
+</div>` : ''}
+
 
 <div
 class="card"
@@ -47873,9 +47879,10 @@ function renderManagementCenter(){
 
 <div class="page-title">
 
-🏛 Verenigingsbeheer
+🏛 CCV-VZW | Verenigingsbeheer
 
 </div>
+<button class="action-btn" onclick="openAssociationPortal('','CCV-VZW')">⬅ Terug naar CCV-VZW</button>
 
 <div
 style="
@@ -57688,6 +57695,30 @@ function renderTaxonomyDashboard(){
 
     });
 
+    // Kwaliteitscontrole: alleen kennisitems, geen impliciete classificatie als echte taxonomie.
+    const knowledgeItems = (Array.isArray(globalIndex) ? globalIndex : [])
+        .filter(item => item && item.source === 'knowledge');
+    const taxonomyAudit = {
+        total: knowledgeItems.length,
+        noTaxonomy: knowledgeItems.filter(item => !item.taxonomy || !Object.keys(item.taxonomy).length).length,
+        missingMain: knowledgeItems.filter(item => !String(item.taxonomy?.mainCategory || '').trim()).length,
+        missingSub: knowledgeItems.filter(item => !String(item.taxonomy?.subCategory || '').trim()).length,
+        noTags: knowledgeItems.filter(item => !Array.isArray(item.taxonomy?.aiTags) || !item.taxonomy.aiTags.length).length
+    };
+    const taxonomyAuditHtml = `
+      <section class="card" style="margin:12px 0;padding:16px;border-left:5px solid #176a43">
+        <h3>🔎 Kwaliteit en dekking van de taxonomie</h3>
+        <p><strong>${taxonomyAudit.total}</strong> kennisitems in de huidige zoekindex.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+          <div class="card">Zonder taxonomie<br><strong>${taxonomyAudit.noTaxonomy}</strong></div>
+          <div class="card">Hoofdcategorie ontbreekt<br><strong>${taxonomyAudit.missingMain}</strong></div>
+          <div class="card">Subcategorie ontbreekt<br><strong>${taxonomyAudit.missingSub}</strong></div>
+          <div class="card">Geen AI-tags<br><strong>${taxonomyAudit.noTags}</strong></div>
+        </div>
+        <p><small>Alleen bron 'knowledge' wordt geteld. 'Overig' en 'Algemeen' in de grafieken zijn weergavewaarden voor ontbrekende categorieën, geen bevestigde classificaties. AI-tags zijn niet klinisch geverifieerd.</small></p>
+        ${taxonomyAudit.total===0?'<p><strong>Geen kennisitems geladen:</strong> controleer eerst de zoekindex. Nul items betekent niet dat er geen kennisbronnen bestaan.</p>':''}
+      </section>`;
+
     const categoryRanking =
 
         Object.entries(categoryStats)
@@ -57729,6 +57760,7 @@ function renderTaxonomyDashboard(){
 🧠 Taxonomie Dashboard
 
 </div>
+${taxonomyAuditHtml}
 
 <div
 style="

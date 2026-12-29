@@ -66597,6 +66597,75 @@ document.addEventListener(
 
 );
 
+
+// AI Patientrapport v2: read-only, descriptive, no clinical prediction.
+const PatientReportV2 = (() => {
+  const fields = [
+    ['Buikpijn','abdominalPainEntries','level',false],
+    ['Gewrichtspijn','jointPainEntries','level',false],
+    ['Stress','stressEntries','level',false],
+    ['Energie','energyEntries','level',true],
+    ['Slaap','sleepEntries','hours',true]
+  ];
+  const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const arr = (h,k) => Array.isArray(h[k]) ? h[k] : [];
+  const dateOf = x => { const raw=x.date ?? x.actualDate ?? x.created ?? x.timestamp; if(!raw) return NaN; const t=typeof raw==='number' ? raw : Date.parse(raw); return Number.isFinite(t) ? t : NaN; };
+  const fmt = n => Number(n).toLocaleString('nl-BE',{maximumFractionDigits:1});
+  function build() {
+    const h=DatabaseService.cache?.healthData || {};
+    const positive=[], attention=[], observations=[], quality=[];
+    let compared=0;
+    for(const [label,key,field,higherBetter] of fields) {
+      const values=arr(h,key).filter(x=>Number.isFinite(Number(x[field])) && x[field]!=='' && x[field]!=null);
+      const dated=values.filter(x=>Number.isFinite(dateOf(x)));
+      if(dated.length===values.length) values.sort((a,b)=>dateOf(a)-dateOf(b));
+      else if(values.length) { quality.push(`${label}: datumvolgorde niet volledig verifieerbaar; geen trend berekend.`); continue; }
+      if(values.length<6) { quality.push(`${label}: ${values.length} metingen, minstens 6 nodig voor een vergelijking.`); continue; }
+      const a=values.slice(-6,-3).reduce((s,x)=>s+Number(x[field]),0)/3;
+      const b=values.slice(-3).reduce((s,x)=>s+Number(x[field]),0)/3;
+      const delta=b-a;
+      compared++;
+      const text=`${label}: gemiddelde ${fmt(a)} naar ${fmt(b)} (laatste 3 tegenover vorige 3 metingen).`;
+      if(Math.abs(delta)<0.5) observations.push(`${text} Vrijwel stabiel.`);
+      else if((delta>0)===higherBetter) positive.push(text);
+      else attention.push(text);
+    }
+    const meals=arr(h,'meals'), nutrition=arr(h,'nutritionEntries');
+    const stools=arr(h,'stoolEntries'), meds=arr(h,'medicationLogs'), schedules=arr(h,'medicationSchedules');
+    const sections=[
+      ['Samenvatting', [`Geanalyseerde gegevens uit de momenteel geladen databasecache. ${compared} meetreeksen konden worden vergeleken.`, 'Dit is een beschrijvende analyse, geen medische diagnose of AI-voorspelling.']],
+      ['Positieve evoluties', positive.length?positive:['Geen aantoonbare positieve trend in de beschikbare vergelijkbare meetreeksen.']],
+      ['Aandachtspunten', attention.length?attention:['Geen verslechterende trend aangetoond in de vergelijkbare meetreeksen. Dit sluit ziekteactiviteit niet uit.']],
+      ['Stabiele evoluties', observations.length?observations:['Geen stabiele meetreeksen met voldoende gegevens vastgesteld.']],
+      ['Medicatie', [`${schedules.length} medicatieschema(\'s) en ${meds.length} innameregistraties beschikbaar.`, 'Een verband tussen medicatie en verbetering kan niet betrouwbaar worden afgeleid uit deze aantallen. Wijzig medicatie niet op basis van dit rapport.']],
+      ['Darmklachten en flare', [`${stools.length} ontlastingsregistraties beschikbaar.`, 'Er wordt geen klinisch flare-risico berekend: daarvoor ontbreken gevalideerde criteria en een medische beoordeling. Bij duidelijke verslechtering, bloedverlies of ernstige klachten: neem contact op met je behandelteam.']],
+      ['Voeding', [`${meals.length} maaltijden en ${nutrition.length} voedingsregistraties beschikbaar.`, 'Voedingsstoffen kunnen pas betrouwbaar worden berekend met ingrediënten, portiegroottes en een gecontroleerde voedingswaardetabel. Symptoomverbanden zijn geen bewijs van oorzaak.']],
+      ['Gegevenskwaliteit', quality.length?quality:['Voor de onderzochte meetreeksen zijn geen aanvullende datakwaliteitsmeldingen.']],
+      ['Registratieoverzicht', [
+        ...fields.map(([label,key])=>`${label}: ${arr(h,key).length} registraties`),
+        `Ontlasting: ${stools.length}; maaltijden: ${meals.length}; voeding: ${nutrition.length}; medicatie-innames: ${meds.length}`
+      ]],
+      ['Aanbevolen opvolging', ['Vul klachten en voeding met datum en tijd consequent in.', 'Bespreek nieuwe of toenemende klachten en eventuele dieetwijzigingen met een IBD-zorgverlener.']]
+    ];
+    return sections;
+  }
+  function render() {
+    const root=document.getElementById('ccvContent');
+    if(!root) return;
+    let sections;
+    try { sections=build(); }
+    catch(e) { console.error('Patiëntrapport v2:',e); root.textContent='Het rapport kon niet worden opgebouwd. Controleer de console.'; return; }
+    root.innerHTML=`<div class="page-title">🤖 AI Patiëntrapport | uitgebreide analyse</div>
+      <button type="button" class="action-btn" id="patientReportBack">← Terug</button>
+      ${sections.map(([title,lines])=>`<section class="card" style="margin:14px 0;padding:16px">
+        <h3>${esc(title)}</h3><ul>${lines.map(x=>`<li style="margin:8px 0">${esc(x)}</li>`).join('')}</ul></section>`).join('')}
+      <div class="card" style="padding:14px;border-left:4px solid #2563eb">Dit rapport toont observaties, geen diagnose of behandeladvies. Bron voor voedingscontext: ECCO voedingsconsensus 2025 en AGA Clinical Practice Update 2024.</div>`;
+    root.querySelector('#patientReportBack').addEventListener('click',()=>renderMedicalSummary());
+  }
+  return {build,render};
+})();
+function renderPatientReport() { PatientReportV2.render(); }
+
 </script>
 
 <script>

@@ -67737,5 +67737,84 @@ function toggleCustomMedication() {
  }
 })();
 </script>
+
+<script>
+/* Versie 28: Remsima injectieplaatsrotatie + uitbreidbare labtestnamen.
+   Geen medische gegevens worden naar een externe AI-dienst verzonden. */
+(function(){
+ const health=()=>DatabaseService.cache?.healthData||{};
+ const normalize=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const isRemsima=x=>normalize(x).includes('remsima');
+ const isoDay=x=>String(x||'').slice(0,10);
+ const dayBefore=(a,b)=>/^\d{4}-\d{2}-\d{2}$/.test(a)&&a<b;
+ const sites=['Linker bovenbeen','Rechter bovenbeen','Linker buik','Rechter buik','Linker arm','Rechter arm'];
+ const otherSite=x=>({'Linker bovenbeen':'Rechter bovenbeen','Rechter bovenbeen':'Linker bovenbeen','Linker buik':'Rechter buik','Rechter buik':'Linker buik','Linker arm':'Rechter arm','Rechter arm':'Linker arm'})[x]||'';
+ function latestInjection(reference){
+  const logs=(health().medicationLogs||[]).filter(x=>isRemsima(x.medication||x.name)&&x.status==='taken'&&sites.includes(x.injectionSite)&&dayBefore(isoDay(x.actualDate||x.date||x.takenAt),reference));
+  logs.sort((a,b)=>String(b.actualDate||b.date||b.takenAt).localeCompare(String(a.actualDate||a.date||a.takenAt)));
+  if(logs.length)return {site:logs[0].injectionSite,date:isoDay(logs[0].actualDate||logs[0].date||logs[0].takenAt),source:'bevestigde innamelog'};
+  const schedules=(health().medicationSchedules||[]).filter(x=>isRemsima(x.medication||x.name)&&sites.includes(x.injectionSite));
+  if(schedules.length)return {site:schedules[0].injectionSite,date:'onbekend',source:'medicatieschema (niet als inname bevestigd)'};
+  const old=(health().medication||[]).filter(x=>isRemsima(x.name)&&sites.includes(x.lastInjectionSite));
+  if(old.length)return {site:old[0].lastInjectionSite,date:'onbekend',source:'historisch medicatieveld (niet bevestigd)'};
+  return null;
+ }
+ function updateRotation(){
+  const name=document.getElementById('medName')?.value||'';
+  const select=document.getElementById('medInjectionSite'),box=document.getElementById('injectionSiteContainer');
+  if(!select||!box)return;
+  let hint=document.getElementById('remsimaRotationHint');
+  if(!hint){hint=document.createElement('div');hint.id='remsimaRotationHint';hint.style.cssText='padding:10px;margin:8px 0;background:#eef6ff;border-left:4px solid #2563eb;border-radius:6px;font-size:14px';select.after(hint);}
+  hint.hidden=!isRemsima(name);if(hint.hidden)return;
+  const reference=new Date().toLocaleDateString('sv-SE');
+  const previous=latestInjection(reference);
+  if(!previous){hint.textContent='Vorige injectieplaats: nog niet geregistreerd. Kies zelf een geschikte plaats volgens je bijsluiter en zorginstructies.';return;}
+  const suggested=otherSite(previous.site);
+  hint.textContent='Vorige injectieplaats: '+previous.site+' ('+previous.date+', '+previous.source+'). '+(suggested?'Voorstel voor afwisseling: '+suggested+'. ':'')+'Controleer de huid en bevestig de plaats zelf. De vorige plaats wordt niet overschreven.';
+  if(suggested&&select.value!==suggested&&select.dataset.rotationUserChoice!=='true')select.value=suggested;
+ }
+ const oldRoute=window.updateMedicationRouteUI;
+ if(typeof oldRoute==='function')window.updateMedicationRouteUI=function(...args){const ret=oldRoute.apply(this,args);updateRotation();return ret;};
+ const oldTracker=window.renderMedicationTracker;
+ if(typeof oldTracker==='function')window.renderMedicationTracker=function(...args){
+  const ret=oldTracker.apply(this,args);
+  const select=document.getElementById('medInjectionSite');if(select){select.addEventListener('change',()=>{select.dataset.rotationUserChoice='true';});}
+  const med=document.getElementById('medName');if(med)med.addEventListener('change',()=>{if(select)select.dataset.rotationUserChoice='false';setTimeout(updateRotation,0);});
+  setTimeout(updateRotation,0);return ret;
+ };
+ // Naamcatalogus uit het aangeleverde labrapport van 09-09-2025, uitsluitend benamingen.
+ const LAB_GROUPS={
+  'Hematologie':['Erytrocyten','Hemoglobine','Hematocriet','MCV','MCH','MCHC','Leukocyten','Neutrofiele segmenten (%)','Eosinofielen (%)','Basofielen (%)','Lymfocyten (%)','Monocyten (%)','Neutrofiele segmenten (absoluut)','Eosinofielen (absoluut)','Basofielen (absoluut)','Lymfocyten (absoluut)','Monocyten (absoluut)','Trombocyten'],
+  'IJzer en vitaminen':['IJzer','Transferrine','IJzersaturatie','Ferritine','Vitamine B12','Foliumzuur','25-OH-vitamine D'],
+  'Nierfunctie en elektrolyten':['Creatinine','eGFR (CKD-EPI)','Urinezuur','Natrium','Kalium'],
+  'Eiwitmetabolisme':['Totaal eiwit','Albumine (%)','Alfa-1-globulines (%)','Alfa-2-globulines (%)','Bèta-globulines (%)','Gamma-globulines (%)','Albumine (g/L)','Alfa-1-globulines (g/L)','Alfa-2-globulines (g/L)','Bèta-globulines (g/L)','Gamma-globulines (g/L)'],
+  'Lipiden':['Cholesterol totaal','HDL-cholesterol','Non-HDL-cholesterol','Ratio totaal cholesterol/HDL','LDL-cholesterol berekend','Triglyceriden'],
+  'Lever en gal':['GOT (AST)','GPT (ALT)','Gamma-GT','Fibrosis-4 index','Alkalische fosfatase'],
+  'Pancreas en glucose':['Amylase','Lipase','Glucose nuchter'],
+  'Ontsteking en schildklier':['CRP','TSH','FT4'],
+  'Tumormerkers':['Prostaat specifiek antigeen (PSA)','Vrij PSA','Ratio vrij/totaal PSA']
+ };
+ function catalogNames(){const all=new Map();for(const [group,names] of Object.entries(LAB_GROUPS))for(const name of names)all.set(name.toLowerCase(),{name,group});for(const entry of health().extraBloodTestNames||[]){if(typeof entry==='string'&&entry.trim())all.set(entry.trim().toLowerCase(),{name:entry.trim(),group:'Zelf toegevoegd'});}return [...all.values()];}
+ const oldBlood=window.renderBloodTracker;
+ if(typeof oldBlood==='function')window.renderBloodTracker=function(...args){
+  const ret=oldBlood.apply(this,args),host=document.getElementById('ccvContent');if(!host)return ret;
+  const section=document.createElement('section');section.className='card';section.innerHTML='<h2>🧪 Uitbreidbare lijst van bloedonderzoeken</h2><p>Alleen de namen van de onderzoeken uit het aangeleverde labrapport, zonder de meetwaarden. Deze lijst dient als herkenningscatalogus voor toekomstige analyses.</p><label for="bloodNameSearch">Zoek een testnaam</label><input id="bloodNameSearch" type="search" placeholder="Bijvoorbeeld foliumzuur, amylase of PSA" style="width:100%;padding:10px"><div id="bloodNameList"></div><form id="bloodNameForm" style="margin-top:14px"><label for="bloodNewName">Ontbrekende testnaam toevoegen</label><input id="bloodNewName" maxlength="120" required style="width:100%;padding:10px" placeholder="Nieuwe benaming"><button type="submit" class="action-btn">➕ Naam bewaren</button></form><p><small>Geen nieuwe bloedwaarden worden automatisch ingevuld of opgeslagen.</small></p>';
+  const summary=host.querySelector('#bloodTrendChart')?.closest('.card');if(summary)summary.after(section);else host.append(section);
+  const list=section.querySelector('#bloodNameList');function draw(){list.replaceChildren();const q=section.querySelector('#bloodNameSearch').value.toLocaleLowerCase('nl');const groups=new Map();for(const x of catalogNames().filter(x=>x.name.toLocaleLowerCase('nl').includes(q))){if(!groups.has(x.group))groups.set(x.group,[]);groups.get(x.group).push(x.name);}
+   for(const [group,names] of groups){const details=document.createElement('details');details.open=Boolean(q);details.style.cssText='border:1px solid #ddd;border-radius:7px;margin:7px 0;padding:9px';const sum=document.createElement('summary');sum.textContent=group+' ('+names.length+')';details.append(sum);const p=document.createElement('p');p.textContent=names.join(' · ');details.append(p);list.append(details);}if(!groups.size)list.textContent='Geen overeenkomende testnaam.';
+  }section.querySelector('#bloodNameSearch').addEventListener('input',draw);draw();
+  section.querySelector('#bloodNameForm').addEventListener('submit',async e=>{e.preventDefault();const input=section.querySelector('#bloodNewName'),name=input.value.trim();if(!name)return;if(catalogNames().some(x=>x.name.toLowerCase()===name.toLowerCase())){alert('Deze naam staat al in de lijst.');return;}const h=health();h.extraBloodTestNames??=[];h.extraBloodTestNames.push(name);try{await DatabaseService.save();input.value='';draw();alert('Testnaam opgeslagen.');}catch(err){h.extraBloodTestNames.pop();alert('Opslaan niet gelukt: '+(err?.message||err));}});
+  return ret;
+ };
+ // Flexibele herkenning van testnamen in een PDF, zonder automatische interpretatie of verzending.
+ const oldExtract=window.extractBloodValues;
+ if(typeof oldExtract==='function')window.extractBloodValues=function(text){
+  const ret=oldExtract.apply(this,arguments);const container=document.getElementById('bloodReportResult');if(!container)return ret;
+  const names=catalogNames().filter(x=>new RegExp('(^|[^\\p{L}\\p{N}])'+x.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[^\\p{L}\\p{N}])','iu').test(text));
+  const box=document.createElement('div');box.className='card';const title=document.createElement('h3');title.textContent='🧪 Herkende testbenamingen (controlelijst)';const p=document.createElement('p');p.textContent=names.length?names.map(x=>x.name).join(' · '):'Geen namen met voldoende zekerheid herkend.';
+  const warning=document.createElement('p');warning.textContent='Dit is uitsluitend tekstherkenning, geen AI-diagnose. De bestaande automatische waarde-extractie kan fouten maken. Controleer datum, waarden, eenheden en referentiegebieden altijd op het originele PDF voordat je iets opslaat.';box.append(title,p,warning);container.append(box);return ret;
+ };
+})();
+</script>
 </body>
 </html>

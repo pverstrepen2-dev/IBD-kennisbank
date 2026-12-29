@@ -31,6 +31,22 @@ console.log("PDF TEST", typeof pdfjsLib);
 console.log("TESSERACT TEST", typeof Tesseract);
 </script>
 
+<style>
+@media print {
+  @page {size:A4 portrait;margin:15mm 14mm;}
+  body.patient-report-active * {visibility:hidden !important;}
+  body.patient-report-active #ccvContent,
+  body.patient-report-active #ccvContent * {visibility:visible !important;}
+  body.patient-report-active #ccvContent {position:absolute !important;left:0 !important;top:0 !important;width:100% !important;max-width:none !important;margin:0 !important;padding:0 !important;background:white !important;color:#111 !important;font:10pt/1.4 Arial,sans-serif !important;}
+  body.patient-report-active #ccvContent .patient-report-toolbar,
+  body.patient-report-active #ccvContent #patientReportBack {display:none !important;}
+  body.patient-report-active #ccvContent .card {background:white !important;color:#111 !important;border:1px solid #ccc !important;box-shadow:none !important;margin:0 0 9mm !important;padding:4mm !important;break-inside:avoid-page;page-break-inside:avoid;}
+  body.patient-report-active #ccvContent h3 {color:#111 !important;font-size:12pt !important;}
+  body.patient-report-active #ccvContent a {color:#111 !important;text-decoration:underline !important;overflow-wrap:anywhere;}
+  body.patient-report-active #ccvContent .page-title {font-size:18pt !important;color:#111 !important;margin:0 0 8mm !important;}
+}
+
+</style>
 </head>
 <style>
 
@@ -66666,6 +66682,179 @@ const PatientReportV2 = (() => {
 })();
 function renderPatientReport() { PatientReportV2.render(); }
 
+
+/* Rapport v3: uitsluitend lezen, met herleidbare voedingswaarden en afdrukweergave. */
+const PatientNutritionV3 = (() => {
+  const esc = x => String(x ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const keys=['breakfast','lunch','dinner','snack','eveningSnack'];
+  // NEVO 2025/9.0, voedingsmiddelcode 236, per 100 g, uitsluitend exacte naam.
+  const catalog={'bruinbrood':{name:'Tarwebrood bruin',code:'236',kcal:239,protein:9.9,fat:1.8,carbs:43.3,fiber:4.9}};
+  const date = x => {const d=String(x?.date ?? x?.actualDate ?? '').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(d)?d:null;};
+  function analyse() {
+    const h=DatabaseService.cache?.healthData || {};
+    const meals=Array.isArray(h.meals)?h.meals:[];
+    const symptoms=Array.isArray(h.abdominalPainEntries)?h.abdominalPainEntries:[];
+    const totals={kcal:0,protein:0,fat:0,carbs:0,fiber:0};
+    let matched=0, unquantified=0, dated=0;
+    const days=new Map();
+    for(const meal of meals) {
+      const d=date(meal); if(d) dated++;
+      const text=keys.map(k=>String(meal[k]||'')).join(' ').toLowerCase();
+      if(d) days.set(d,(days.get(d)||0)+1);
+      // Alleen expliciete grammen en een exact benoemd product, geen portiegokwerk.
+      const pattern=/(\d+(?:[.,]\d+)?)\s*g\s+bruinbrood\b/g;
+      let m; let found=false;
+      while((m=pattern.exec(text))) {
+        const grams=Number(m[1].replace(',','.'));
+        if(!(grams>0 && grams<=2000)) continue;
+        found=true;matched++;
+        for(const key of Object.keys(totals)) totals[key]+=catalog.bruinbrood[key]*grams/100;
+      }
+      if(text.trim()&&!found) unquantified++;
+    }
+    const painByDay=new Map();
+    for(const x of symptoms) {
+      const d=date(x), level=Number(x.level);
+      if(d && x.level!=='' && x.level!=null && Number.isFinite(level)) {
+        if(!painByDay.has(d))painByDay.set(d,[]);
+        painByDay.get(d).push(level);
+      }
+    }
+    const exposed=[], unexposed=[];
+    for(const [d,vals] of painByDay) {
+      const avg=vals.reduce((a,b)=>a+b,0)/vals.length;
+      (days.has(d)?exposed:unexposed).push(avg);
+    }
+    const fmt=n=>n.toLocaleString('nl-BE',{maximumFractionDigits:1});
+    const lines=[
+      `Geregistreerde feiten: ${meals.length} maaltijdregistraties, waarvan ${dated} met herkenbare datum.`,
+      `Controleerbare voedingswaarde: ${matched} expliciete hoeveelheden 'g bruinbrood' herkend (NEVO-code 236).`,
+      matched ? `Deelsom voor herkende producten: ${fmt(totals.kcal)} kcal, ${fmt(totals.protein)} g eiwit, ${fmt(totals.carbs)} g koolhydraten, ${fmt(totals.fat)} g vet en ${fmt(totals.fiber)} g vezels.` : 'Geen berekenbare voedingsstoffen: noteer bijvoorbeeld "80 g bruinbrood". Andere producten vereisen een geverifieerde voedingswaardetabel.',
+      `${unquantified} maaltijdregistraties konden niet volledig worden gekwantificeerd. Deelsommen zijn GEEN totale daginname.`,
+      `Statistische vergelijking: ${exposed.length} dagen met maaltijd én buikpijnmeting; ${unexposed.length} dagen met buikpijnmeting zonder maaltijdregistratie.`
+    ];
+    if(exposed.length>=3 && unexposed.length>=3) {
+      const mean=a=>a.reduce((s,n)=>s+n,0)/a.length;
+      lines.push(`Beschrijvende samenhang: gemiddelde buikpijn op dagen met maaltijdregistratie ${fmt(mean(exposed))}, zonder maaltijdregistratie ${fmt(mean(unexposed))}. Dit vergelijkt registratiegedrag, niet afzonderlijke voedingsmiddelen, en bewijst geen verband of oorzaak.`);
+    } else lines.push('Onvoldoende vergelijkbare dagen voor een statistische vergelijking (minstens 3 per groep vereist).');
+    lines.push('Medische kennis: individuele tolerantie verschilt. Een voedingsdagboek ondersteunt bespreking met het IBD-team; een voedingsmiddel veroorzaakt niet automatisch een flare.');
+    return lines;
+  }
+  function render() {
+    const root=document.getElementById('ccvContent');if(!root)return;
+    PatientReportV2.render();
+    const blocks=root.querySelectorAll('section.card');
+    const anchor=Array.from(blocks).find(x=>x.querySelector('h3')?.textContent.trim()==='Voeding');
+    if(anchor){const section=document.createElement('section');section.className='card';section.style.cssText='margin:14px 0;padding:16px';
+      section.innerHTML='<h3>Voedingsstoffen, verbanden en bronstatus</h3><ul>'+analyse().map(x=>'<li style="margin:8px 0">'+esc(x)+'</li>').join('')+'</ul>';
+      anchor.after(section);
+    }
+    const source=document.createElement('section');source.className='card';source.style.cssText='margin:14px 0;padding:16px';
+    source.innerHTML='<h3>Wetenschappelijke bronnen en betekenis</h3><p><b>Feit:</b> registraties en gecontroleerde voedingswaarden. <b>Verband:</b> beschrijvende vergelijking, geen causaliteit. <b>Medische kennis:</b> algemene richtlijnen, geen persoonlijk advies.</p><ol><li><a href="https://nevo-online.rivm.nl/Home/GetProductsDetailsByNevoCode?nevoCode=236&langSetting=nl" target="_blank" rel="noopener noreferrer">RIVM NEVO 2025/9.0, bruinbrood code 236</a></li><li><a href="https://www.ecco-ibd.eu/publications/news/issues/2025/volume-20-issue-4/dietary-management-of-inflammatory-bowel-disease-an-ecco-consensus" target="_blank" rel="noopener noreferrer">ECCO voedingsconsensus (2025)</a></li><li><a href="https://www.niddk.nih.gov/health-information/digestive-diseases/crohns-disease/eating-diet-nutrition" target="_blank" rel="noopener noreferrer">NIDDK voeding bij Crohn</a></li></ol>';
+    root.append(source);
+    const toolbar=document.createElement('div');toolbar.className='patient-report-toolbar';toolbar.style.cssText='margin:12px 0';
+    toolbar.innerHTML='<button type="button" class="action-btn" id="patientReportPrint">🖨 Afdrukken / opslaan als PDF</button> <span>Afdrukformaat: A4</span>';
+    root.insertBefore(toolbar,root.children[1]);
+    toolbar.querySelector('button').addEventListener('click',()=>window.print());
+    root.classList.add('patient-report-printable');
+    document.body.classList.add('patient-report-active');
+    root.querySelector('#patientReportBack').addEventListener('click',()=>document.body.classList.remove('patient-report-active'),{once:true});
+  }
+  return {analyse,render};
+})();
+function renderPatientReport(){ PatientNutritionV3.render(); }
+
+/* Aanvullende analyse v4. Geen wijzigingen aan patiëntdata. */
+const PatientReportV4 = (() => {
+  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const arr=(h,k)=>Array.isArray(h[k])?h[k]:[];
+  const date=x=>{let raw=x?.date??x?.actualDate??x?.created??x?.timestamp;if(!raw)return null;const d=typeof raw==='number'?new Date(raw):new Date(raw);return Number.isFinite(d.getTime())?d.toISOString().slice(0,10):null;};
+  const n=x=>x!==''&&x!=null&&Number.isFinite(Number(x))?Number(x):null;
+  const fmt=x=>Number(x).toLocaleString('nl-BE',{maximumFractionDigits:1});
+  const average=a=>a.reduce((s,v)=>s+v,0)/a.length;
+  const countTrue=(xs,key)=>xs.filter(x=>['ja','yes','true','1'].includes(String(x[key]).toLowerCase())).length;
+  function compare(label,values,lowBetter){
+    const ordered=values.filter(x=>x.day&&x.value!=null).sort((a,b)=>a.day.localeCompare(b.day));
+    if(ordered.length<6)return `${label}: ${ordered.length} gedateerde metingen, minstens 6 vereist voor trend.`;
+    const old=average(ordered.slice(-6,-3).map(x=>x.value));const recent=average(ordered.slice(-3).map(x=>x.value));
+    const diff=recent-old;
+    const trend=Math.abs(diff)<0.5?'vrijwel stabiel':(diff<0)===lowBetter?'gunstige richting':'ongunstige richting';
+    return `${label}: ${fmt(old)} → ${fmt(recent)} (vorige 3 versus laatste 3), ${trend}. Dit is geen klinische beoordeling.`;
+  }
+  function compute(){
+    const h=DatabaseService.cache?.healthData||{};
+    const stools=arr(h,'stoolEntries'),pain=arr(h,'abdominalPainEntries'),energy=arr(h,'energyEntries');
+    const logs=arr(h,'medicationLogs'),schedules=arr(h,'medicationSchedules');
+    const meals=arr(h,'meals'),nutrition=arr(h,'nutritionEntries');
+    const datedStools=stools.filter(x=>date(x));
+    const frequency=new Map();
+    for(const x of datedStools){const d=date(x);const count=n(x.count);if(count!=null&&count>=0)frequency.set(d,(frequency.get(d)||0)+count);}
+    const stoolDays=[...frequency].map(([day,value])=>({day,value}));
+    const bloodYes=countTrue(stools,'blood');const bloodKnown=stools.filter(x=>['ja','nee'].includes(String(x.blood).toLowerCase())).length;
+    const nightYes=countTrue(stools,'night');
+    const urgency=stools.filter(x=>n(x.urgency)!=null).map(x=>({day:date(x),value:n(x.urgency)}));
+    const dated=[];for(const key of ['stoolEntries','abdominalPainEntries','energyEntries','sleepEntries','stressEntries','meals','medicationLogs'])for(const x of arr(h,key)){const d=date(x);if(d)dated.push(d);}
+    dated.sort();
+    const active=schedules.filter(x=>x.active===true);
+    const statusMap=new Map();for(const x of logs){const status=String(x.status||'onbekend').toLowerCase();statusMap.set(status,(statusMap.get(status)||0)+1);}
+    const taken=statusMap.get('taken')||0;
+    const missed=[...statusMap].filter(([k])=>['missed','skipped','not_taken','gemist'].includes(k)).reduce((s,[,v])=>s+v,0);
+    const planned=statusMap.get('planned')||0;
+    const medNames=active.map(x=>x.medication??x.name??x.drugName).filter(Boolean);
+    const values={
+      'Ziekteactiviteit':[
+        `Buikpijn: ${pain.length} registraties; energie/vermoeidheid: ${energy.length} energieregistraties (energie is niet gelijk aan een gevalideerde vermoeidheidsscore).`,
+        compare('Buikpijn',pain.map(x=>({day:date(x),value:n(x.level)})),true),
+        compare('Energie',energy.map(x=>({day:date(x),value:n(x.level)})),false),
+        `Ontlasting: ${stools.length} gebeurtenissen op ${frequency.size} dagen met bruikbare aantallen.`,
+        compare('Ontlastingsfrequentie per geregistreerde dag',stoolDays,true),
+        `Bloedverlies: ${bloodYes} registraties met 'ja' van ${bloodKnown} expliciet ingevulde ja/nee-waarden.`,
+        `Nachtelijke ontlasting: ${nightYes} registraties met 'ja'.`,
+        compare('Urgentie',urgency,true)
+      ],
+      'Medicatie en innames':[
+        `Actieve schema's: ${active.length}${medNames.length?'; '+medNames.join(', '):''}.`,
+        `Innamelogs: ${logs.length}; ingenomen: ${taken}; expliciet gemist: ${missed}; gepland: ${planned}.`,
+        'Geplande innames worden niet als gemist geteld. Zonder volledig dagschema is een betrouwbaar therapietrouwpercentage niet mogelijk.',
+        'Mogelijke medicatie-symptoomverbanden: niet beoordeeld zonder voldoende tijdgekoppelde metingen en controle voor andere factoren.'
+      ],
+      'Flare: waarschuwingssignalen':[
+        `Ontlasting met geregistreerd bloed: ${bloodYes}; nachtelijke stoelgang: ${nightYes}.`,
+        'Deze signalen zijn uitsluitend observaties. Geen gevalideerde flare-score of voorspelling.',
+        'Bespreek nieuwe bloedingen, duidelijke toename van diarree, nachtelijke klachten of aanhoudende pijn met het IBD-team.'
+      ],
+      'Betrouwbaarheid en periode':[
+        `Beschikbare periode (gedateerde registraties): ${dated.length?dated[0]+' tot '+dated.at(-1):'onbekend'}.`,
+        `Gedateerde observaties in onderzochte categorieën: ${dated.length}; dit is geen aantal unieke dagen.`,
+        `Ontlasting zonder herkenbare datum: ${stools.length-datedStools.length}.`,
+        `Maaltijden: ${meals.length}; aparte nutritionEntries: ${nutrition.length}. Beide collecties worden afzonderlijk gerapporteerd, zonder ze dubbel te tellen als unieke maaltijden.`,
+        'Ontbrekende data, verschillende meetschalen, onvolledige registraties en samenlopende factoren beperken alle conclusies.'
+      ],
+      'Voeding: persoonlijke tolerantie en IBD-context':[
+        'Voedingsdagboek: registreer exacte ingrediënten, hoeveelheden, datum en tijd van maaltijden en klachten. De huidige maaltijden hebben wel een datum, maar geen afzonderlijke tijd per ingrediënt.',
+        'Daarom kan deze versie geen betrouwbare volgorde van maaltijd en daaropvolgende klacht bepalen. Een verband op dezelfde dag bewijst geen voedselintolerantie.',
+        'Crohn of colitis, actieve ziekte/remissie, vernauwingen en bekende intoleranties zijn niet veilig af te leiden uit losse maaltijdteksten. Zonder expliciet geverifieerde patiëntcontext geen individuele classificatie.',
+        'Eiwitten, vetten, koolhydraten, vezels en energie: alleen berekenen bij exacte hoeveelheid én gecontroleerde voedingswaarde. Suikers, lactose, vitamines, mineralen en vezeltypes: niet beschikbaar tenzij de bron deze afzonderlijk bevat.',
+        'Bij symptomatische vernauwingen kan de structuur van vezelrijke voeding van belang zijn. Bespreek dieetwijzigingen met een IBD-diëtist.'
+      ]
+    };
+    return values;
+  }
+  function render(){
+    PatientNutritionV3.render();
+    const root=document.getElementById('ccvContent');if(!root)return;
+    let data;try{data=compute();}catch(err){console.error('Uitgebreide rapportanalyse:',err);return;}
+    const toolbar=root.querySelector('.patient-report-toolbar');
+    const host=document.createElement('div');host.id='patient-report-v4';
+    host.innerHTML='<h2 style="margin:18px 0">Verdiepende analyse van ziekteactiviteit en betrouwbaarheid</h2>'+
+      Object.entries(data).map(([title,lines])=>`<section class="card" style="margin:14px 0;padding:16px"><h3>${esc(title)}</h3><ul>${lines.map(x=>`<li style="margin:7px 0">${esc(x)}</li>`).join('')}</ul></section>`).join('');
+    if(toolbar)toolbar.after(host);else root.append(host);
+    const stamp=document.createElement('p');stamp.className='patient-report-date';stamp.textContent='Rapport opgesteld: '+new Date().toLocaleString('nl-BE');root.insertBefore(stamp,host);
+  }
+  return {compute,render};
+})();
+function renderPatientReport(){PatientReportV4.render();}
+
 </script>
 
 <script>
@@ -66674,5 +66863,63 @@ window.DatabaseService = DatabaseService;
 
 <script src="./remsima_veilig_v2.js"></script>
 
+<script type="application/json" id="ibdNutritionEvidenceCatalog">
+{
+  "version": "1.0",
+  "lastVerified": "2026-12-29",
+  "scope": "Algemene wetenschappelijke informatie, gescheiden van persoonlijke medische gegevens",
+  "topics": [
+    {
+      "id": "ibd-personalized-nutrition",
+      "name": "Gepersonaliseerde voeding bij IBD",
+      "category": "Voedingsbegeleiding",
+      "properties": "Afstemmen op voedingstoestand, ziekteactiviteit en individuele behoeften",
+      "crohn": "Individuele voedingsbegeleiding; gespecialiseerde voedingsbehandeling alleen met behandelteam",
+      "colitis": "Individuele voedingsbegeleiding; gespecialiseerde voedingsbehandeling alleen met behandelteam",
+      "evidence": "ECCO-consensus over dieetbehandeling bij IBD, 2025",
+      "source": "ECCO",
+      "publicationDate": "2025-12-17",
+      "url": "https://www.ecco-ibd.eu/publications/news/issues/2025/volume-20-issue-4/dietary-management-of-inflammatory-bowel-disease-an-ecco-consensus"
+    },
+    {
+      "id": "ibd-fiber-strictures",
+      "name": "Vezelstructuur bij symptomatische darmvernauwingen",
+      "category": "Voedseltextuur",
+      "properties": "Structuur en bereiding van vezelrijke voedingsmiddelen",
+      "crohn": "Bij symptomatische vernauwingen kan aanpassing van textuur relevant zijn",
+      "colitis": "Niet automatisch van toepassing; individuele beoordeling nodig",
+      "evidence": "AGA Clinical Practice Update, 2024, best practice advice 2",
+      "source": "AGA",
+      "publicationDate": "2024-01-23",
+      "url": "https://gastro.org/clinical-guidance/diet-and-nutritional-therapies-in-patients-with-ibd/"
+    },
+    {
+      "id": "food-diary",
+      "name": "Voedings- en symptoomdagboek",
+      "category": "Persoonlijke observatie",
+      "properties": "Geregistreerde maaltijden en klachten kunnen samen worden besproken",
+      "crohn": "Een dagboek kan helpen mogelijke individuele verbanden te herkennen, zonder oorzakelijk bewijs",
+      "colitis": "Individuele beoordeling; dagboek is geen diagnostische test",
+      "evidence": "NIDDK patiëntinformatie voeding bij Crohn, herzien juli 2024",
+      "source": "NIDDK",
+      "publicationDate": "2024-07",
+      "url": "https://www.niddk.nih.gov/health-information/digestive-diseases/crohns-disease/eating-diet-nutrition"
+    },
+    {
+      "id": "nevo-236",
+      "name": "Tarwebrood bruin (NEVO 236)",
+      "category": "Voedingsmiddel, per 100 g",
+      "properties": {"energyKcal":239,"proteinG":9.9,"fatG":1.8,"carbohydratesG":43.3,"fiberG":4.9},
+      "crohn": "Geen individuele IBD-classificatie op basis van voedingswaarde",
+      "colitis": "Geen individuele IBD-classificatie op basis van voedingswaarde",
+      "evidence": "NEVO-online 2025/9.0, voedingsmiddelcode 236",
+      "source": "RIVM",
+      "publicationDate": "2025-11",
+      "url": "https://nevo-online.rivm.nl/Home/GetProductsDetailsByNevoCode?nevoCode=236&langSetting=nl"
+    }
+  ]
+}
+
+</script>
 </body>
 </html>

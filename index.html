@@ -7425,16 +7425,16 @@ function buildAISummary(
 
     summary.push("");
 
-    top.forEach(result =>
+    if(!top.length) summary.push('Geen passende bronnen in de geladen index. Dit is geen bewijs dat de informatie niet bestaat.');
+    summary.push('Bronnen hieronder zijn zoekresultaten, niet automatisch medisch geverifieerd.');
+    top.forEach((result, index) =>
     {
         const item =
             result.item;
 
         summary.push(
 
-            `• ${
-                item.title
-            }`
+            `[Bron ${index+1}] ${item.title || 'Zonder titel'} | type: ${item.source || 'onbekend'} | bronstatus: ${item.verificationStatus || item.verifiedStatus || 'niet geverifieerd'}`
 
         );
 
@@ -7449,6 +7449,8 @@ function buildAISummary(
             );
         }
 
+        const address = item.webUrl || item.url || item.data?.webUrl || item.data?.url;
+        if(typeof address==='string' && /^https:\/\//i.test(address)) summary.push('Bronadres: '+address);
         summary.push("");
     });
 
@@ -47787,17 +47789,9 @@ function renderManagementCenter(){
             title:"Ledenbeheer"
         },
 
-        {
-            id:"projects",
-            icon:"📋",
-            title:"Projecten"
-        },
 
-        {
-            id:"calendar",
-            icon:"📅",
-            title:"Agenda & Vergaderingen"
-        },
+
+
 
         {
             id:"finance",
@@ -47829,6 +47823,11 @@ function renderManagementCenter(){
 
 </div>
 <button class="action-btn" onclick="openAssociationPortal('','CCV-VZW')">⬅ Terug naar CCV-VZW</button>
+<div class="card" style="margin:14px 0;padding:16px;border-left:5px solid #176a43">
+ <h3>Beheer van de vereniging</h3>
+ <p>Hier staan de administratieve onderdelen. Projecten en Agenda &amp; Vergaderingen vind je rechtstreeks op het CCV-VZW-overzicht. Zo verschijnen ze niet dubbel.</p>
+ <p><small>De aantallen hieronder tonen gekoppelde documenten in de geladen zoekindex. Nul betekent niet noodzakelijk dat de module leeg is.</small></p>
+</div>
 
 <div
 style="
@@ -47865,19 +47864,7 @@ class="card"
 style="
 cursor:pointer;
 "
-onclick="
-
-if('${cat.id}' === 'calendar')
-{
-    renderCalendarCenter();
-}
-else
-{
-    renderManagementCategory(
-        '${cat.id}'
-    );
-}
-
+onclick="renderManagementCategory('${cat.id}')
 "
 >
 
@@ -47890,13 +47877,7 @@ ${cat.title}
 
 <br>
 
-${
-    cat.id === "calendar"
-    ?
-    "Outlook • Vergaderingen • Actiepunten"
-    :
-    count + " documenten"
-}
+${count} gekoppelde documenten
 
 </div>
 
@@ -67115,7 +67096,7 @@ window.DatabaseService = DatabaseService;
   const date=document.getElementById('mealDate')?.value, target=document.getElementById('foodDayOverview');if(!target)return;
   const meals=DatabaseService?.cache?.healthData?.meals||[];
   const items=[];for(const m of meals.filter(x=>x.date===date)){for(const [k,label] of slots){if(m[k])items.push({label,text:m[k],time:m.mealTimes?.[k]||'',id:m.id,key:k});}}
-  const wasOpen=target.querySelector('details')?.open||false;target.innerHTML='<details '+(wasOpen?'open':'')+'><summary style="cursor:pointer;padding:10px;font-weight:700">📅 Dagoverzicht: '+esc(date)+' ('+items.length+' registraties) ▾</summary>'+(items.length?items.map(x=>'<div style="padding:10px;border-bottom:1px solid #ddd"><strong>'+esc(x.label)+' '+esc(x.time)+'</strong><div style="white-space:pre-wrap">'+esc(x.text)+'</div><button type="button" class="food-edit-record" data-id="'+esc(x.id)+'" data-key="'+esc(x.key)+'" style="padding:7px;margin-top:7px">Bewerk opgeslagen maaltijd</button></div>').join(''):'<p>Nog geen opgeslagen eetmomenten op deze datum.</p>')+'</details>';
+  const wasOpen=target.querySelector('details')?.open||false;target.innerHTML='<details '+(wasOpen?'open':'')+'><summary style="cursor:pointer;padding:10px;font-weight:700">📅 Dagoverzicht: '+esc(date)+' ('+items.length+' registraties) ▾</summary>'+(items.length?items.map(x=>'<div style="padding:10px;border-bottom:1px solid #ddd"><strong>'+esc(x.label)+' '+esc(x.time)+'</strong><div style="white-space:pre-wrap">'+esc(x.text)+'</div><button type="button" class="food-edit-record" data-id="'+esc(x.id)+'" data-key="'+esc(x.key)+'" style="padding:7px;margin-top:7px" >Bewerk opgeslagen maaltijd</button><button type="button" class="food-delete-record" data-id="'+esc(x.id)+'" data-key="'+esc(x.key)+'" style="padding:7px;margin:7px;color:#a21d16;border:1px solid #a21d16;border-radius:5px;background:#fff1f0">Verwijder maaltijd</button></div>').join(''):'<p>Nog geen opgeslagen eetmomenten op deze datum.</p>')+'</details>';
  }
  function scan(){const date=document.getElementById('mealDate');if(!date)return;
   if(!document.getElementById('foodDayOverview')){const target=document.createElement('section');target.id='foodDayOverview';target.className='card';target.style.cssText='padding:14px;margin:12px 0;border:1px solid #b7d6c5';date.insertAdjacentElement('afterend',target);date.addEventListener('change',showOverview);showOverview();}
@@ -67226,7 +67207,7 @@ const FoodNutritionV9 = (()=>{
  function history(entries){
   const groups=new Map();for(const m of entries||[]){const date=String(m.date||'Onbekende datum');if(!groups.has(date))groups.set(date,[]);groups.get(date).push(m);}
   return '<h3>📅 Voedingshistoriek per dag</h3><p>Open een datum om alle maaltijden te bekijken.</p>'+[...groups].sort((a,b)=>b[0].localeCompare(a[0])).map(([date,meals])=>{
-   const items=[];for(const m of meals){for(const [k,label] of slots){if(!m[k])continue;items.push('<div style="padding:10px;border-top:1px solid #ddd"><b>'+esc(label)+' '+esc(m.mealTimes?.[k]||'')+'</b><div style="white-space:pre-wrap">'+esc(m[k])+'</div><button type="button" class="food-edit-record" data-id="'+esc(m.id)+'" data-key="'+esc(k)+'">Bewerk maaltijd</button></div>');}}
+   const items=[];for(const m of meals){for(const [k,label] of slots){if(!m[k])continue;items.push('<div style="padding:10px;border-top:1px solid #ddd"><b>'+esc(label)+' '+esc(m.mealTimes?.[k]||'')+'</b><div style="white-space:pre-wrap">'+esc(m[k])+'</div><button type="button" class="food-edit-record" data-id="'+esc(m.id)+'" data-key="'+esc(k)+'" >Bewerk maaltijd</button><button type="button" class="food-delete-record" data-id="'+esc(m.id)+'" data-key="'+esc(k)+'" style="padding:7px;margin:7px;color:#a21d16;border:1px solid #a21d16;border-radius:5px;background:#fff1f0">Verwijder maaltijd</button></div>');}}
    return '<details style="border:1px solid #d1e2d7;border-radius:8px;margin:7px 0;padding:9px"><summary style="cursor:pointer;font-weight:700">'+esc(date)+' · '+items.length+' eetmomenten ▾</summary>'+items.join('')+'</details>';
   }).join('');
  }
@@ -67254,6 +67235,114 @@ const KnowledgeNavigatorUX = (()=>{
    try{await buildSearchIndex();await renderKnowledgeOverview();}catch(e){alert('Index vernieuwen mislukt: '+e.message);}
  }
  return {escape,scheduleSearch,rebuild};
+})();
+</script>
+
+<script>
+/* Kennisnavigator V10: transparantie en controles, geen automatische wijzigingen. */
+const KnowledgeReviewV10=(()=>{
+ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const items=()=>typeof globalIndex!=='undefined' && Array.isArray(globalIndex)?globalIndex:[];
+ const normalize=x=>String(x||'').normalize('NFKD').toLocaleLowerCase('nl').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+ const sources={knowledge:'Gestructureerde kennis',file:'Bestand',website:'Website',capture:'Captatie',email:'E-mail',medication:'Medicatie',meal:'Voeding'};
+ function quality(x){
+  const explicit=String(x.verificationStatus||x.verifiedStatus||x.sourceVerification||'').toLowerCase();
+  if(['official','officieel','verified-official'].includes(explicit))return 'Officieel (volgens bronmetadata)';
+  if(['internal','intern'].includes(explicit))return 'Intern (volgens bronmetadata)';
+  if(['personal','persoonlijk'].includes(explicit))return 'Persoonlijk (volgens bronmetadata)';
+  return 'Niet gecontroleerd';
+ }
+ function duplicates(){const seen=new Map(),pairs=[];
+  for(const x of items()){
+   const title=normalize(x.title||x.name);if(!title)continue;
+   const key=(x.source||'')+'|'+title;
+   if(seen.has(key))pairs.push([seen.get(key),x]);else seen.set(key,x);
+  }return pairs;
+ }
+ function suggestions(){return items().filter(x=>x.source==='knowledge'&&!x.taxonomy?.mainCategory).slice(0,30).map(x=>{
+  const text=normalize((x.title||'')+' '+(x.description||''));
+  const proposal=/voeding|dieet|nutrition/.test(text)?'Voeding':/medic|geneesmiddel|infliximab/.test(text)?'Medicatie':/crohn|colitis|ibd/.test(text)?'IBD':'Geen voorstel';
+  return {x,proposal};
+ });}
+ function createPanel(){const root=document.getElementById('ccvContent');if(!root||document.getElementById('knowledgeReviewV10'))return;
+  const title=root.querySelector('.page-title');if(!title||!title.textContent.includes('AI Kennisnavigator'))return;
+  const panel=document.createElement('section');panel.id='knowledgeReviewV10';panel.className='card';panel.style.cssText='padding:16px;margin:12px 0;border:1px solid #c5ded1';
+  panel.innerHTML='<h3>🔎 Kenniscontrole en bronkwaliteit</h3><p>Controleer bronnen, mogelijke dubbels en taxonomievoorstellen. Er wordt niets automatisch verwijderd of opgeslagen.</p><div style="display:flex;flex-wrap:wrap;gap:8px">'+
+   '<button type="button" data-action="quality">Bronkwaliteit</button><button type="button" data-action="duplicates">Mogelijke dubbels</button><button type="button" data-action="taxonomy">Taxonomievoorstellen</button><button type="button" data-action="expert">Expertfuncties tonen/verbergen</button></div><div id="knowledgeReviewOutput" role="status" style="margin-top:12px"></div>';
+  panel.querySelectorAll('button').forEach(b=>b.style.cssText='padding:9px 12px;background:#eaf4ee;color:#174d36;border:1px solid #8cb9a1;border-radius:7px;cursor:pointer');
+  panel.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const action=b.dataset.action;
+   if(action==='quality')showQuality();if(action==='duplicates')showDuplicates();if(action==='taxonomy')showTaxonomy();if(action==='expert')toggleExpert(root);
+  });title.insertAdjacentElement('afterend',panel);
+  const expert=Array.from(root.querySelectorAll('button')).filter(b=>/Volledige kenniskaart|AI Inbox|Taxonomie Dashboard/.test(b.textContent));
+  for(const b of expert){b.dataset.knowledgeExpert='yes';b.hidden=true;b.style.display='none';}
+ }
+ function output(){return document.getElementById('knowledgeReviewOutput');}
+ function showQuality(){const all=items(),stats=new Map();for(const x of all){const label=quality(x);stats.set(label,(stats.get(label)||0)+1);}
+  output().innerHTML='<h4>Bronstatus ('+all.length+' geïndexeerde items)</h4>'+[...stats].map(([k,v])=>'<p>'+esc(k)+': <strong>'+v+'</strong></p>').join('')+'<p><small>Een URL of bestandsnaam alleen bewijst niet dat de bron officieel is. Zonder expliciete verificatiemetadata wordt niets als officieel aangemerkt.</small></p>';
+ }
+ function showDuplicates(){const pairs=duplicates();output().innerHTML='<h4>'+pairs.length+' mogelijke dubbele titels</h4>'+(pairs.length?pairs.slice(0,40).map(([a,b])=>'<p>'+esc(a.title)+' ('+esc(sources[a.source]||a.source)+') · controleer handmatig de IDs '+esc(a.id)+' / '+esc(b.id)+'</p>').join(''):'<p>Geen identieke genormaliseerde titels per brontype gevonden.</p>')+'<small>Dit is een titelcontrole, geen inhoudelijke deduplicatie. Er wordt niets verwijderd.</small>';}
+ function showTaxonomy(){const list=suggestions();output().replaceChildren();const h=document.createElement('h4');h.textContent='Taxonomievoorstellen ('+list.length+' items zonder hoofdcategorie)';output().append(h);
+  if(!list.length){output().append('Geen items zonder hoofdcategorie in de geladen index.');return;}
+  for(const {x,proposal} of list){const row=document.createElement('div');row.style.cssText='padding:8px;border-bottom:1px solid #ddd';row.textContent=(x.title||'Zonder titel')+' → '+proposal+' (voorstel, niet geverifieerd)';
+   if(proposal!=='Geen voorstel'){const btn=document.createElement('button');btn.type='button';btn.textContent='Voorstel bevestigen (alleen sessie)';btn.style.marginLeft='10px';btn.onclick=()=>{if(!confirm('Alleen in de huidige zoekindex aanpassen? OneDrive wordt niet gewijzigd.'))return;x.taxonomy={...(x.taxonomy||{}),mainCategory:proposal};btn.disabled=true;btn.textContent='In sessie toegepast';};row.append(btn);}output().append(row);
+  }
+ }
+ function toggleExpert(root){const buttons=root.querySelectorAll('[data-knowledge-expert]');const open=[...buttons].some(b=>b.hidden);buttons.forEach(b=>{b.hidden=!open;b.style.display=open?'':'none';});}
+ setInterval(createPanel,1200);
+ return {quality,duplicates,suggestions};
+})();
+/* Dezelfde doorzoekbare catalogus voor elk eetmoment, dranken blijven apart. */
+const FoodPickerUXV10=(()=>{
+ function scan(){document.querySelectorAll('.personal-food-picker').forEach(box=>{
+  if(box.dataset.foodSearch==='yes')return;box.dataset.foodSearch='yes';const sel=box.querySelector('select');if(!sel)return;
+  const input=document.createElement('input');input.type='search';input.placeholder='Zoek voedingsmiddel...';input.setAttribute('aria-label','Zoek voedingsmiddel');input.style.cssText='width:100%;padding:10px;border:1px solid #aabdd0;border-radius:7px;box-sizing:border-box;grid-column:1/-1';
+  box.prepend(input);
+  const refresh=()=>{const value=sel.value,term=input.value.toLocaleLowerCase('nl');const foods=typeof PersonalFoodCatalog!=='undefined'?PersonalFoodCatalog.list():[];
+   sel.replaceChildren(new Option('Kies een voedingsmiddel',''));
+   for(const food of foods.sort((a,b)=>a.name.localeCompare(b.name,'nl'))){if(!term||food.name.toLocaleLowerCase('nl').includes(term))sel.add(new Option(food.name,food.name));}
+   if([...sel.options].some(o=>o.value===value))sel.value=value;
+  };input.addEventListener('input',refresh);refresh();
+ });}
+ setInterval(scan,1200);
+})();
+</script>
+
+<script>
+/* Veilig verwijderen van een individueel eetmoment, met herstel bij opslagfout. */
+(function(){
+ let pending=false;
+ const keys=['breakfast','lunch','dinner','snack','eveningSnack'];
+ document.addEventListener('click',async event=>{
+   const btn=event.target.closest('.food-delete-record');if(!btn||pending)return;
+   const key=btn.dataset.key,id=btn.dataset.id;
+   if(!keys.includes(key)||!id)return;
+   const meals=DatabaseService?.cache?.healthData?.meals;
+   if(!Array.isArray(meals)){alert('Voedingsdagboek is niet geladen.');return;}
+   const index=meals.findIndex(m=>String(m.id)===id);
+   if(index<0){alert('Registratie niet gevonden. Herlaad het voedingsdagboek.');return;}
+   const original=meals[index],text=String(original[key]||'');
+   if(!text.trim())return;
+   const labels={breakfast:'ontbijt',lunch:'middagmaal',dinner:'avondmaal',snack:'tussendoortje',eveningSnack:'avondsnack'};
+   if(!confirm('Wil je dit '+labels[key]+' van '+original.date+' definitief verwijderen?\n\n'+text.slice(0,180)+'\n\nAndere eetmomenten blijven behouden.'))return;
+   pending=true;btn.disabled=true;
+   const snapshot=structuredClone(original),date=document.getElementById('mealDate')?.value;
+   original[key]='';if(original.mealTimes)delete original.mealTimes[key];
+   // Alleen de lege record verwijderen wanneer er geen andere inhoud meer is.
+   const hasOther=keys.some(k=>String(original[k]||'').trim())||String(original.beverages||'').trim()||String(original.notes||'').trim()||Number(original.water||0)>0;
+   const removeRecord=!hasOther;
+   if(removeRecord)meals.splice(index,1);
+   try{
+     await DatabaseService.save();
+     renderFoodTracker();
+     const dateInput=document.getElementById('mealDate');if(dateInput&&date){dateInput.value=date;dateInput.dispatchEvent(new Event('change',{bubbles:true}));}
+     if(typeof FoodNutritionV9!=='undefined')FoodNutritionV9.refresh();
+     alert('Eetmoment verwijderd en opslag bevestigd.');
+   }catch(err){
+     if(removeRecord)meals.splice(index,0,snapshot);
+     else Object.assign(original,snapshot);
+     alert('Verwijderen niet bevestigd. De wijziging is lokaal teruggedraaid: '+(err?.message||err));
+   }finally{pending=false;btn.disabled=false;}
+ });
 })();
 </script>
 </body>

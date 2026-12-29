@@ -67632,5 +67632,77 @@ function toggleCustomMedication() {
  };
 })();
 </script>
+
+<script>
+// Versie 26: periodeoverzichten, eigen medicatiekennis en handmatige zoekindex.
+(function(){
+ const h=()=>DatabaseService.cache?.healthData||{};
+ const date=e=>String(e?.date||e?.actualDate||e?.created||e?.startDate||'').slice(0,10);
+ const periodKey=(d,p)=>{
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return null;
+  if(p==='all')return 'Alle registraties';if(p==='year')return d.slice(0,4);if(p==='month')return d.slice(0,7);
+  const x=new Date(d+'T12:00:00');if(isNaN(x))return null;
+  const th=new Date(x);th.setDate(x.getDate()+4-(x.getDay()||7));const y=th.getFullYear();const jan=new Date(y,0,1);const week=Math.ceil((((th-jan)/86400000)+1)/7);return y+'-W'+String(week).padStart(2,'0');
+ };
+ const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function periodCard(title,records,field=null,groupMedication=false){
+  const card=document.createElement('section');card.className='card';
+  card.innerHTML='<h2>📊 '+safe(title)+': periodeoverzicht</h2><div class="periodButtons" style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0"></div><p class="periodCount"></p><div class="periodGroups"></div>';
+  const buttons=card.querySelector('.periodButtons'),count=card.querySelector('.periodCount'),groups=card.querySelector('.periodGroups');
+  function render(p){
+   buttons.replaceChildren();for(const [key,label] of [['week','Week'],['month','Maand'],['year','Jaar'],['all','Alles']]){const b=document.createElement('button');b.type='button';b.className='action-btn';b.textContent=label;b.setAttribute('aria-pressed',String(p===key));b.style.background=p===key?'#2563eb':'#e5e7eb';b.style.color=p===key?'white':'#111827';b.addEventListener('click',()=>render(key));buttons.append(b);}
+   groups.replaceChildren();const valid=records.filter(x=>periodKey(date(x),p));count.textContent='Totaal beschikbare registraties: '+valid.length;
+   const map=new Map();for(const item of valid){const name=groupMedication?String(item.medication||item.name||'Onbekend').trim():'Alle registraties';const key=name+'|'+periodKey(date(item),p);if(!map.has(key))map.set(key,{name,period:periodKey(date(item),p),items:[]});map.get(key).items.push(item);}
+   for(const g of [...map.values()].sort((a,b)=>b.period.localeCompare(a.period)||a.name.localeCompare(b.name,'nl'))){
+    const details=document.createElement('details');details.style.cssText='border:1px solid #ddd;border-radius:8px;padding:10px;margin:8px 0';
+    const summary=document.createElement('summary');summary.style.cursor='pointer';const values=field?g.items.map(x=>Number(x[field])).filter(Number.isFinite):[];
+    const average=values.length?' | Gemiddelde: '+(values.reduce((a,b)=>a+b,0)/values.length).toFixed(1):'';
+    const taken=groupMedication?g.items.filter(x=>x.status==='taken').length:0;
+    summary.textContent=(groupMedication?g.name+' · ':'')+g.period+' | Registraties: '+g.items.length+average+(groupMedication?' | Als ingenomen geregistreerd: '+taken:'');details.append(summary);
+    const ul=document.createElement('ul');for(const item of g.items.slice(0,150)){const li=document.createElement('li');li.textContent=date(item)+(groupMedication?' · '+String(item.dose||'')+' · '+String(item.status||'onbekende status'):'');ul.append(li);}details.append(ul);groups.append(details);
+   }
+   if(!map.size)groups.textContent='Geen registraties met een geldige datum.';
+  }render('month');return card;
+ }
+ const oldStool=window.renderStoolTracker;
+ if(typeof oldStool==='function')window.renderStoolTracker=function(...args){const r=oldStool.apply(this,args),host=document.getElementById('ccvContent');if(host){const card=periodCard('Stoelgang',h().stoolEntries||[]);const chart=host.querySelector('#stoolTrendChart')?.closest('.card');if(chart)chart.after(card);else host.append(card);}return r;};
+ const oldMedication=window.renderMedicationTracker;
+ if(typeof oldMedication==='function')window.renderMedicationTracker=function(...args){const r=oldMedication.apply(this,args),host=document.getElementById('ccvContent');if(host){const card=periodCard('Medicatie per geneesmiddel',h().medicationLogs||[],null,true);host.append(card);}return r;};
+ // Eigen kennisitems staan in de bestaande gezondheidsdatabase; ze zijn niet klinisch geverifieerd.
+ function hydrate(){for(const item of h().customMedicationKnowledge||[]){if(item?.name&&item?.info&&typeof MedicationKnowledge==='object'&&!Object.keys(MedicationKnowledge).some(k=>k.toLowerCase()===item.name.toLowerCase()))MedicationKnowledge[item.name]=item.info;}}
+ const oldNavigator=window.renderMedicationKnowledgeNavigator;
+ if(typeof oldNavigator==='function')window.renderMedicationKnowledgeNavigator=function(...args){
+  hydrate();const r=oldNavigator.apply(this,args),host=document.getElementById('ccvContent');if(!host)return r;
+  const select=host.querySelector('#knowledgeMedicationSelect');if(!select)return r;
+  const option=document.createElement('option');option.value='__add_custom__';option.textContent='➕ Zelf geneesmiddel toevoegen';select.append(option);
+  const form=document.createElement('form');form.className='card';form.style.display='none';form.innerHTML='<h3>➕ Eigen medicatiekennis toevoegen</h3><p>Persoonlijke registratie, geen gecontroleerde bijsluiter. Controleer de gegevens bij FAGG.</p><label>Geneesmiddelnaam *<input name="name" required maxlength="120" style="width:100%;padding:9px"></label><label>Werkzame stof<input name="ingredient" maxlength="120" style="width:100%;padding:9px"></label><label>Fabrikant<input name="manufacturer" maxlength="120" style="width:100%;padding:9px"></label><label>Sterkte / dosis volgens verpakking<input name="strength" maxlength="80" style="width:100%;padding:9px"></label><label>Categorie<input name="category" maxlength="100" style="width:100%;padding:9px"></label><label>Indicatie<input name="indication" maxlength="150" style="width:100%;padding:9px"></label><label>Toedieningsvorm<input name="route" maxlength="100" style="width:100%;padding:9px"></label><label>Opmerkingen<textarea name="notes" maxlength="500" style="width:100%;padding:9px"></textarea></label><button type="submit" class="action-btn">💾 Opslaan in medicatiekennis</button> <button type="button" class="action-btn" id="cancelCustomMed">Annuleren</button>';
+  host.append(form);
+  select.addEventListener('change',()=>{if(select.value==='__add_custom__')form.style.display='block';else form.style.display='none';});
+  form.querySelector('#cancelCustomMed').addEventListener('click',()=>{form.style.display='none';select.value='';});
+  form.addEventListener('submit',async e=>{
+   e.preventDefault();const data=Object.fromEntries(new FormData(form));const name=String(data.name||'').trim();if(!name)return;
+   if(Object.keys(MedicationKnowledge).some(k=>k.toLowerCase()===name.toLowerCase())){alert('Deze medicatie bestaat al in de kennislijst.');return;}
+   const info={activeIngredient:String(data.ingredient||'').trim(),manufacturer:String(data.manufacturer||'').trim(),defaultDose:String(data.strength||'').trim(),category:String(data.category||'').trim(),indication:String(data.indication||'').trim(),route:String(data.route||'').trim(),notes:String(data.notes||'').trim(),verificationStatus:'Niet geverifieerd',source:'https://bijsluiters.fagg.be/'};
+   const health=DatabaseService.cache?.healthData;if(!health){alert('Gezondheidsdatabase is niet geladen.');return;}
+   health.customMedicationKnowledge??=[];const entry={name,info,created:new Date().toISOString()};health.customMedicationKnowledge.push(entry);
+   try{await DatabaseService.save();MedicationKnowledge[name]=info;renderMedicationKnowledgeNavigator();const sel=document.getElementById('knowledgeMedicationSelect');if(sel){sel.value=name;sel.dispatchEvent(new Event('change'));}alert('Geneesmiddel opgeslagen in de persoonlijke kennisdatabase. Nog niet klinisch geverifieerd.');}
+   catch(error){health.customMedicationKnowledge.pop();alert('Opslaan mislukt: '+(error?.message||error));}
+  });return r;
+ };
+ // Handmatig indexeren van bestandsverwijzingen en zoektermen, geen automatische bestandsinhoudsextractie.
+ function addManualIndex(){if(!Array.isArray(globalIndex))return;for(const item of h().manualKnowledgeIndex||[]){if(!globalIndex.some(x=>String(x.id)===String(item.id)))globalIndex.push({...item,source:'website',searchText:[item.title,item.description,item.keywords].join(' ').toLowerCase()});}}
+ const oldKnowledge=window.renderKnowledgeOverview;
+ if(typeof oldKnowledge==='function')window.renderKnowledgeOverview=async function(...args){
+  addManualIndex();const r=await oldKnowledge.apply(this,args);const host=document.getElementById('ccvContent');if(!host||!host.querySelector('#aiSearchBox'))return r;
+  const box=document.createElement('section');box.className='card';box.innerHTML='<h2>📁 Ontbrekend bestand indexeren</h2><p>De bestaande knop Zoekindex vernieuwen scant de gekoppelde bronnen opnieuw. Ontbreekt een bestand daarna nog, registreer hier de bestandslink, titel en zoekwoorden. De inhoud van het bestand wordt niet automatisch gelezen.</p><form id="manualIndexForm"><label>Titel *<input name="title" required maxlength="180" style="width:100%;padding:9px"></label><label>OneDrive- of documentlink (https) *<input name="url" type="url" required style="width:100%;padding:9px"></label><label>Zoekwoorden<input name="keywords" maxlength="400" style="width:100%;padding:9px"></label><label>Beschrijving<textarea name="description" maxlength="1000" style="width:100%;padding:9px"></textarea></label><button type="submit" class="action-btn">➕ Bestand toevoegen aan zoekindex</button></form>';
+  host.append(box);box.querySelector('form').addEventListener('submit',async e=>{
+   e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));let u;try{u=new URL(d.url);if(u.protocol!=='https:')throw Error();}catch(e){alert('Voer een geldige HTTPS-link in.');return;}
+   const health=DatabaseService.cache?.healthData;if(!health){alert('Database niet geladen.');return;}health.manualKnowledgeIndex??=[];
+   const item={id:'manual_'+Date.now(),title:String(d.title).trim(),url:u.href,keywords:String(d.keywords||''),description:String(d.description||''),created:new Date().toISOString()};
+   health.manualKnowledgeIndex.push(item);try{await DatabaseService.save();addManualIndex();alert('Bestandsverwijzing opgeslagen. Zoek opnieuw in de Kenniszoekmachine.');e.currentTarget.reset();}catch(err){health.manualKnowledgeIndex.pop();alert('Opslaan mislukt: '+(err?.message||err));}
+  });return r;
+ };
+})();
+</script>
 </body>
 </html>

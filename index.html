@@ -54214,6 +54214,17 @@ stress :
 
 };
 
+    // Gezondheid is de gezaghebbende bron voor aantallen registraties.
+    if(sourceFilter === "all" && !searchText.trim()) {
+      const health = DatabaseService.cache?.healthData || {};
+      for(const [key,collection] of Object.entries({sleep:"sleepEntries",stress:"stressEntries",calprotectine:"calprotectineResults"})) {
+        if(Array.isArray(health[collection])) counts[key]=health[collection].length;
+      }
+      const uniqueCount=source=>new Set(filteredItems.filter(x=>x.source===source).map(x=>String(x.oneDriveId||x.id||x.url||x.link||x.path||JSON.stringify([x.title,x.name,x.source])))).size;
+      counts.website=uniqueCount("website");
+      counts.capture=uniqueCount("capture");
+    }
+
     document.getElementById(
         "ccvContent"
     ).innerHTML = `
@@ -67399,6 +67410,69 @@ function toggleCustomMedication() {
    box.querySelector('#aiPeriod').addEventListener('change',refresh);refresh();
   }
   return result;
+ };
+})();
+</script>
+
+<script>
+// Versie 23: rapportage op bestaande gezondheidsdata, uitsluitend lezen.
+(function(){
+ const fileURL="https://onedrive.live.com/personal/2B4CCFD79FF4714A/_layouts/15/Doc.aspx?sourcedoc=%7B41A48BFE-A053-4314-A3F4-09743C7688AF%7D&file=Overzicht_portkost_items_2026.xlsx&action=default&mobileredirect=true";
+ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const origCategory=window.renderManagementCategory;
+ if(typeof origCategory==='function')window.renderManagementCategory=function(category){
+   const ret=origCategory.apply(this,arguments);
+   if(category==='shipping'){
+    const host=document.getElementById('ccvContent');if(host){
+     const card=document.createElement('div');card.className='card';
+     const title=document.createElement('h3');title.textContent='📦 Portkosten en verzenditems 2026';
+     const note=document.createElement('p');note.textContent='Open het oorspronkelijke Excel-bestand in OneDrive. Wijzigingen gebeuren in Excel, niet in deze app.';
+     const a=document.createElement('a');a.className='action-btn';a.href=fileURL;a.target='_blank';a.rel='noopener noreferrer';a.textContent='📊 Open Overzicht_portkost_items_2026.xlsx';
+     card.append(title,note,a);host.prepend(card);
+    }
+   }
+   return ret;
+ };
+ const originalAI=window.renderAIAnalysis;
+ if(typeof originalAI!=='function')return;
+ window.renderAIAnalysis=function(...args){
+  const ret=originalAI.apply(this,args),host=document.getElementById('ccvContent');if(!host)return ret;
+  const card=document.createElement('section');card.className='card';card.innerHTML='<h2>🧠 Samenhangend gezondheidsrapport</h2><p>Overzicht van eigen registraties, trends en mogelijke samenloop. Geen medische diagnose.</p><label for="reportPeriod">Periode</label> <select id="reportPeriod" style="padding:10px"><option value="7">Laatste 7 dagen</option><option value="30" selected>Laatste 30 dagen</option><option value="90">Laatste 90 dagen</option><option value="365">Laatste 365 dagen</option><option value="all">Alle registraties</option></select> <button type="button" id="reportRefresh" class="action-btn">Rapport vernieuwen</button><div id="reportOutput" aria-live="polite"></div>';
+  host.appendChild(card);
+  const output=card.querySelector('#reportOutput');
+  function run(){
+   const health=DatabaseService.cache?.healthData||{};
+   const days=card.querySelector('#reportPeriod').value;
+   const cutoff=new Date();cutoff.setHours(0,0,0,0);if(days!=='all')cutoff.setDate(cutoff.getDate()-Number(days)+1);
+   const dateOf=e=>{const raw=e?.date||e?.actualDate||e?.startDate||e?.created||e?.timestamp;const d=raw?new Date(raw):null;return d&&!isNaN(d)?d:null;};
+   const within=e=>{const d=dateOf(e);return d&&(days==='all'||d>=cutoff)&&d<=new Date();};
+   const pick=key=>(Array.isArray(health[key])?health[key]:[]).filter(within);
+   const metric=(key,field,label,unit=' / 10')=>{
+     const list=pick(key).filter(x=>Number.isFinite(Number(x[field]))&&x[field]!==''&&x[field]!=null);
+     if(!list.length)return {html:`<p><b>${label}:</b> geen bruikbare registraties in deze periode.</p>`,list};
+     const sorted=list.slice().sort((a,b)=>dateOf(a)-dateOf(b));
+     const avg=a=>a.reduce((n,x)=>n+Number(x[field]),0)/a.length;
+     const mean=avg(sorted),half=Math.floor(sorted.length/2);
+     let change='Onvoldoende gegevens voor vergelijking.';
+     if(half>=2){const a=avg(sorted.slice(0,half)),b=avg(sorted.slice(half));change=`Eerste helft ${a.toFixed(1)} → tweede helft ${b.toFixed(1)}${unit}`;}
+     return {html:`<p><b>${label}:</b> ${list.length} registraties, gemiddeld ${mean.toFixed(1)}${unit}. ${change}</p>`,list};
+   };
+   const metrics=[metric('energyEntries','level','Energie'),metric('sleepEntries','hours','Slaap',' uur'),metric('abdominalPainEntries','level','Buikpijn'),metric('jointPainEntries','level','Gewrichtspijn'),metric('stressEntries','level','Stress')];
+   const meals=pick('meals'),pain=pick('abdominalPainEntries');
+   const mealDates=new Set(meals.map(x=>String(x.date||'').slice(0,10)).filter(Boolean));
+   const both=pain.filter(x=>mealDates.has(String(x.date||'').slice(0,10))).length;
+   const schedules=(Array.isArray(health.medicationSchedules)?health.medicationSchedules:[]).filter(x=>x.active!==false);
+   const meds=[...new Map(schedules.map(x=>[String(x.medication||x.name||'').trim().toLowerCase(),x])).values()].filter(x=>x.medication||x.name);
+   const logs=pick('medicationLogs');
+   const cp=pick('calprotectineResults');
+   const warnings=[];
+   if(!meals.length)warnings.push('Geen maaltijden in de gekozen periode: voedingsverbanden zijn niet beoordeelbaar.');
+   if(!logs.length)warnings.push('Geen medicatie-innamegegevens in deze periode: therapietrouw kan niet worden beoordeeld.');
+   if(cp.length<2)warnings.push('Minder dan twee calprotectineregistraties: geen betrouwbare verloopvergelijking.');
+   const names=meds.map(x=>esc(x.medication||x.name)).join(', ')||'Geen actieve schema’s gevonden';
+   output.innerHTML=`<h3>1. Evoluties</h3>${metrics.map(x=>x.html).join('')}<h3>2. Medicatie</h3><p>Actieve medicatieschema’s: ${meds.length}. ${names}.</p><p>Innamelogboeken in periode: ${logs.length}. Een log is niet automatisch een bevestigde inname.</p><h3>3. Voeding en klachten</h3><p>Maaltijdregistraties: ${meals.length}; buikpijnregistraties: ${pain.length}. Op ${both} buikpijnregistraties valt de datum samen met een geregistreerde maaltijd.</p><p>Een registratie op dezelfde dag bewijst geen verband. Voor een tijdsrelatie zijn exacte tijdstippen en meer vergelijkbare dagen nodig.</p><h3>4. Calprotectine</h3><p>${cp.length} registraties in de periode. Waarden worden niet zelfstandig medisch geïnterpreteerd.</p><h3>5. Aandachtspunten</h3>${warnings.length?'<ul>'+warnings.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p>Er zijn gegevens in alle genoemde rubrieken. Controleer nog steeds volledigheid en juistheid.</p>'}<p><small>Geautomatiseerde beschrijvende analyse. Bespreek medicatie, afwijkende waarden en aanhoudende klachten met je behandelaar.</small></p>`;
+  }
+  card.querySelector('#reportRefresh').addEventListener('click',run);card.querySelector('#reportPeriod').addEventListener('change',run);run();return ret;
  };
 })();
 </script>

@@ -67476,5 +67476,95 @@ function toggleCustomMedication() {
  };
 })();
 </script>
+
+<script>
+// Versie 24: aanvullende presentatielaag en gecontroleerd verwijderen van bloedregistraties.
+(function(){
+ const fileUrl='https://onedrive.live.com/personal/2B4CCFD79FF4714A/_layouts/15/Doc.aspx?sourcedoc=%7B41A48BFE-A053-4314-A3F4-09743C7688AF%7D&file=Overzicht_portkost_items_2026.xlsx&action=default&mobileredirect=true';
+ const escapeText=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const makeChart=(canvas,records,field,label,color)=>{
+  if(typeof Chart==='undefined'||!canvas)return;
+  const valid=records.filter(x=>x?.date&&x[field]!==''&&x[field]!=null&&Number.isFinite(Number(x[field]))).sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(-100);
+  if(!valid.length){canvas.parentNode.textContent='Geen meetwaarden om weer te geven.';return;}
+  const old=typeof Chart.getChart==='function'?Chart.getChart(canvas):null;if(old)old.destroy();
+  return new Chart(canvas,{type:'line',data:{labels:valid.map(x=>x.date),datasets:[{label,data:valid.map(x=>Number(x[field])),borderColor:color,backgroundColor:color,fill:false,tension:0.2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true}}}});
+ };
+ const origShipping=window.renderManagementCategory;
+ if(typeof origShipping==='function')window.renderManagementCategory=function(category){
+  const result=origShipping.apply(this,arguments);
+  if(category==='shipping'){
+   const host=document.getElementById('ccvContent');if(!host)return result;
+   const box=document.createElement('section');box.className='card';
+   box.innerHTML='<h3>📊 Excel-weergave: portkosten en verzenditems 2026</h3><p>De ingebouwde weergave is alleen beschikbaar als OneDrive het insluiten van dit bestand toestaat. Je kunt hiervoor een officiële insluitcode uit OneDrive gebruiken.</p><button type="button" class="action-btn" id="excelViewButton">Toon Excel in deze pagina</button> <button type="button" class="action-btn" id="excelEmbedButton">Insluitlink instellen</button><div id="excelFrameArea" style="margin-top:12px"></div>';
+   host.appendChild(box);
+   const area=box.querySelector('#excelFrameArea');let embed=window.sessionStorage?.getItem('ccvPortcostEmbed')||fileUrl;
+   box.querySelector('#excelEmbedButton').addEventListener('click',()=>{
+    const input=prompt('Plak de URL uit OneDrive > Insluiten > Genereren. Gebruik alleen een onedrive.live.com, 1drv.ms of Microsoft Office insluitlink.',embed);
+    if(input===null)return;
+    try{const u=new URL(input);if(u.protocol!=='https:'||!/(^|\.)(onedrive\.live\.com|1drv\.ms|office\.com|officeapps\.live\.com)$/.test(u.hostname))throw Error('Domein niet toegestaan');embed=u.href;window.sessionStorage?.setItem('ccvPortcostEmbed',embed);alert('Insluitlink ingesteld. Klik op Toon Excel.');}catch(e){alert('Ongeldige of niet-toegestane insluitlink.');}
+   });
+   box.querySelector('#excelViewButton').addEventListener('click',()=>{
+    area.replaceChildren();const frame=document.createElement('iframe');frame.title='Portkosten Excel OneDrive';frame.src=embed;frame.style.cssText='width:100%;height:580px;border:1px solid #cbd5e1;border-radius:8px';frame.referrerPolicy='no-referrer';area.append(frame);
+    const note=document.createElement('p');note.textContent='Zie je geen Excel? Maak in OneDrive via Insluiten een officiële insluitlink. De originele Excel-knop hierboven blijft beschikbaar.';area.append(note);
+   });
+  }return result;
+ };
+ const positions=[['renderSleepTracker','sleepChart',null],['renderEnergyTracker','energyChart',null],['renderAbdominalPainTracker',null,'abdominalPainEntries']];
+ for(const [name,chartId,collection] of positions){
+  const original=window[name];if(typeof original!=='function')continue;
+  window[name]=function(...args){
+   const ret=original.apply(this,args),host=document.getElementById('ccvContent');if(!host)return ret;
+   const overview=host.querySelector('#periodChoice')?.closest('.card');if(!overview)return ret;
+   let chartCard=chartId?host.querySelector('#'+chartId)?.closest('.card'):null;
+   if(collection){
+    chartCard=document.createElement('section');chartCard.className='card';
+    chartCard.innerHTML='<h2>📈 Buikpijn: evolutie</h2><div style="height:280px;position:relative"><canvas id="painEvolutionChart"></canvas></div>';
+    overview.before(chartCard);
+    const data=DatabaseService.cache?.healthData?.abdominalPainEntries||[];
+    makeChart(chartCard.querySelector('canvas'),data,'level','Buikpijn /10','#e67e22');
+   }
+   if(chartCard)chartCard.after(overview);
+   // De bestaande knoppen Week/Maand/Jaar/Alles in het periodeoverzicht zijn voldoende.
+   const extra=overview.querySelector('label[for="periodChoice"]');if(extra){const select=overview.querySelector('#periodChoice');if(select)select.style.display='none';extra.style.display='none';}
+   return ret;
+  };
+ }
+ const origAI=window.renderAIAnalysis;
+ if(typeof origAI==='function')window.renderAIAnalysis=function(...args){
+  const ret=origAI.apply(this,args),report=document.getElementById('reportOutput');if(!report)return ret;
+  const card=report.closest('.card');if(!card)return ret;
+  const chartBox=document.createElement('section');chartBox.innerHTML='<h3>📈 Gezondheidsgrafieken</h3><p>Registraties binnen de gekozen rapportperiode, maximaal 100 punten per grafiek.</p><div style="height:230px;position:relative"><canvas id="reportEnergyChart"></canvas></div><div style="height:230px;position:relative;margin-top:15px"><canvas id="reportSleepChart"></canvas></div><div style="height:230px;position:relative;margin-top:15px"><canvas id="reportPainChart"></canvas></div>';
+  card.appendChild(chartBox);
+  const refresh=()=>{
+   const days=card.querySelector('#reportPeriod')?.value||'30';const min=new Date();min.setHours(0,0,0,0);if(days!=='all')min.setDate(min.getDate()-Number(days)+1);
+   const health=DatabaseService.cache?.healthData||{};
+   for(const [key,field,id,label,color] of [['energyEntries','level','reportEnergyChart','Energie /10','#16a34a'],['sleepEntries','hours','reportSleepChart','Slaapuren','#2563eb'],['abdominalPainEntries','level','reportPainChart','Buikpijn /10','#e67e22']]){
+    const records=(health[key]||[]).filter(x=>x.date&&(days==='all'||new Date(x.date)>=min));
+    makeChart(card.querySelector('#'+id),records,field,label,color);
+   }
+  };
+  card.querySelector('#reportPeriod')?.addEventListener('change',()=>setTimeout(refresh,0));card.querySelector('#reportRefresh')?.addEventListener('click',()=>setTimeout(refresh,0));refresh();return ret;
+ };
+ const originalBlood=window.renderBloodTracker;
+ if(typeof originalBlood==='function')window.renderBloodTracker=function(...args){
+  const ret=originalBlood.apply(this,args),host=document.getElementById('ccvContent');if(!host)return ret;
+  const entries=DatabaseService.cache?.healthData?.bloodResults||[];
+  const box=document.createElement('section');box.className='card';box.innerHTML='<h2>🗑️ Foutieve bloedwaarden verwijderen</h2><p>Verwijdert de volledige gekozen bloedregistratie, inclusief alle bijbehorende gemeten waarden. Andere analyses blijven behouden.</p>';
+  if(!entries.length){box.append('Geen bloedregistraties.');host.append(box);return ret;}
+  entries.forEach((entry,index)=>{
+   const row=document.createElement('div');row.style.cssText='padding:10px 0;border-bottom:1px solid #ddd';
+   const title=document.createElement('span');title.textContent=(entry.testDate||entry.date||'Datum onbekend')+' | '+(entry.title||entry.name||'Bloedwaarde')+' | '+(entry.values?Object.keys(entry.values).join(', '):'Waarde: '+(entry.value??'-'));
+   const btn=document.createElement('button');btn.type='button';btn.className='action-btn';btn.style.marginLeft='8px';btn.textContent='🗑️ Verwijderen';
+   btn.addEventListener('click',async()=>{
+    const list=DatabaseService.cache?.healthData?.bloodResults;if(!Array.isArray(list)||list[index]!==entry){alert('De lijst is gewijzigd. Open Bloedwaarden opnieuw.');return;}
+    if(!confirm('Definitief deze volledige bloedregistratie verwijderen?\n'+title.textContent+'\n\nMaak eerst een back-up als je twijfelt.'))return;
+    btn.disabled=true;list.splice(index,1);
+    try{await DatabaseService.save();try{if(typeof rebuildIndexes==='function')await rebuildIndexes(true);}catch(e){console.warn('Index opnieuw opbouwen mislukt',e);}renderBloodTracker();alert('Bloedregistratie verwijderd en opgeslagen.');}
+    catch(e){list.splice(index,0,entry);btn.disabled=false;alert('Opslaan mislukt. De registratie is lokaal hersteld: '+(e?.message||e));}
+   });row.append(title,btn);box.append(row);
+  });host.append(box);return ret;
+ };
+})();
+</script>
 </body>
 </html>

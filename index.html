@@ -68462,19 +68462,19 @@ if(typeof prev==='function')window.renderQuickHealthEntry=function(...args){cons
 // Versie 59 - uitsluitend lezende, controleerbare IBD-analysemotor.
 (function(){
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const day=x=>{const s=String(x??'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(new Date(s+'T12:00:00'))?s:null};
+ const day=x=>{const s=String(x??'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return null;const d=new Date(s+'T12:00:00');return !isNaN(d)&&[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')===s?s:null;};
  const num=x=>x===null||x===undefined||x===''?null:(Number.isFinite(Number(x))?Number(x):null);
  const yes=x=>x===true||x===1||String(x).toLowerCase()==='ja'||String(x).toLowerCase()==='true';
  const average=xs=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
  const fmt=x=>x===null?'geen metingen':Number(x).toLocaleString('nl-BE',{maximumFractionDigits:1});
- const dateOf=e=>day(e?.date||e?.sampleDate||e?.testDate||e?.actualDate||e?.created);
+ const dateOf=(e,key='')=>{const fields=key==='medicationLogs'?['actualDate','date','created']:key==='calprotectineResults'||key==='bloodResults'?['sampleDate','testDate','date','created']:['date','actualDate','sampleDate','testDate','created'];for(const f of fields){const d=day(e?.[f]);if(d)return d;}return null;};
  function analyze(period='30'){
   const h=window.DatabaseService?.cache?.healthData||{};
-  const days=period==='all'?null:Number(period);
+  const days=period==='all'?null:([30,90,365].includes(Number(period))?Number(period):30);
   const end=new Date(), start=new Date(end.getFullYear(),end.getMonth(),end.getDate()-((days??0)-1));
   const cutoff=days===null?null:[start.getFullYear(),String(start.getMonth()+1).padStart(2,'0'),String(start.getDate()).padStart(2,'0')].join('-');
-  const within=d=>d&&(!cutoff||d>=cutoff)&&d<=day(new Date().toISOString());
-  const rows=k=>(Array.isArray(h[k])?h[k]:[]).filter(e=>within(dateOf(e)));
+  const today=[end.getFullYear(),String(end.getMonth()+1).padStart(2,'0'),String(end.getDate()).padStart(2,'0')].join('-');const within=d=>d&&(!cutoff||d>=cutoff)&&d<=today;
+  const rows=k=>(Array.isArray(h[k])?h[k]:[]).filter(e=>within(dateOf(e,k)));
   const scored=(k,field='level',min=0,max=10)=>{const all=rows(k),v=all.map(e=>num(e[field])).filter(x=>x!==null&&x>=min&&x<=max);return {count:v.length,total:all.length,avg:average(v),max:v.length?Math.max(...v):null};};
   const stools=rows('stoolEntries');const actual=stools.filter(e=>e.eventType!=='urgencyOnly'&&(num(e.count)??0)>0);
   const stoolCount=actual.reduce((s,e)=>s+(num(e.count)??0),0);
@@ -68482,17 +68482,25 @@ if(typeof prev==='function')window.renderQuickHealthEntry=function(...args){cons
   const urgency=stools.filter(e=>e.eventType==='urgencyOnly').length;
   const night=actual.filter(e=>yes(e.night)).length;
   const blood=actual.filter(e=>yes(e.blood)).length;
-  const cpAll=(Array.isArray(h.calprotectineResults)?h.calprotectineResults:[]).filter(e=>dateOf(e)&&num(e.value)!==null).sort((a,b)=>dateOf(a).localeCompare(dateOf(b)));
-  const cp=cpAll.filter(e=>within(dateOf(e)));
+  const cpAll=(Array.isArray(h.calprotectineResults)?h.calprotectineResults:[]).filter(e=>dateOf(e,'calprotectineResults')&&num(e.value)!==null).sort((a,b)=>dateOf(a,'calprotectineResults').localeCompare(dateOf(b,'calprotectineResults')));
+  const cp=cpAll.filter(e=>within(dateOf(e,'calprotectineResults')));
   const schedules=(Array.isArray(h.medicationSchedules)?h.medicationSchedules:[]).filter(e=>e.active===true||e.active==='true');
-  const logs=rows('medicationLogs');const status=x=>String(x.status||'').toLowerCase();
+  const logs=rows('medicationLogs');const status=x=>String(x.status||'').trim().toLowerCase();
   const taken=logs.filter(x=>['taken','administered','completed'].includes(status(x))).length;
   const missed=logs.filter(x=>['missed','skipped'].includes(status(x))).length;
-  const unknown=logs.length-taken-missed;
+  const pending=logs.filter(x=>['planned','pending','scheduled'].includes(status(x))).length;
+  const unknown=logs.length-taken-missed-pending;
+  const medName=e=>String(e.medication||e.name||e.medicationName||'Onbekend geneesmiddel').trim();
+  const medKey=e=>medName(e).toLocaleLowerCase('nl-BE');
+  const groups=new Map();
+  for(const log of logs){const key=medKey(log);if(!groups.has(key))groups.set(key,{name:medName(log),taken:0,missed:0,pending:0,other:0,total:0});const g=groups.get(key);g.total++;const st=status(log);if(['taken','administered','completed'].includes(st))g.taken++;else if(['missed','skipped'].includes(st))g.missed++;else if(['planned','pending','scheduled'].includes(st))g.pending++;else g.other++;}
+  const duplicateGroups=new Map();for(const log of logs){const key=[medKey(log),dateOf(log,'medicationLogs'),String(log.time||'').trim(),String(log.scheduleId||'')].join('|');duplicateGroups.set(key,(duplicateGroups.get(key)||0)+1);}
+  const possibleDuplicates=[...duplicateGroups.values()].filter(n=>n>1).reduce((sum,n)=>sum+n-1,0);
+  const undatedLogs=(Array.isArray(h.medicationLogs)?h.medicationLogs:[]).filter(e=>!dateOf(e,'medicationLogs')).length;
   const bloodRows=rows('bloodResults');
   const metrics={buikpijn:scored('abdominalPainEntries'),gewrichtspijn:scored('jointPainEntries'),stress:scored('stressEntries'),energie:scored('energyEntries'),slaap:scored('sleepEntries','hours',0,24),slaapkwaliteit:scored('sleepEntries','quality',0,10)};
   const timeline=[];
-  function events(key,label,get){for(const e of rows(key)){const d=dateOf(e);if(d)timeline.push({date:d,category:label,text:get(e)})}}
+  function events(key,label,get){for(const e of rows(key)){const d=dateOf(e,key);if(d)timeline.push({date:d,category:label,text:get(e)})}}
   events('abdominalPainEntries','Buikpijn',e=>'Score '+(num(e.level)??'onbekend'));
   events('jointPainEntries','Gewrichtspijn',e=>'Score '+(num(e.level)??'onbekend'));
   events('stoolEntries','Stoelgang',e=>e.eventType==='urgencyOnly'?'Aandrang zonder stoelgang':'Aantal '+(num(e.count)??'?')+', Bristol '+(num(e.bristol)??'?'));
@@ -68500,7 +68508,7 @@ if(typeof prev==='function')window.renderQuickHealthEntry=function(...args){cons
   events('calprotectineResults','Calprotectine',e=>'Waarde '+String(e.value??'?'));
   events('bloodResults','Bloedonderzoek',e=>String(e.title||e.laboratory||'Laboratoriumonderzoek'));
   timeline.sort((a,b)=>b.date.localeCompare(a.date));
-  return {period,cutoff,metrics,stool:{events:stools.length,actual:actual.length,count:stoolCount,bristolCount:bristol.length,bristolAverage:average(bristol),urgency,night,blood},cp:{periodCount:cp.length,total:cpAll.length,latest:cpAll.at(-1)||null,points:cpAll.map(e=>({date:dateOf(e),value:num(e.value)}))},med:{active:schedules.length,logs:logs.length,taken,missed,unknown},bloodCount:bloodRows.length,meals:rows('meals').length,exercise:rows('exerciseEntries').length,timeline};
+  return {period,cutoff,metrics,stool:{events:stools.length,actual:actual.length,count:stoolCount,bristolCount:bristol.length,bristolAverage:average(bristol),urgency,night,blood},cp:{periodCount:cp.length,total:cpAll.length,latest:cpAll.at(-1)||null,points:cp.map(e=>({date:dateOf(e,'calprotectineResults'),value:num(e.value)})),historicalPoints:cpAll.map(e=>({date:dateOf(e,'calprotectineResults'),value:num(e.value)}))},med:{active:schedules.length,logs:logs.length,taken,missed,pending,unknown,undatedLogs,groups:[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,'nl')),possibleDuplicates},bloodCount:bloodRows.length,meals:rows('meals').length,exercise:rows('exerciseEntries').length,timeline};
  }
  window.IBDHealthAnalysisEngine=Object.freeze({analyze});
  let chart=null;
@@ -68515,9 +68523,19 @@ if(typeof prev==='function')window.renderQuickHealthEntry=function(...args){cons
    const r=analyze(box.querySelector('#ibdPeriod59').value);const el=box.querySelector('#ibdResults59');
    const metric=(name,key)=>{const x=r.metrics[key];return `<li>${esc(name)}: ${fmt(x.avg)} gemiddeld (${x.count} geldige metingen${x.total!==x.count?', '+(x.total-x.count)+' zonder bruikbare score':''})</li>`};
    const latest=r.cp.latest;
-   el.innerHTML=`<h3>1. Darmactiviteit</h3><p>${r.stool.count} geregistreerde stoelgangen uit ${r.stool.actual} stoelgangmomenten; ${r.stool.urgency} aandrangmomenten zonder stoelgang; ${r.stool.night} nachtelijke gebeurtenissen; ${r.stool.blood} met bloed gemarkeerde gebeurtenissen.</p><p>Bristol gemiddeld: ${fmt(r.stool.bristolAverage)} (${r.stool.bristolCount} geldige metingen).</p><ul>${metric('Buikpijn','buikpijn')}${metric('Gewrichtspijn','gewrichtspijn')}</ul><h3>2. Ontstekingsopvolging</h3><p>Calprotectine: ${r.cp.periodCount} metingen in de periode, ${r.cp.total} historisch. Laatste beschikbare: ${latest?esc(latest.value)+' op '+esc(dateOf(latest)):'niet beschikbaar'}.</p><div style="height:210px;position:relative"><canvas id="ibdCPChart59"></canvas></div><p>Bloedonderzoeken binnen de periode: ${r.bloodCount}. Raadpleeg de bloedrapportbibliotheek voor de afzonderlijke meetwaarden en referenties.</p><h3>3. Medicatie</h3><p>Actieve schema’s: ${r.med.active}. Logs in periode: ${r.med.logs}, bevestigd ingenomen/toegediend: ${r.med.taken}, gemist: ${r.med.missed}, overige statussen: ${r.med.unknown}. Een log is niet automatisch een bevestigde inname.</p><h3>4. Welzijn, voeding en beweging</h3><ul>${metric('Energie','energie')}${metric('Stress','stress')}${metric('Slaapduur (uur)','slaap')}${metric('Slaapkwaliteit','slaapkwaliteit')}</ul><p>Maaltijdregistraties: ${r.meals}; bewegingsregistraties: ${r.exercise}.</p><h3>5. Aandachtspunten en gegevenskwaliteit</h3><ul><li>Ontbrekende scores worden niet als nul berekend.</li><li>Calprotectine buiten de periode wordt apart als historische waarde getoond.</li><li>Deze analyse beoordeelt geen medicatiebijwerkingen, laboratoriumafwijkingen of oorzakelijke verbanden automatisch.</li><li>Controleer afwijkende bloedwaarden en aanhoudende klachten met je behandelend arts.</li></ul><h3>6. Gezamenlijke gezondheidstijdlijn</h3><p>${r.timeline.length} gebeurtenissen in de gekozen periode. De nieuwste 80 staan hieronder.</p><details><summary>📅 Tijdlijn uitklappen</summary><div style="max-height:380px;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Datum</th><th>Onderdeel</th><th>Registratie</th></tr></thead><tbody>${r.timeline.slice(0,80).map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(e.category)}</td><td>${esc(e.text)}</td></tr>`).join('')}</tbody></table></div></details><p style="font-size:12px">Bron: uitsluitend bestaande healthData-registraties. Geen medische gegevens gewijzigd.</p>`;
+   el.innerHTML=`<h3>1. Darmactiviteit</h3><p>${r.stool.count} geregistreerde stoelgangen uit ${r.stool.actual} stoelgangmomenten; ${r.stool.urgency} aandrangmomenten zonder stoelgang; ${r.stool.night} nachtelijke gebeurtenissen; ${r.stool.blood} met bloed gemarkeerde gebeurtenissen.</p><p>Bristol gemiddeld: ${fmt(r.stool.bristolAverage)} (${r.stool.bristolCount} geldige metingen).</p><ul>${metric('Buikpijn','buikpijn')}${metric('Gewrichtspijn','gewrichtspijn')}</ul><h3>2. Ontstekingsopvolging</h3><p>Calprotectine: ${r.cp.periodCount} metingen in de periode, ${r.cp.total} historisch. Laatste beschikbare: ${latest?esc(latest.value)+' op '+esc(dateOf(latest)):'niet beschikbaar'}.</p><p>Grafiek: uitsluitend metingen binnen de gekozen periode. Historische waarden blijven apart vermeld.</p><div style="height:210px;position:relative"><canvas id="ibdCPChart59"></canvas></div><p>Bloedonderzoeken binnen de periode: ${r.bloodCount}. Raadpleeg de bloedrapportbibliotheek voor de afzonderlijke meetwaarden en referenties.</p><h3>3. Medicatie</h3><p>Actieve schema’s: ${r.med.active}. Logs in periode: ${r.med.logs}, bevestigd ingenomen/toegediend: ${r.med.taken}, gemist: ${r.med.missed}, gepland (nog niet bevestigd): ${r.med.pending}, overige statussen: ${r.med.unknown}. Een log is niet automatisch een bevestigde inname. ${r.med.undatedLogs} medicatielogs zonder geldige datum zijn niet in de periodeberekening opgenomen.</p><details><summary>Medicatie per geneesmiddel en kwaliteitscontrole</summary><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Geneesmiddel</th><th>Logs</th><th>Bevestigd</th><th>Gemist</th><th>Gepland</th><th>Overig</th></tr></thead><tbody>${r.med.groups.map(g=>`<tr><td>${esc(g.name)}</td><td>${g.total}</td><td>${g.taken}</td><td>${g.missed}</td><td>${g.pending}</td><td>${g.other}</td></tr>`).join('')}</tbody></table></div><p>${r.med.possibleDuplicates} mogelijke extra dubbelregistraties op basis van geneesmiddel, datum, tijd en schema-ID. Dit is een signaal, geen bewijs van duplicatie.</p><p>Niet-bevestigde logs zijn niet als inname meegeteld. Een innameregistratie bewijst niet dat het geneesmiddel daadwerkelijk is ingenomen. Schema's zonder logs worden niet automatisch als gemist geteld.</p></details><h3>4. Welzijn, voeding en beweging</h3><ul>${metric('Energie','energie')}${metric('Stress','stress')}${metric('Slaapduur (uur)','slaap')}${metric('Slaapkwaliteit','slaapkwaliteit')}</ul><p>Maaltijdregistraties: ${r.meals}; bewegingsregistraties: ${r.exercise}.</p><h3>5. Aandachtspunten en gegevenskwaliteit</h3><ul><li>Ontbrekende scores worden niet als nul berekend.</li><li>Calprotectine buiten de periode wordt apart als historische waarde getoond.</li><li>Deze analyse beoordeelt geen medicatiebijwerkingen, laboratoriumafwijkingen of oorzakelijke verbanden automatisch.</li><li>Controleer afwijkende bloedwaarden en aanhoudende klachten met je behandelend arts.</li></ul><h3>6. Gezamenlijke gezondheidstijdlijn</h3><p>${r.timeline.length} gebeurtenissen in de gekozen periode. De nieuwste 80 staan hieronder.</p><details><summary>📅 Tijdlijn uitklappen</summary><div style="max-height:380px;overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>Datum</th><th>Onderdeel</th><th>Registratie</th></tr></thead><tbody>${r.timeline.slice(0,80).map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(e.category)}</td><td>${esc(e.text)}</td></tr>`).join('')}</tbody></table></div></details><p style="font-size:12px">Bron: uitsluitend bestaande healthData-registraties. Geen medische gegevens gewijzigd.</p>`;
+   const h=window.DatabaseService?.cache?.healthData||{};
+   const collections=Object.entries(h).filter(([k,v])=>Array.isArray(v));
+   const used=['stoolEntries','abdominalPainEntries','jointPainEntries','calprotectineResults','bloodResults','medicationSchedules','medicationLogs','stressEntries','energyEntries','sleepEntries','meals','exerciseEntries'];
+   const missingDates=used.filter(k=>k!=='medicationSchedules').map(k=>({key:k,missing:(Array.isArray(h[k])?h[k]:[]).filter(e=>!dateOf(e,k)).length})).filter(x=>x.missing);
+   const info=document.createElement('details');info.innerHTML='<summary>Gegevensinventaris en controlepunten (alleen lezen)</summary>'+
+     '<p>Gevonden verzamelingen in healthData: '+collections.length+'. Rechtstreeks gebruikte verzamelingen: '+used.filter(k=>Array.isArray(h[k])).length+' van '+used.length+' verwachte. Dit is geen bevestiging dat alle 47 gegevensonderdelen geanalyseerd worden.</p>'+
+     '<p>Ontbrekende/ongeldige datums per gebruikte verzameling: '+(missingDates.map(x=>esc(x.key)+': '+x.missing).join('; ')||'geen vastgesteld')+'.</p>'+
+     '<details><summary>Alle gevonden verzamelingen tonen</summary><ul>'+collections.map(([k,v])=>'<li>'+esc(k)+': '+v.length+' registraties'+(used.includes(k)?' (gebruikt)':' (niet rechtstreeks gebruikt)')+'</li>').join('')+'</ul></details>'+
+     '<p>Controleer berekeningen naast het bestaande rapport. Bestaande analysefuncties zijn nog niet vervangen.</p>';
+   el.append(info);
    if(chart){chart.destroy();chart=null;}
-   if(typeof Chart==='function'&&r.cp.points.length){chart=new Chart(el.querySelector('#ibdCPChart59'),{type:'line',data:{labels:r.cp.points.map(x=>x.date),datasets:[{label:'Calprotectine (historische meetwaarden)',data:r.cp.points.map(x=>x.value),borderColor:'#7c3aed',pointRadius:5,tension:0.1}]},options:{responsive:true,maintainAspectRatio:false}});}
+   if(typeof Chart==='function'&&r.cp.points.length){chart=new Chart(el.querySelector('#ibdCPChart59'),{type:'line',data:{labels:r.cp.points.map(x=>x.date),datasets:[{label:'Calprotectine (gekozen periode)',data:r.cp.points.map(x=>x.value),borderColor:'#7c3aed',pointRadius:5,tension:0.1}]},options:{responsive:true,maintainAspectRatio:false}});}
   }
   render();
  }

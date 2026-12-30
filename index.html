@@ -20662,147 +20662,10 @@ ${report.disclaimer}
 </div>
 
 
-<script>
-// Versie 31: plaatsing buikpijn en periodeoverzicht stress. Bestaande opslag blijft ongewijzigd.
-(function(){
-  const oldPain=window.renderAbdominalPainTracker;
-  if(typeof oldPain==='function')window.renderAbdominalPainTracker=function(...args){
-    const result=oldPain.apply(this,args);
-    const host=document.getElementById('ccvContent');
-    const form=host?.querySelector('#painDate')?.closest('.card');
-    const chart=host?.querySelector('#painEvolutionChart')?.closest('.card');
-    const period=host?.querySelector('#periodChoice')?.closest('.card');
-    if(form){
-      if(chart)form.after(chart);
-      if(period)(chart||form).after(period);
-    }
-    return result;
-  };
-  const oldStress=window.renderStressTracker;
-  if(typeof oldStress==='function')window.renderStressTracker=function(...args){
-    const result=oldStress.apply(this,args);
-    const host=document.getElementById('ccvContent');
-    const chart=host?.querySelector('#stressChart')?.closest('.card');
-    if(!host||!chart)return result;
-    const entries=DatabaseService.cache?.healthData?.stressEntries||[];
-    const card=document.createElement('section');card.className='card';
-    card.innerHTML='<h2>📊 Stress: periodeoverzicht</h2><div class="stressPeriodButtons" style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0"></div><p class="stressPeriodCount"></p><div class="stressPeriodGroups"></div>';
-    chart.after(card);
-    const buttons=card.querySelector('.stressPeriodButtons');
-    const count=card.querySelector('.stressPeriodCount');
-    const groups=card.querySelector('.stressPeriodGroups');
-    const weekKey=date=>{const x=new Date(date+'T12:00:00');x.setDate(x.getDate()+4-(x.getDay()||7));const year=x.getFullYear();const first=new Date(year,0,1);return year+'-W'+String(Math.ceil((((x-first)/86400000)+1)/7)).padStart(2,'0');};
-    const key=(date,period)=>period==='all'?'Alle registraties':period==='year'?date.slice(0,4):period==='month'?date.slice(0,7):weekKey(date);
-    function show(period){
-      buttons.replaceChildren();groups.replaceChildren();
-      for(const [id,label] of [['week','Week'],['month','Maand'],['year','Jaar'],['all','Alles']]){
-        const button=document.createElement('button');button.type='button';button.className='action-btn';button.textContent=label;
-        button.setAttribute('aria-pressed',String(id===period));button.style.background=id===period?'#2563eb':'#e5e7eb';button.style.color=id===period?'white':'#111827';
-        button.addEventListener('click',()=>show(id));buttons.append(button);
-      }
-      const grouped=new Map();let valid=0;
-      for(const entry of entries){
-        const date=String(entry?.date||'').slice(0,10);
-        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(new Date(date+'T12:00:00').getTime()))continue;
-        valid++;const group=key(date,period);if(!grouped.has(group))grouped.set(group,[]);grouped.get(group).push(entry);
-      }
-      count.textContent='Totaal beschikbare registraties: '+valid;
-      for(const [label,items] of [...grouped].sort((a,b)=>b[0].localeCompare(a[0]))){
-        const scores=items.map(x=>Number(x.level)).filter(x=>Number.isFinite(x)&&x>=1&&x<=10);
-        const details=document.createElement('details');details.style.cssText='border:1px solid #ddd;border-radius:7px;padding:10px;margin:8px 0';
-        const summary=document.createElement('summary');summary.style.cursor='pointer';
-        summary.textContent='📅 '+label+' | Registraties: '+items.length+' | Gemiddelde: '+(scores.length?(scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1)+'/10':'niet beschikbaar');
-        details.append(summary);const list=document.createElement('ul');
-        for(const item of items.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,150)){
-          const li=document.createElement('li');li.textContent=String(item.date||'')+' | Stress: '+String(item.level??'-')+'/10'+(item.cause?' | '+item.cause:'');list.append(li);
-        }
-        details.append(list);groups.append(details);
-      }
-      if(!grouped.size)groups.textContent='Geen stressregistraties met een geldige datum.';
-    }
-    show('month');return result;
-  };
-})();
-</script>
 
-<script>
-// Versie 32: centraal captatieportaal, zonder migratie of wijzigingen aan opgeslagen captaties.
-async function renderCaptatieBeheer(){
- const host=document.getElementById('ccvContent');if(!host)return;
- host.innerHTML='<div class="page-title">📌 Captaties &amp; Informatiebeheer</div><div class="card"><p>Captaties, bijlagen, AI-categorieën en bewerkingen blijven samen beschikbaar. Kies een vereniging om haar volledige captatiepakket te openen.</p><p id="captureHubStatus">Captaties laden...</p><div id="captureHubAssociations" style="display:flex;flex-wrap:wrap;gap:10px"></div></div>';
- const status=host.querySelector('#captureHubStatus'),buttons=host.querySelector('#captureHubAssociations');
- try{
-  const db=await DatabaseService.load();if(!host.contains(status))return;
-  const captures=Array.isArray(db?.quickCaptures)?db.quickCaptures:[];
-  const names=[...new Set(['CCV-VZW',...captures.map(x=>String(x?.organization||'').trim()).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'nl'));
-  status.textContent='Totaal captaties: '+captures.length+' | Kies een vereniging:';
-  for(const name of names){const btn=document.createElement('button');btn.type='button';btn.className='action-btn';btn.textContent=name+' ('+captures.filter(x=>String(x?.organization||'').toLowerCase()===name.toLowerCase()).length+')';btn.addEventListener('click',()=>renderCaptatieVereniging(name));buttons.append(btn);}
- }catch(error){status.textContent='Captaties laden mislukt: '+(error?.message||error);}
-}
-async function renderCaptatieVereniging(name){
- await renderAssociationCaptures(name);
- const host=document.getElementById('ccvContent');if(!host)return;
- const nav=document.createElement('div');nav.style.marginBottom='12px';
- const back=document.createElement('button');back.type='button';back.className='action-btn';back.textContent='⬅ Captatieoverzicht';back.addEventListener('click',renderCaptatieBeheer);nav.append(back);host.prepend(nav);
-}
-</script>
-<script>
-// Versie 33: onafhankelijke captatiebibliotheek. Legacy organization blijft onaangeroerd.
-(function(){
- const host=()=>document.getElementById('ccvContent');
- const el=(tag,text)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;return x;};
- const btn=(text,fn)=>{const x=el('button',text);x.type='button';x.className='action-btn';x.style.margin='4px';x.addEventListener('click',fn);return x;};
- const source=c=>c.sourcePlatform||c.originSource||(/linkedin\.com/i.test(c.url||'')?'LinkedIn':c.url?'Website':'Niet opgegeven');
- const category=c=>c.knowledgeCategory||c.aiCategory||'Niet ingedeeld';
- const links=c=>Array.isArray(c.relatedOrganizations)?c.relatedOrganizations:[];
- window.renderCaptatieBeheer=async function(){
-  const h=host();h.replaceChildren(el('h2','📌 Captaties & Informatiebeheer'),el('p','Centrale kennisbibliotheek. Bron, onderwerp en koppelingen zijn onafhankelijk van elkaar.'));
-  const toolbar=el('div');h.append(toolbar);
-  toolbar.append(btn('➕ Nieuwe captatie',()=>{renderQuickCaptureFormForAssociation('Kennisbeheer');const h=host();h.prepend(btn('⬅ Centrale bibliotheek',renderCaptatieBeheer));}));
-  const status=el('p','Laden...');h.append(status);
-  try{
-   const db=await DatabaseService.load();const records=Array.isArray(db.quickCaptures)?db.quickCaptures:[];
-   status.textContent='Totaal: '+records.length+' captaties. Bestaande verenigingsvelden blijven bewaard.';
-   const filters=el('div');filters.className='card';h.append(filters);
-   const search=el('input');search.placeholder='Zoek titel, beschrijving, tags, bron...';search.setAttribute('aria-label','Zoek captaties');search.style.cssText='width:100%;padding:10px;margin-bottom:8px';filters.append(search);
-   const sources=el('select'),categories=el('select'),states=el('select');
-   for(const [select,label,values] of [[sources,'Alle bronnen',[...new Set(records.map(source))]],[categories,'Alle categorieën',[...new Set(records.map(category))]],[states,'Alle statussen',[...new Set(records.map(x=>x.reviewStatus||'Nieuw'))]]]){
-    select.append(el('option',label));for(const v of values.sort())select.append(el('option',v));select.style.cssText='padding:9px;margin:4px;max-width:100%';filters.append(select);
-   }
-   const list=el('div');h.append(list);
-   function refresh(){list.replaceChildren();const q=search.value.toLocaleLowerCase();let found=0;
-    for(const c of records.slice().sort((a,b)=>String(b.publicationDate||b.createdDate||'').localeCompare(String(a.publicationDate||a.createdDate||'')))){
-     const hay=[c.title,c.description,c.url,(c.tags||[]).join(' '),source(c),category(c),...links(c)].join(' ').toLocaleLowerCase();
-     if(!hay.includes(q)||(sources.selectedIndex&&source(c)!==sources.value)||(categories.selectedIndex&&category(c)!==categories.value)||(states.selectedIndex&&(c.reviewStatus||'Nieuw')!==states.value))continue;
-     found++;const card=el('section');card.className='card';list.append(card);
-     card.append(el('h3',c.title||'Zonder titel'),el('p','📅 '+(c.publicationDate||c.createdDate||'-')+' | Bron: '+source(c)+' | Categorie: '+category(c)+' | Status: '+(c.reviewStatus||'Nieuw')));
-     card.append(el('p','Koppelingen: '+(links(c).join(', ')||'Geen')+(c.organization?' | Oud verenigingsveld: '+c.organization:'')));
-     if(c.description)card.append(el('p',String(c.description).slice(0,350)));
-     if(c.url){try{const u=new URL(c.url);if(['https:','http:'].includes(u.protocol)){const a=el('a','🔗 Open bron');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';card.append(a);}}catch(e){}}
-     card.append(btn('✏ Metadata beheren',()=>edit(c)));
-     if(Array.isArray(c.attachments)&&c.attachments.length)card.append(el('span',' 📎 '+c.attachments.length+' bijlage(n)'));
-    }
-    if(!found)list.append(el('p','Geen captaties gevonden voor deze filters.'));
-   }
-   function edit(c){
-    h.replaceChildren(el('h2','Metadata captatie'),el('h3',c.title||'Zonder titel'));
-    const form=el('form');form.className='card';h.append(form);
-    const fields=[['sourcePlatform','Bron (LinkedIn, website, nieuwsbrief...)',source(c)],['sourceAuthor','Auteur of uitgever',c.sourceAuthor||''],['knowledgeCategory','Categorie / onderwerp',category(c)==='Niet ingedeeld'?'':category(c)],['reviewStatus','Status',c.reviewStatus||'Nieuw'],['relatedOrganizations','Relevante verenigingen (kommagescheiden)',links(c).join(', ')],['relatedProjects','Projecten (kommagescheiden)',(c.relatedProjects||[]).join(', ')]];
-    const controls={};for(const [key,label,value] of fields){const l=el('label',label);l.style.display='block';const input=el('input');input.value=value;input.style.cssText='display:block;width:100%;padding:9px;margin:5px 0 12px';l.append(input);form.append(l);controls[key]=input;}
-    const actions=el('div');form.append(actions);actions.append(btn('⬅ Annuleren',renderCaptatieBeheer));
-    const save=btn('💾 Metadata opslaan',async()=>{
-     const old={};for(const k of Object.keys(controls))old[k]=c[k];
-     for(const [k,input] of Object.entries(controls))c[k]=['relatedOrganizations','relatedProjects'].includes(k)?[...new Set(input.value.split(',').map(x=>x.trim()).filter(Boolean))]:input.value.trim();
-     save.disabled=true;try{await DatabaseService.save();await renderCaptatieBeheer();}catch(err){for(const k of Object.keys(old)){if(old[k]===undefined)delete c[k];else c[k]=old[k];}save.disabled=false;alert('Opslaan mislukt, wijziging teruggedraaid: '+(err?.message||err));}
-    });actions.append(save);
-    form.addEventListener('submit',e=>e.preventDefault());
-   }
-   for(const x of [search,sources,categories,states])x.addEventListener(x===search?'input':'change',refresh);refresh();
-  }catch(err){status.textContent='Laden mislukt: '+(err?.message||err);}
- };
-})();
 
-</script>
+
+
 </body>
 
 </html>
@@ -22403,7 +22266,27 @@ ${phqStatus}
 
 <br><br>
 
+<div class="card">
 
+<h2>
+📈 Evolutie Mentale Gezondheid
+</h2>
+
+<br>
+
+<div
+style="
+height:350px;
+"
+>
+
+<canvas
+id="mentalHealthChart"
+></canvas>
+
+</div>
+
+</div>
 `;
 
 setTimeout(
@@ -68090,6 +67973,157 @@ function toggleCustomMedication() {
   });
  }
  setInterval(addReviewControls,900);
+})();
+</script>
+<script>
+// Versie 31: plaatsing buikpijn en periodeoverzicht stress. Bestaande opslag blijft ongewijzigd.
+(function(){
+  const oldPain=window.renderAbdominalPainTracker;
+  if(typeof oldPain==='function')window.renderAbdominalPainTracker=function(...args){
+    const result=oldPain.apply(this,args);
+    const host=document.getElementById('ccvContent');
+    const form=host?.querySelector('#painDate')?.closest('.card');
+    const chart=host?.querySelector('#painEvolutionChart')?.closest('.card');
+    const period=host?.querySelector('#periodChoice')?.closest('.card');
+    if(form){
+      if(chart)form.after(chart);
+      if(period)(chart||form).after(period);
+    }
+    return result;
+  };
+  const oldStress=window.renderStressTracker;
+  if(typeof oldStress==='function')window.renderStressTracker=function(...args){
+    const result=oldStress.apply(this,args);
+    const host=document.getElementById('ccvContent');
+    const chart=host?.querySelector('#stressChart')?.closest('.card');
+    if(!host||!chart)return result;
+    const entries=DatabaseService.cache?.healthData?.stressEntries||[];
+    const card=document.createElement('section');card.className='card';
+    card.innerHTML='<h2>📊 Stress: periodeoverzicht</h2><div class="stressPeriodButtons" style="display:flex;flex-wrap:wrap;gap:6px;margin:12px 0"></div><p class="stressPeriodCount"></p><div class="stressPeriodGroups"></div>';
+    chart.after(card);
+    const buttons=card.querySelector('.stressPeriodButtons');
+    const count=card.querySelector('.stressPeriodCount');
+    const groups=card.querySelector('.stressPeriodGroups');
+    const weekKey=date=>{const x=new Date(date+'T12:00:00');x.setDate(x.getDate()+4-(x.getDay()||7));const year=x.getFullYear();const first=new Date(year,0,1);return year+'-W'+String(Math.ceil((((x-first)/86400000)+1)/7)).padStart(2,'0');};
+    const key=(date,period)=>period==='all'?'Alle registraties':period==='year'?date.slice(0,4):period==='month'?date.slice(0,7):weekKey(date);
+    function show(period){
+      buttons.replaceChildren();groups.replaceChildren();
+      for(const [id,label] of [['week','Week'],['month','Maand'],['year','Jaar'],['all','Alles']]){
+        const button=document.createElement('button');button.type='button';button.className='action-btn';button.textContent=label;
+        button.setAttribute('aria-pressed',String(id===period));button.style.background=id===period?'#2563eb':'#e5e7eb';button.style.color=id===period?'white':'#111827';
+        button.addEventListener('click',()=>show(id));buttons.append(button);
+      }
+      const grouped=new Map();let valid=0;
+      for(const entry of entries){
+        const date=String(entry?.date||'').slice(0,10);
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(new Date(date+'T12:00:00').getTime()))continue;
+        valid++;const group=key(date,period);if(!grouped.has(group))grouped.set(group,[]);grouped.get(group).push(entry);
+      }
+      count.textContent='Totaal beschikbare registraties: '+valid;
+      for(const [label,items] of [...grouped].sort((a,b)=>b[0].localeCompare(a[0]))){
+        const scores=items.map(x=>Number(x.level)).filter(x=>Number.isFinite(x)&&x>=1&&x<=10);
+        const details=document.createElement('details');details.style.cssText='border:1px solid #ddd;border-radius:7px;padding:10px;margin:8px 0';
+        const summary=document.createElement('summary');summary.style.cursor='pointer';
+        summary.textContent='📅 '+label+' | Registraties: '+items.length+' | Gemiddelde: '+(scores.length?(scores.reduce((a,b)=>a+b,0)/scores.length).toFixed(1)+'/10':'niet beschikbaar');
+        details.append(summary);const list=document.createElement('ul');
+        for(const item of items.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,150)){
+          const li=document.createElement('li');li.textContent=String(item.date||'')+' | Stress: '+String(item.level??'-')+'/10'+(item.cause?' | '+item.cause:'');list.append(li);
+        }
+        details.append(list);groups.append(details);
+      }
+      if(!grouped.size)groups.textContent='Geen stressregistraties met een geldige datum.';
+    }
+    show('month');return result;
+  };
+})();
+</script>
+<script>
+// Versie 32: centraal captatieportaal, zonder migratie of wijzigingen aan opgeslagen captaties.
+async function renderCaptatieBeheer(){
+ const host=document.getElementById('ccvContent');if(!host)return;
+ host.innerHTML='<div class="page-title">📌 Captaties &amp; Informatiebeheer</div><div class="card"><p>Captaties, bijlagen, AI-categorieën en bewerkingen blijven samen beschikbaar. Kies een vereniging om haar volledige captatiepakket te openen.</p><p id="captureHubStatus">Captaties laden...</p><div id="captureHubAssociations" style="display:flex;flex-wrap:wrap;gap:10px"></div></div>';
+ const status=host.querySelector('#captureHubStatus'),buttons=host.querySelector('#captureHubAssociations');
+ try{
+  const db=await DatabaseService.load();if(!host.contains(status))return;
+  const captures=Array.isArray(db?.quickCaptures)?db.quickCaptures:[];
+  const names=[...new Set(['CCV-VZW',...captures.map(x=>String(x?.organization||'').trim()).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'nl'));
+  status.textContent='Totaal captaties: '+captures.length+' | Kies een vereniging:';
+  for(const name of names){const btn=document.createElement('button');btn.type='button';btn.className='action-btn';btn.textContent=name+' ('+captures.filter(x=>String(x?.organization||'').toLowerCase()===name.toLowerCase()).length+')';btn.addEventListener('click',()=>renderCaptatieVereniging(name));buttons.append(btn);}
+ }catch(error){status.textContent='Captaties laden mislukt: '+(error?.message||error);}
+}
+async function renderCaptatieVereniging(name){
+ await renderAssociationCaptures(name);
+ const host=document.getElementById('ccvContent');if(!host)return;
+ const nav=document.createElement('div');nav.style.marginBottom='12px';
+ const back=document.createElement('button');back.type='button';back.className='action-btn';back.textContent='⬅ Captatieoverzicht';back.addEventListener('click',renderCaptatieBeheer);nav.append(back);host.prepend(nav);
+}
+</script>
+<script>
+// Versie 33: onafhankelijke captatiebibliotheek. Legacy organization blijft onaangeroerd.
+(function(){
+ const host=()=>document.getElementById('ccvContent');
+ const el=(tag,text)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;return x;};
+ const btn=(text,fn)=>{const x=el('button',text);x.type='button';x.className='action-btn';x.style.margin='4px';x.addEventListener('click',fn);return x;};
+ const source=c=>c.sourcePlatform||c.originSource||(/linkedin\.com/i.test(c.url||'')?'LinkedIn':c.url?'Website':'Niet opgegeven');
+ const category=c=>c.knowledgeCategory||c.aiCategory||'Niet ingedeeld';
+ const links=c=>Array.isArray(c.relatedOrganizations)?c.relatedOrganizations:[];
+ window.renderCaptatieBeheer=async function(){
+  const h=host();h.replaceChildren(el('h2','📌 Captaties & Informatiebeheer'),el('p','Centrale kennisbibliotheek. Bron, onderwerp en koppelingen zijn onafhankelijk van elkaar.'));
+  const toolbar=el('div');h.append(toolbar);
+  toolbar.append(btn('➕ Nieuwe captatie',()=>{renderQuickCaptureFormForAssociation('Kennisbeheer');const h=host();h.prepend(btn('⬅ Centrale bibliotheek',renderCaptatieBeheer));}));
+  const status=el('p','Laden...');h.append(status);
+  try{
+   const db=await DatabaseService.load();const records=Array.isArray(db.quickCaptures)?db.quickCaptures:[];
+   status.textContent='Totaal: '+records.length+' captaties. Bestaande verenigingsvelden blijven bewaard.';
+   const filters=el('div');filters.className='card';h.append(filters);
+   const search=el('input');search.placeholder='Zoek titel, beschrijving, tags, bron...';search.setAttribute('aria-label','Zoek captaties');search.style.cssText='width:100%;padding:10px;margin-bottom:8px';filters.append(search);
+   const sources=el('select'),categories=el('select'),states=el('select');
+   for(const [select,label,values] of [[sources,'Alle bronnen',[...new Set(records.map(source))]],[categories,'Alle categorieën',[...new Set(records.map(category))]],[states,'Alle statussen',[...new Set(records.map(x=>x.reviewStatus||'Nieuw'))]]]){
+    select.append(el('option',label));for(const v of values.sort())select.append(el('option',v));select.style.cssText='padding:9px;margin:4px;max-width:100%';filters.append(select);
+   }
+   const list=el('div');h.append(list);
+   function refresh(){list.replaceChildren();const q=search.value.toLocaleLowerCase();let found=0;
+    for(const c of records.slice().sort((a,b)=>String(b.publicationDate||b.createdDate||'').localeCompare(String(a.publicationDate||a.createdDate||'')))){
+     const hay=[c.title,c.description,c.url,(c.tags||[]).join(' '),source(c),category(c),...links(c)].join(' ').toLocaleLowerCase();
+     if(!hay.includes(q)||(sources.selectedIndex&&source(c)!==sources.value)||(categories.selectedIndex&&category(c)!==categories.value)||(states.selectedIndex&&(c.reviewStatus||'Nieuw')!==states.value))continue;
+     found++;const card=el('section');card.className='card';list.append(card);
+     card.append(el('h3',c.title||'Zonder titel'),el('p','📅 '+(c.publicationDate||c.createdDate||'-')+' | Bron: '+source(c)+' | Categorie: '+category(c)+' | Status: '+(c.reviewStatus||'Nieuw')));
+     card.append(el('p','Koppelingen: '+(links(c).join(', ')||'Geen')+(c.organization?' | Oud verenigingsveld: '+c.organization:'')));
+     if(c.description)card.append(el('p',String(c.description).slice(0,350)));
+     if(c.url){try{const u=new URL(c.url);if(['https:','http:'].includes(u.protocol)){const a=el('a','🔗 Open bron');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';card.append(a);}}catch(e){}}
+     card.append(btn('✏ Metadata beheren',()=>edit(c)));
+     if(Array.isArray(c.attachments)&&c.attachments.length)card.append(el('span',' 📎 '+c.attachments.length+' bijlage(n)'));
+    }
+    if(!found)list.append(el('p','Geen captaties gevonden voor deze filters.'));
+   }
+   function edit(c){
+    h.replaceChildren(el('h2','Metadata captatie'),el('h3',c.title||'Zonder titel'));
+    const form=el('form');form.className='card';h.append(form);
+    const fields=[['sourcePlatform','Bron (LinkedIn, website, nieuwsbrief...)',source(c)],['sourceAuthor','Auteur of uitgever',c.sourceAuthor||''],['knowledgeCategory','Categorie / onderwerp',category(c)==='Niet ingedeeld'?'':category(c)],['reviewStatus','Status',c.reviewStatus||'Nieuw'],['relatedOrganizations','Relevante verenigingen (kommagescheiden)',links(c).join(', ')],['relatedProjects','Projecten (kommagescheiden)',(c.relatedProjects||[]).join(', ')]];
+    const controls={};for(const [key,label,value] of fields){const l=el('label',label);l.style.display='block';const input=el('input');input.value=value;input.style.cssText='display:block;width:100%;padding:9px;margin:5px 0 12px';l.append(input);form.append(l);controls[key]=input;}
+    const actions=el('div');form.append(actions);actions.append(btn('⬅ Annuleren',renderCaptatieBeheer));
+    const save=btn('💾 Metadata opslaan',async()=>{
+     const old={};for(const k of Object.keys(controls))old[k]=c[k];
+     for(const [k,input] of Object.entries(controls))c[k]=['relatedOrganizations','relatedProjects'].includes(k)?[...new Set(input.value.split(',').map(x=>x.trim()).filter(Boolean))]:input.value.trim();
+     save.disabled=true;try{await DatabaseService.save();await renderCaptatieBeheer();}catch(err){for(const k of Object.keys(old)){if(old[k]===undefined)delete c[k];else c[k]=old[k];}save.disabled=false;alert('Opslaan mislukt, wijziging teruggedraaid: '+(err?.message||err));}
+    });actions.append(save);
+    form.addEventListener('submit',e=>e.preventDefault());
+   }
+   for(const x of [search,sources,categories,states])x.addEventListener(x===search?'input':'change',refresh);refresh();
+  }catch(err){status.textContent='Laden mislukt: '+(err?.message||err);}
+ };
+})();
+
+</script>
+<script>
+(function(){
+ const original=window.renderMentalWellbeingReport;
+ if(typeof original==='function')window.renderMentalWellbeingReport=function(...args){
+  const result=original.apply(this,args);
+  const charts=document.querySelectorAll('#ccvContent #mentalHealthChart');
+  for(let i=1;i<charts.length;i++)charts[i].closest('.card')?.remove();
+  return result;
+ };
 })();
 </script>
 </body>

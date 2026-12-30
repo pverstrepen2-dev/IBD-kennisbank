@@ -68461,5 +68461,107 @@ if(typeof prev==='function')window.renderQuickHealthEntry=function(...args){cons
  };
 })();
 </script>
+<script>
+// Versie 55: leesbare labrapportbespreking. Alleen presentatielaag, geen databasewijziging.
+(function(){
+ const groups=[
+ ['Hematologie',[
+ ['Erytrocyten','5,12','×10⁶/µL','4,35–5,61','Normaal'],['Hemoglobine','15,2','g/dL','13,4–16,5','Normaal'],['Hematocriet','47,7','%','39,7–49,3','Normaal'],['MCV','93,2','fL','83,2–96,0','Normaal'],['MCH','29,7','pg','27,8–32,5','Normaal'],['MCHC','31,9','g/dL','32,3–35,7','Verlaagd'],['Leukocyten','8.360','/µL','3.720–10.540','Normaal'],['Trombocyten','281','×1.000/µL','148–362','Normaal']]],
+ ['Witte bloedcellen',[
+ ['Neutrofielen','37,8','%','39,2–72,9','Verlaagd'],['Eosinofielen','5,4','%','≤8,4','Normaal'],['Basofielen','0,7','%','≤1,5','Normaal'],['Lymfocyten','48,2','%','15,7–47,0','Verhoogd'],['Monocyten','7,9','%','5,7–13,7','Normaal'],['Neutrofielen absoluut','3.160','/µL','1.760–7.031','Normaal'],['Eosinofielen absoluut','451','/µL','≤559','Normaal'],['Basofielen absoluut','59','/µL','≤102','Normaal'],['Lymfocyten absoluut','4.030','/µL','964–3.440','Verhoogd'],['Monocyten absoluut','660','/µL','320–979','Normaal']]],
+ ['IJzerstatus', [['IJzer','104','µg/dL','65–175','Normaal'],['Transferrine','2,34','g/L','2,00–3,60','Normaal'],['IJzersaturatie','32','%','20–45','Normaal'],['Ferritine','213','µg/L','30–400','Normaal']]],
+ ['Nierfunctie en elektrolyten', [['Creatinine','1,13','mg/dL','0,70–1,20','Normaal'],['eGFR CKD-EPI','69','mL/min/1,73 m²','≥60','Binnen labgrens'],['eGFR EKFC','67','mL/min/1,73 m²','≥60','Binnen labgrens'],['Urinezuur','5,8','mg/dL','3,5–7,9','Normaal'],['Natrium','143','mmol/L','136–145','Normaal'],['Kalium','4,27','mmol/L','3,50–5,10','Normaal']]],
+ ['Lever en pancreas', [['GOT (AST)','31','U/L','≤49','Normaal'],['GPT (ALT)','30','U/L','≤49','Normaal'],['Gamma-GT','25','U/L','≤61','Normaal'],['Fibrosis-4-index','1,25','index','≤1,29','Binnen labgrens'],['Alkalische fosfatase','50','U/L','40–129','Normaal'],['Amylase','140','U/L','28–100','Verhoogd'],['Lipase','77','U/L','13–60','Verhoogd']]],
+ ['Ontsteking, schildklier en IBD', [['CRP','<0,6','mg/L','≤5,0','Normaal'],['TSH','0,27','mU/L','0,27–4,20','Ondergrens'],['FT4','18,4','pmol/L','11,0–24,0','Normaal'],['Calprotectine','Geen resultaat','mg/kg','≤50','Staal niet ontvangen']]]
+ ];
+ const important=['Hemoglobine','Leukocyten','MCHC','Lymfocyten','Lymfocyten absoluut','Creatinine','eGFR CKD-EPI','Amylase','Lipase','CRP','TSH','Calprotectine'];
+ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const status=s=>s==='Normaal'||s==='Binnen labgrens'?'✅ '+s:s==='Staal niet ontvangen'?'⏳ '+s:'🟠 '+s;
+ const row=r=>'<tr>'+r.map((v,i)=>'<td style="padding:7px;border-bottom:1px solid #e5e7eb">'+esc(i===4?status(v):v)+'</td>').join('')+'</tr>';
+ const table=records=>'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr>'+['Onderzoek','Resultaat','Eenheid','Referentie','Beoordeling'].map(h=>'<th style="text-align:left;padding:8px;background:#eef3fc">'+h+'</th>').join('')+'</tr></thead><tbody>'+records.map(row).join('')+'</tbody></table></div>';
+ function createPanel(){
+  const section=document.createElement('section');section.className='card';section.id='reviewLab29122026';section.style.cssText='padding:16px;margin:14px 0';
+  const summary=groups.flatMap(g=>g[1]).filter(r=>important.includes(r[0]));
+  section.innerHTML='<h2>🩸 Bloedonderzoek 29/12/2026</h2><p><b>Medina</b> · staalname 29/12/2026 · verslag 30/12/2026 · <b>medische bespreking, alleen-lezen</b></p><p>Dit overzicht is een afzonderlijke interpretatienotitie, geen tweede set meetwaarden in de database.</p>';
+  const overview=document.createElement('details');overview.open=true;overview.innerHTML='<summary style="cursor:pointer;font-weight:bold;padding:10px;background:#edf5ff">📌 Belangrijkste resultaten</summary>'+table(summary);section.append(overview);
+  const details=document.createElement('details');details.innerHTML='<summary style="cursor:pointer;font-weight:bold;padding:10px;background:#edf5ff">📋 Alle laboratoriumwaarden per onderdeel</summary>';
+  for(const [label,rows] of groups){const sub=document.createElement('details');sub.style.margin='8px 0';sub.innerHTML='<summary style="cursor:pointer;font-weight:600;padding:7px">'+esc(label)+'</summary>'+table(rows);details.append(sub)}section.append(details);
+  const meaning=document.createElement('details');meaning.innerHTML='<summary style="cursor:pointer;font-weight:bold;padding:10px;background:#edf5ff">🧠 Toelichting en aandachtspunten</summary><div style="padding:10px;line-height:1.6"><h4>Pancreas</h4><p>Amylase 140 U/L en lipase 77 U/L liggen boven de labgrenzen. Deze lichte verhogingen bewijzen op zichzelf geen acute pancreatitis. Bespreek ze met de behandelend arts. Bij hevige aanhoudende bovenbuikpijn, zeker met braken of koorts, is dringende beoordeling nodig.</p><h4>Bloedbeeld</h4><p>MCHC licht verlaagd; neutrofielenpercentage licht verlaagd, absoluut aantal normaal; lymfocyten absoluut verhoogd. Vergelijk met eerdere resultaten en klachten.</p><h4>Ontsteking en IBD</h4><p>CRP &lt;0,6 mg/L ligt binnen de referentie. Een normale CRP sluit actieve IBD niet in alle situaties uit. Calprotectine is <b>niet gemeten</b>: volgens het labo was geen faecesstaal ontvangen. Dit is geen waarde van nul.</p><h4>Nierfunctie</h4><p>Creatinine 1,13 mg/dL en eGFR 69/67. Een eGFR tussen 60 en 89 bewijst op zichzelf geen chronische nierziekte; beoordeling vergt de evolutie en eventuele nierschademarkers.</p><h4>Overige bevindingen</h4><p>IJzerstatus, elektrolyten, leverwaarden en trombocyten binnen de opgegeven labgrenzen. Bij microscopie vermeldt het verslag talrijke gelyseerde cellen en de vraag of het staal oud was.</p></div>';section.append(meaning);
+  const follow=document.createElement('details');follow.innerHTML='<summary style="cursor:pointer;font-weight:bold;padding:10px;background:#edf5ff">🩺 Opvolging en conclusie</summary><div style="padding:10px"><ul><li>Verhoogde amylase en lipase bespreken met huisarts/gastro-enteroloog.</li><li>Afwijkingen in het bloedbeeld vergelijken met eerdere onderzoeken.</li><li>Calprotectine opvolgen zodra een stoelgangstaal is onderzocht.</li><li>Nierfunctie opvolgen in de tijd.</li></ul><p><b>Conclusie:</b> verhoogde pancreasenzymen, enkele lichte bloedbeeldafwijkingen en normale CRP. Geen beschikbare calprotectinewaarde. Het verslag bewijst op zichzelf geen actieve IBD-opstoot of acute pancreatitis.</p><p><small>Bron: Medina laboratoriumverslag van 30/12/2026, pagina 1–2. Interpretatie is geen diagnose en vervangt geen arts.</small></p></div>';section.append(follow);
+  return section;
+ }
+ function add(){const host=document.getElementById('ccvContent');if(host&&!host.querySelector('#reviewLab29122026'))host.append(createPanel())}
+ for(const fn of ['renderBloodTracker','renderAIAnalysis']){const previous=window[fn];if(typeof previous==='function')window[fn]=function(...args){const result=previous.apply(this,args);add();return result;};}
+})();
+
+</script>
+<script>
+// Versie 56: dynamische laboratoriumbibliotheek, uitsluitend lezen uit healthData.bloodResults.
+(function(){
+ let currentChart=null;
+ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const iso=x=>{if(!x)return null;const raw=String(x);const m=raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);const d=new Date(m?`${m[3]}-${m[2]}-${m[1]}T12:00:00`:raw);return Number.isFinite(d.getTime())?d:null};
+ const dateOf=e=>iso(e.testDate||e.sampleDate||e.date||e.measurementDate||e.created);
+ const number=v=>{if(typeof v==='object'&&v!==null)v=v.value??v.result;if(v==null||v==='')return null;const m=String(v).replace(',','.').match(/^[<>≤≥]?\s*(-?\d+(?:\.\d+)?)/);return m?Number(m[1]):null};
+ function measures(e){
+  const map=new Map();
+  function add(name,raw,unit='',reference=''){
+   const key=String(name||'').trim();if(!key)return;
+   const value=typeof raw==='object'&&raw!==null?(raw.value??raw.result):raw;
+   const n=number(value);if(n===null||!Number.isFinite(n))return;
+   const norm=key.toLocaleLowerCase('nl-BE').replace(/\s+/g,' ');
+   if(!map.has(norm))map.set(norm,{name:key,value:n,raw:String(value),unit,reference});
+  }
+  if(Array.isArray(e.measurements))e.measurements.forEach(m=>add(m.name||m.test||m.parameter,m.value??m.result,m.unit||'',m.reference||''));
+  if(e.values&&typeof e.values==='object'&&!Array.isArray(e.values))Object.entries(e.values).forEach(([k,v])=>add(k,v,v?.unit||'',v?.reference||''));
+  if(e.name||e.test)add(e.name||e.test,e.value??e.result,e.unit||'',e.reference||'');
+  return [...map.values()];
+ }
+ function addLibrary(){
+  const host=document.getElementById('ccvContent');if(!host)return;
+  const existing=host.querySelector('#dynamicLabLibrary56');if(existing)existing.remove();
+  if(currentChart){try{currentChart.destroy()}catch(_){ }currentChart=null;}
+  const h=window.DatabaseService?.cache?.healthData||{};
+  const records=(Array.isArray(h.bloodResults)?h.bloodResults:[]).map((entry,index)=>({entry,index,date:dateOf(entry),measurements:measures(entry)}));
+  records.sort((a,b)=>(b.date?.getTime()||0)-(a.date?.getTime()||0));
+  const section=document.createElement('section');section.className='card';section.id='dynamicLabLibrary56';section.style.cssText='padding:16px;margin:14px 0';
+  section.innerHTML='<h2>📚 Dynamische bloedonderzoekbibliotheek</h2><p>Toont bestaande bloedregistraties uit dezelfde database. Geen nieuwe meetwaarden of opslagacties.</p>';
+  const status=document.createElement('p');status.textContent=records.length+' bloedregistratie(s) gevonden; '+records.filter(r=>r.measurements.length).length+' met numerieke meetwaarden.';section.append(status);
+  const list=document.createElement('div');section.append(list);
+  if(!records.length){list.textContent='Er zijn geen opgeslagen bloedregistraties gevonden. De handmatige bespreking van 29/12/2026 blijft afzonderlijk beschikbaar.';host.append(section);return;}
+  for(const r of records){
+   const item=document.createElement('details');item.style.cssText='margin:8px 0;border:1px solid #dbe4ee;border-radius:8px;padding:10px';
+   const date=r.date?r.date.toLocaleDateString('nl-BE'):'Datum onbekend';
+   const title=r.entry.title||r.entry.sourceFileName||r.entry.name||'Bloedonderzoek';
+   const summary=document.createElement('summary');summary.style.cssText='cursor:pointer;font-weight:600';summary.textContent=`🩸 ${date} · ${title} (${r.measurements.length} waarden)`;item.append(summary);
+   const p=document.createElement('p');p.textContent='Bron: '+(r.entry.sourceFileName||r.entry.laboratory||'bestaande gezondheidsdatabase');item.append(p);
+   if(r.measurements.length){
+    const wrap=document.createElement('div');wrap.style.overflowX='auto';const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse';
+    table.innerHTML='<thead><tr><th>Onderzoek</th><th>Resultaat</th><th>Eenheid</th><th>Referentie</th></tr></thead><tbody>'+r.measurements.map(m=>'<tr>'+[m.name,m.raw,m.unit,m.reference].map(x=>'<td style="padding:7px;border-bottom:1px solid #ddd">'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody>';wrap.append(table);item.append(wrap);
+   }else item.append(document.createTextNode('Geen herkenbare numerieke meetwaarden in deze registratie.'));
+   list.append(item);
+  }
+  const panel=document.createElement('div');panel.style.cssText='margin-top:18px;padding:12px;border:1px solid #dbe4ee;border-radius:8px';panel.innerHTML='<h3>📈 Vergelijkingsgrafiek per onderzoeksdatum</h3><p>Kies één meetwaarde. Alleen dezelfde benoemde parameter wordt tussen verschillende datums vergeleken.</p>';
+  const select=document.createElement('select');select.style.cssText='padding:10px;max-width:100%;margin:8px 0';
+  const names=new Map();records.forEach(r=>r.measurements.forEach(m=>names.set(m.name.toLocaleLowerCase('nl-BE').replace(/\s+/g,' '),m.name)));
+  for(const [key,name] of [...names].sort((a,b)=>a[1].localeCompare(b[1],'nl-BE'))){const option=document.createElement('option');option.value=key;option.textContent=name;select.append(option)}
+  panel.append(select);const note=document.createElement('p');panel.append(note);
+  const box=document.createElement('div');box.style.cssText='height:260px;position:relative';const canvas=document.createElement('canvas');box.append(canvas);panel.append(box);section.append(panel);host.append(section);
+  function draw(){
+   if(currentChart){try{currentChart.destroy()}catch(_){ }currentChart=null;}
+   const key=select.value;
+   const points=records.filter(r=>r.date).flatMap(r=>r.measurements.filter(m=>m.name.toLocaleLowerCase('nl-BE').replace(/\s+/g,' ')===key).map(m=>({date:r.date,value:m.value,unit:m.unit}))).sort((a,b)=>a.date-b.date);
+   const units=[...new Set(points.map(x=>x.unit).filter(Boolean))];
+   if(units.length>1){note.textContent='Verschillende eenheden gevonden ('+units.join(', ')+'). Vergelijking geblokkeerd totdat eenheden gecontroleerd zijn.';box.style.display='none';return;}
+   note.textContent=points.length+' meetpunt(en)'+(units.length?' · eenheid: '+units[0]:' · eenheid niet geregistreerd')+'.'+(points.length<2?' Minstens twee gedateerde metingen nodig voor een verloop.':'');
+   box.style.display=points.length?'block':'none';if(!points.length||typeof Chart!=='function')return;
+   currentChart=new Chart(canvas,{type:'line',data:{labels:points.map(x=>x.date.toLocaleDateString('nl-BE')),datasets:[{label:names.get(key)+(units[0]?' ('+units[0]+')':''),data:points.map(x=>x.value),borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.12)',pointRadius:5,tension:.15}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true}}}});
+  }
+  select.addEventListener('change',draw);draw();
+ }
+ for(const fn of ['renderBloodTracker','renderAIAnalysis']){const previous=window[fn];if(typeof previous==='function')window[fn]=function(...args){const ret=previous.apply(this,args);addLibrary();return ret;};}
+})();
+
+</script>
 </body>
 </html>

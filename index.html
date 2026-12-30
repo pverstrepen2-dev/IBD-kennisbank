@@ -20666,59 +20666,7 @@ ${report.disclaimer}
 
 
 
-<script>
-/* V52 - gecontroleerd taxonomiebeheer, uitsluitend wijzigingen in geladen zoekindex. */
-window.AITaxonomyManagerV52 = (() => {
-  const state={proposals:[],rejected:new Set(),accepted:new Set()};
-  const norm=v=>String(v??'').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-  const text=(tag,content)=>{const el=document.createElement(tag);el.textContent=content;return el;};
-  const index=()=>typeof globalIndex!=='undefined'&&Array.isArray(globalIndex)?globalIndex:[];
-  const rules=[
-    {label:'Voeding',re:/\b(voeding|dieet|nutrition|voedingsmiddel|maaltijd)\b/i},
-    {label:'Medicatie',re:/\b(medicatie|geneesmiddel|infliximab|rem(s)?ima|therapie)\b/i},
-    {label:'IBD',re:/\b(crohn|colitis|ibd|darmontsteking)\b/i}
-  ];
-  function scan(){
-    const all=index();state.proposals=[];
-    all.forEach((item,i)=>{
-      if(!item||!['knowledge','capture'].includes(item.source))return;
-      const title=String(item.title||item.name||'Zonder titel');
-      const current=String(item.taxonomy?.mainCategory||item.mainCategory||'').trim();
-      const matches=rules.filter(r=>r.re.test(norm(title+' '+(item.description||'')+' '+(item.summary||''))));
-      const proposed=matches.length===1?matches[0].label:'';
-      let reason='';
-      if(!current)reason='Hoofdcategorie ontbreekt';
-      else if(matches.length>1)reason='Meerdere onderwerpen gevonden, handmatige controle nodig';
-      else if(proposed&&norm(current)!==norm(proposed))reason='Mogelijk afwijkende indeling (trefwoordcontrole)';
-      if(!reason)return;
-      state.proposals.push({item,i,title,current,proposed,reason,key:String(item.source)+'|'+String(item.id??i)});
-    });
-    render();
-  }
-  function rowButton(label,callback){const b=text('button',label);b.type='button';b.style.cssText='padding:7px 10px;margin:4px;border:1px solid #8bb9a5;border-radius:6px;background:#eef8f2;cursor:pointer';b.addEventListener('click',callback);return b;}
-  function render(){
-    const host=document.getElementById('knowledgeReviewOutput');if(!host)return;
-    host.replaceChildren();host.append(text('h4','🧠 AI Taxonomiebeheer (regelgebaseerde voorstellen)'));
-    host.append(text('p','Alleen geladen kennisitems en captaties worden onderzocht. Voorstellen zijn niet door een AI-model of expert gevalideerd. Er wordt niets automatisch in OneDrive opgeslagen.'));
-    const bar=document.createElement('div');bar.append(rowButton('🔍 Controle uitvoeren',scan),rowButton('💡 Voorstellen bekijken',()=>render()));host.append(bar);
-    const active=state.proposals.filter(p=>!state.rejected.has(p.key)&&!state.accepted.has(p.key));
-    host.append(text('p',`${state.proposals.length} aandachtspunten gevonden; ${active.length} nog te beoordelen; ${state.accepted.size} in sessie goedgekeurd; ${state.rejected.size} afgewezen.`));
-    if(!active.length){host.append(text('p','Geen openstaande voorstellen. Dit bewijst niet dat alle categorieën correct zijn.'));return;}
-    for(const p of active){
-      const row=document.createElement('section');row.style.cssText='padding:10px;margin:8px 0;border:1px solid #d5e5da;border-radius:8px';
-      row.append(text('strong',p.title),text('div','Bron: '+(p.item.source==='capture'?'Captatie':'Kennisitem')),text('div','Huidige hoofdcategorie: '+(p.current||'Ontbreekt')),text('div','Voorstel: '+(p.proposed||'Handmatig beoordelen')),text('div','Reden: '+p.reason));
-      if(p.proposed){row.append(rowButton('✅ Goedkeuren (alleen sessie)',()=>{
-        if(!confirm('Alleen de geladen zoekindex aanpassen? OneDrive wordt NIET opgeslagen.'))return;
-        p.item.taxonomy={...(p.item.taxonomy||{}),mainCategory:p.proposed};state.accepted.add(p.key);render();
-      }));}
-      row.append(rowButton('❌ Afwijzen',()=>{state.rejected.add(p.key);render();}));
-      host.append(row);
-    }
-  }
-  function open(){state.accepted.clear();state.rejected.clear();scan();}
-  return {open,scan};
-})();
-</script>
+
 </body>
 
 </html>
@@ -69144,6 +69092,59 @@ window.renderSymptomMonthReport63=render;
 const css=document.createElement('style');css.textContent=`.symptom63{border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:14px 0}.symptom63 table{border-collapse:collapse;width:100%;font-size:12px}.symptom63 th,.symptom63 td{border:1px solid #cbd5e1;padding:6px;text-align:left}.symptom63 details{margin:10px 0 20px}.symptom63 summary{cursor:pointer;color:#164c75;font-weight:bold}@media print{.symptom63 details{display:block}.symptom63 details>summary{display:none}.symptom63 tr{break-inside:avoid}}`;document.head.append(css);
 })();
 
+</script>
+<script>
+/* V52 - gecontroleerd taxonomiebeheer, uitsluitend wijzigingen in geladen zoekindex. */
+window.AITaxonomyManagerV52 = (() => {
+  const state={proposals:[],rejected:new Set(),accepted:new Set()};
+  const norm=v=>String(v??'').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const text=(tag,content)=>{const el=document.createElement(tag);el.textContent=content;return el;};
+  const index=()=>typeof globalIndex!=='undefined'&&Array.isArray(globalIndex)?globalIndex:[];
+  const rules=[
+    {label:'Voeding',re:/\b(voeding|dieet|nutrition|voedingsmiddel|maaltijd)\b/i},
+    {label:'Medicatie',re:/\b(medicatie|geneesmiddel|infliximab|rem(s)?ima|therapie)\b/i},
+    {label:'IBD',re:/\b(crohn|colitis|ibd|darmontsteking)\b/i}
+  ];
+  function scan(){
+    const all=index();state.proposals=[];
+    all.forEach((item,i)=>{
+      if(!item||!['knowledge','capture'].includes(item.source))return;
+      const title=String(item.title||item.name||'Zonder titel');
+      const current=String(item.taxonomy?.mainCategory||item.mainCategory||'').trim();
+      const matches=rules.filter(r=>r.re.test(norm(title+' '+(item.description||'')+' '+(item.summary||''))));
+      const proposed=matches.length===1?matches[0].label:'';
+      let reason='';
+      if(!current)reason='Hoofdcategorie ontbreekt';
+      else if(matches.length>1)reason='Meerdere onderwerpen gevonden, handmatige controle nodig';
+      else if(proposed&&norm(current)!==norm(proposed))reason='Mogelijk afwijkende indeling (trefwoordcontrole)';
+      if(!reason)return;
+      state.proposals.push({item,i,title,current,proposed,reason,key:String(item.source)+'|'+String(item.id??i)});
+    });
+    render();
+  }
+  function rowButton(label,callback){const b=text('button',label);b.type='button';b.style.cssText='padding:7px 10px;margin:4px;border:1px solid #8bb9a5;border-radius:6px;background:#eef8f2;cursor:pointer';b.addEventListener('click',callback);return b;}
+  function render(){
+    const host=document.getElementById('knowledgeReviewOutput');if(!host)return;
+    host.replaceChildren();host.append(text('h4','🧠 AI Taxonomiebeheer (regelgebaseerde voorstellen)'));
+    host.append(text('p','Alleen geladen kennisitems en captaties worden onderzocht. Voorstellen zijn niet door een AI-model of expert gevalideerd. Er wordt niets automatisch in OneDrive opgeslagen.'));
+    const bar=document.createElement('div');bar.append(rowButton('🔍 Controle uitvoeren',scan),rowButton('💡 Voorstellen bekijken',()=>render()));host.append(bar);
+    const active=state.proposals.filter(p=>!state.rejected.has(p.key)&&!state.accepted.has(p.key));
+    host.append(text('p',`${state.proposals.length} aandachtspunten gevonden; ${active.length} nog te beoordelen; ${state.accepted.size} in sessie goedgekeurd; ${state.rejected.size} afgewezen.`));
+    if(!active.length){host.append(text('p','Geen openstaande voorstellen. Dit bewijst niet dat alle categorieën correct zijn.'));return;}
+    for(const p of active){
+      const row=document.createElement('section');row.style.cssText='padding:10px;margin:8px 0;border:1px solid #d5e5da;border-radius:8px';
+      row.append(text('strong',p.title),text('div','Bron: '+(p.item.source==='capture'?'Captatie':'Kennisitem')),text('div','Huidige hoofdcategorie: '+(p.current||'Ontbreekt')),text('div','Voorstel: '+(p.proposed||'Handmatig beoordelen')),text('div','Reden: '+p.reason));
+      if(p.proposed){row.append(rowButton('✅ Goedkeuren (alleen sessie)',()=>{
+        if(!confirm('Alleen de geladen zoekindex aanpassen? OneDrive wordt NIET opgeslagen.'))return;
+        p.item.taxonomy={...(p.item.taxonomy||{}),mainCategory:p.proposed};state.accepted.add(p.key);render();
+      }));}
+      row.append(rowButton('❌ Afwijzen',()=>{state.rejected.add(p.key);render();}));
+      host.append(row);
+    }
+  }
+  function open(){state.accepted.clear();state.rejected.clear();scan();}
+  return {open,scan};
+})();
 </script>
 </body>
 </html>

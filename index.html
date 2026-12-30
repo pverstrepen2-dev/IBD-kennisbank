@@ -67951,7 +67951,12 @@ function toggleCustomMedication() {
    const number='[<>≤≥]?\\s*-?\\d+(?:[,.]\\d+)?';
    const re=new RegExp('^('+number+')\\s+([^\\s]+)\\s+('+number+')\\s*[-–]\\s*('+number+')\\s*$');
    const m=tail.match(re);
-   if(!m)return null;
+   if(!m){
+    const simple=tail.match(new RegExp('^('+number+')\\s+([^\\s]+)\\s+([<>≤≥]\\s*\\d+(?:[,.]\\d+)?)$'));
+    if(simple&&/[a-zA-Zµμ%/]/.test(simple[2]))return {value:simple[1].trim(),unit:simple[2],reference:simple[3]};
+    return null;
+   }
+
    if(!/[a-zA-Zµμ%/]/.test(m[2]))return null;
    const num=x=>Number(x.replace(/[<>≤≥\\s]/g,'').replace(',','.'));
    const a=num(m[3]),b=num(m[4]),v=num(m[1]);
@@ -68392,6 +68397,41 @@ todayBox.append(B('📋 Bestaand medicatieoverzicht',()=>window.renderTodayMedic
 window.renderConfirmedMedicationManager=render;
 const old=window.renderQuickHealthEntry;
 if(typeof old==='function')window.renderQuickHealthEntry=function(...args){const result=old.apply(this,args);const host=document.getElementById('ccvContent');if(host){const button=B('💊 Standaard medicatieschema beheren',render);host.insertBefore(button,host.firstChild);}return result;};
+})();
+
+</script>
+<script>
+(function(){
+const E=(t,s)=>{const x=document.createElement(t);if(s!==undefined)x.textContent=s;return x;};
+const B=(s,f)=>{const b=E('button',s);b.type='button';b.className='action-btn';b.style.margin='4px';b.addEventListener('click',f);return b;};
+const day=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+const h=()=>window.DatabaseService?.cache?.healthData;
+const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const confirmed=[['Tranxene 5mg','ochtend'],['Tranxene 5mg','voor slapen'],['Bisoprolol 10mg','ochtend'],['Sevikar 25mg','ochtend'],['Venlafaxine Retard 37,5 mg','avond'],['Pentasa 2 mg','ochtend'],['Pentasa 2 mg','avond'],['Suveren 10mg','ochtend'],['Remsima inj_120mg','avond']];
+let busy=false;
+function enhance(){const host=document.getElementById('ccvContent');if(!host||!h())return;
+const old=host.querySelector('#v50Daily');if(old)old.remove();const box=E('section');box.id='v50Daily';box.className='card';box.append(E('h3','💊 Vandaag: bevestigd standaardschema'));
+box.append(E('p','Alleen bestaande actieve schema’s kunnen worden afgevinkt. Ontbrekende schema’s eerst controleren en activeren via Medicatieschema beheren.'));
+const schedules=Array.isArray(h().medicationSchedules)?h().medicationSchedules:[],logs=Array.isArray(h().medicationLogs)?h().medicationLogs:[];
+for(const [name,period] of confirmed){if(name.startsWith('Remsima')&&new Date().getDay()!==3)continue;
+const row=E('div');row.style.cssText='padding:7px;border-bottom:1px solid #ddd';row.append(E('span',name+' · '+period+' '));
+const matches=schedules.filter(s=>s.active!==false&&norm(s.medication||s.name)===norm(name));
+const schedule=matches.find(s=>(s.times||[]).includes(period))||null;
+if(!schedule){row.append(E('span','⚠ Nog geen passend actief schema'));box.append(row);continue;}
+const existing=logs.filter(l=>String(l.scheduleId)===String(schedule.id)&&String(l.date||l.plannedDate).slice(0,10)===day()&&String(l.time||l.plannedTime)===period);
+if(existing.some(l=>l.status==='taken'))row.append(E('b','✅ Ingenomen'));
+else row.append(B('✓ Ingenomen',async()=>{if(busy)return;if(!confirm('Bevestig daadwerkelijk ingenomen/toegediend: '+name+' ('+period+')?'))return;busy=true;const previous=structuredClone(h().medicationLogs||[]);try{h().medicationLogs??=[];const found=h().medicationLogs.filter(l=>String(l.scheduleId)===String(schedule.id)&&String(l.date||l.plannedDate).slice(0,10)===day()&&String(l.time||l.plannedTime)===period);if(found.length>1||found.some(l=>l.status==='taken'))throw Error('Dubbele of reeds bevestigde registratie');if(found.length){found[0].status='taken';found[0].actualDate=day();}else h().medicationLogs.push({id:'v50_'+Date.now(),scheduleId:schedule.id,medication:schedule.medication,dose:schedule.dose,date:day(),time:period,status:'taken',actualDate:day(),created:new Date().toISOString()});await DatabaseService.save();}catch(e){h().medicationLogs=previous;alert('Opslaan niet bevestigd: '+(e.message||e));}finally{busy=false;window.renderQuickHealthEntry();}}));box.append(row);
+}
+box.append(B('⚙ Ontbrekende schema’s beheren',()=>window.renderConfirmedMedicationManager?.()));
+const anchor=[...host.querySelectorAll('h2')].find(x=>x.textContent.includes('Medicatie vandaag'))?.closest('.card');if(anchor)anchor.after(box);else host.prepend(box);
+const quick=E('section');quick.className='card';quick.id='v50Scores';quick.append(E('h3','⚡ Directe gezondheidsregistratie'));
+const specs=[['Buikpijn','abdominalPainEntries','level',10],['Stress','stressEntries','level',10],['Energie','energyEntries','level',10],['Stoelgang (Bristol)','stoolEntries','bristolType',7]];
+for(const [label,key,field,max] of specs){const group=E('div');group.style.cssText='padding:9px;border-bottom:1px solid #ddd';group.append(E('strong',label+' '));for(let v=field==='bristolType'?1:0;v<=max;v++){group.append(B(String(v),async()=>{if(!confirm(label+': '+v+' registreren?'))return;const hh=h();if(!hh)return;hh[key]??=[];const record={id:Date.now()+Math.random(),date:day(),[field]:v,quickEntry:true,created:new Date().toISOString()};hh[key].push(record);try{await DatabaseService.save();alert('Registratie opgeslagen. Controleer het uitgebreide overzicht.');}catch(e){hh[key]=hh[key].filter(x=>x!==record);alert('Opslag mislukt: '+e.message);}}));}quick.append(group);}
+const sleep=E('div');sleep.append(E('strong','Slaapduur (uren): '));const hours=E('input');hours.type='number';hours.min='0';hours.max='24';hours.step='0.5';hours.value='7';sleep.append(hours,B('Opslaan',async()=>{const n=Number(hours.value);if(!Number.isFinite(n)||n<=0||n>24)return alert('Ongeldige slaapduur');if(!confirm(n+' uur slaap registreren?'))return;const hh=h();hh.sleepEntries??=[];const rec={id:Date.now(),date:day(),hours:n,quickEntry:true};hh.sleepEntries.push(rec);try{await DatabaseService.save();alert('Slaap geregistreerd.');}catch(e){hh.sleepEntries=hh.sleepEntries.filter(x=>x!==rec);alert('Opslag mislukt: '+e.message);}}));quick.append(sleep);
+const shortcut=[...host.querySelectorAll('h3')].find(x=>x.textContent.includes('Snelle toegang tot andere registraties'))?.closest('.card');if(shortcut)shortcut.after(quick);else host.append(quick);
+}
+const prev=window.renderQuickHealthEntry;
+if(typeof prev==='function')window.renderQuickHealthEntry=function(...args){const ret=prev.apply(this,args);enhance();return ret;};
 })();
 
 </script>

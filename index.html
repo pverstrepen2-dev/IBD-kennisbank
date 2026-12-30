@@ -763,6 +763,8 @@ body{
     🌐 Websites
 </button>
 
+<button class="menu-button" onclick="renderHealthAnalysisCenter()">📊 Analyses &amp; Rapporten</button>
+
 <button
 class="menu-button" onclick="renderHealthDashboard()">
 ❤️ Gezondheid
@@ -68311,50 +68313,26 @@ async function renderCaptatieVereniging(name){
 })();
 </script>
 <script>
-/* Snelle invoer uitbreiding: voeg dit script NA alle bestaande applicatiescripts toe.
-   Geen schema's of medicatievoorschriften worden aangemaakt of gewijzigd. */
+// Versie 45: afzonderlijke toegang tot bestaande analyses + alleen-lezen medicatiebroncontrole.
 (function(){
-'use strict';
-const el=(tag,text)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;return x;};
-const btn=(text,fn)=>{const b=el('button',text);b.type='button';b.className='action-btn';b.style.margin='4px';b.addEventListener('click',fn);return b;};
-const localDate=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
-let busy=false;
-async function store(collection,record,feedback){
- if(busy)return;busy=true;feedback.textContent='Opslaan...';let array=null;
- try{
-  const db=await DatabaseService.load();if(!db?.healthData)throw Error('Gezondheidsdatabase niet beschikbaar');
-  array=db.healthData[collection];if(!Array.isArray(array))throw Error('Registratiebron '+collection+' ontbreekt');
-  array.unshift(record);
-  try{await DatabaseService.save(db);}catch(err){array.splice(array.indexOf(record),1);throw err;}
-  feedback.textContent='✓ Opgeslagen om '+new Date().toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'});
- }catch(e){feedback.textContent='Niet opgeslagen: '+(e?.message||e);}finally{busy=false;}
-}
-function addPanel(host,title){const card=el('section');card.className='card';card.append(el('h3',title));host.append(card);return card;}
-function scorePanel(host,title,collection,extra){const card=addPanel(host,title),scores=el('div'),info=el('p');card.append(scores,info);for(let score=0;score<=10;score++)scores.append(btn(String(score),()=>{const now=new Date(),record={id:Date.now()+Math.random(),date:localDate(),level:score,notes:'',created:now.toISOString(),quickEntry:true};if(extra)Object.assign(record,extra(now));store(collection,record,info);}));}
-function addDashboard(){const host=document.getElementById('ccvContent');if(!host)return;
- const heading=el('h2','⚡ Eén-tikregistratie');const intro=el('p','Kies een waarde om meteen op te slaan. De uitgebreide formulieren blijven beschikbaar.');
- host.append(heading,intro);
- const water=addPanel(host,'🥤 Water');const status=el('p');water.append(status);
- for(const ml of [100,150,200,250,330,500])water.append(btn('💧 '+ml+' ml',async()=>{
-  const fields={breakfast:'',lunch:'',dinner:'',snack:'',eveningSnack:'',water:ml};
-  let analysis=null;try{if(typeof NutritionEngine!=='undefined'&&typeof NutritionEngine.analyse==='function')analysis=NutritionEngine.analyse(fields);}catch(e){status.textContent='Voedingsanalyse niet beschikbaar: '+e.message;return;}
-  await store('meals',{id:Date.now()+Math.random(),date:localDate(),mealTimes:{},...fields,beverages:'Water '+ml+' ml',notes:'',analysis,quickEntry:true,quickType:'drink',volumeMl:ml,created:new Date().toISOString()},status);
- }));
- scorePanel(host,'🤕 Buikpijn /10','abdominalPainEntries',now=>({time:now.toTimeString().slice(0,5)}));
- scorePanel(host,'😟 Stress /10','stressEntries',()=>({cause:''}));
- scorePanel(host,'⚡ Energie /10','energyEntries');
- const sleep=addPanel(host,'😴 Slaapduur'),sleepStatus=el('p');sleep.append(sleepStatus);
- for(const hours of [4,5,6,7,8,9,10])sleep.append(btn(hours+' uur',()=>store('sleepEntries',{id:Date.now()+Math.random(),date:localDate(),hours,quality:null,notes:'',created:new Date().toISOString(),quickEntry:true},sleepStatus)));
- const stool=addPanel(host,'🚽 Stoelgang'),stoolStatus=el('p');stool.append(stoolStatus,el('p','Kies Bristol-type. Gebruik het uitgebreide formulier voor urgentie en bijkomende symptomen.'));
- for(let type=1;type<=7;type++)stool.append(btn('Type '+type,()=>store('stoolEntries',{id:Date.now()+Math.random(),date:localDate(),time:new Date().toTimeString().slice(0,5),eventType:'normal',count:1,bristol:type,blood:'',urgency:'',tenesmus:'',urgencyOutcome:'',accident:'',accidentAmount:'0',context:'',night:'',notes:'',created:new Date().toISOString(),quickEntry:true},stoolStatus)));
- const med=addPanel(host,'💊 Medicatie');med.append(el('p','Alleen bestaande geplande doses kunnen als ingenomen worden geregistreerd. Ontbrekende geneesmiddelen worden niet automatisch toegevoegd.'));
- med.append(btn('Medicatie vandaag openen',()=>{if(typeof renderTodayMedication==='function')renderTodayMedication();}));
-}
-const original=window.renderQuickHealthEntry;
-if(typeof original==='function')window.renderQuickHealthEntry=function(...args){const result=original.apply(this,args);addDashboard();return result;};
-else window.renderQuickHealthEntry=()=>{const host=document.getElementById('ccvContent');if(host){host.replaceChildren();addDashboard();}};
+const E=(t,s)=>{const x=document.createElement(t);if(s!=null)x.textContent=s;return x;};
+const B=(text,fn)=>{const b=E('button',text);b.type='button';b.className='action-btn';b.style.margin='6px';b.addEventListener('click',fn);return b;};
+window.renderHealthAnalysisCenter=function(){
+ const host=document.getElementById('ccvContent');if(!host)return;host.replaceChildren(E('h2','📊 Gezondheid: analyses en rapporten'),E('p','Extra toegang tot bestaande functies. De oorspronkelijke gezondheidsmodule, berekeningen en gegevens blijven ongewijzigd.'));
+ const choices=[['Gezondheidsdashboard','renderHealthDashboard'],['Medicatieoverzicht','renderMedicationDashboard'],['Medicatie-effecten','renderMedicationEffects'],['Medicatie-interacties','renderMedicationInteractions'],['Medicatie en IBD-impact','renderMedicationIBDImpact'],['Medicatiekennis','renderMedicationKnowledgeNavigator'],['Mentaal welzijnsrapport','renderMentalWellbeingReport'],['Consultatierapport','renderConsultationReport'],['Jaarrapport','renderYearReport'],['AI-gezondheidsanalyse','renderAIAnalysis'],['Patiëntenrapport','renderPatientReport']];
+ const card=E('section');card.className='card';host.append(card);
+ for(const [label,name] of choices){card.append(B(label,()=>{if(typeof window[name]==='function')window[name]();else alert('Deze functie is niet beschikbaar in de huidige versie: '+label);}));}
+ card.append(B('🔎 Controle medicatiebronnen',renderMedicationSourceAudit));
+};
+window.renderMedicationSourceAudit=function(){const host=document.getElementById('ccvContent');if(!host)return;host.replaceChildren(E('h2','🔎 Medicatie: bronnen en schema’s'),E('p','Alleen-lezen controle. Een medicatiecatalogus of interactiedatabase is geen bewijs van een actueel innameschema.'));
+ const health=DatabaseService?.cache?.healthData||{},med=Array.isArray(health.medication)?health.medication:[],schedules=Array.isArray(health.medicationSchedules)?health.medicationSchedules:[],logs=Array.isArray(health.medicationLogs)?health.medicationLogs:[];
+ const card=E('section');card.className='card';host.append(card);card.append(E('p','Medicatielijst: '+med.length+' | Schema’s: '+schedules.length+' | Actieve schema’s: '+schedules.filter(x=>x.active!==false).length+' | Logs: '+logs.length));
+ const names=[...new Set([...med.map(x=>x.name||x.medication),...logs.map(x=>x.medication),...schedules.map(x=>x.medication||x.name)].map(x=>String(x||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'nl'));
+ for(const name of names){const row=E('div');row.style.cssText='padding:9px;border-bottom:1px solid #ddd';const sch=schedules.filter(x=>String(x.medication||x.name||'').trim().toLowerCase()===name.toLowerCase());const active=sch.filter(x=>x.active!==false);const count=logs.filter(x=>String(x.medication||'').trim().toLowerCase()===name.toLowerCase()).length;row.append(E('strong',name),E('span',' | Actieve schema’s: '+active.length+' | Historische logs: '+count));card.append(row);}
+ card.append(E('p','Ontbrekende dagelijkse schema’s worden niet automatisch aangemaakt. Vergelijk met een actueel bevestigd medicatieoverzicht voordat je een innameschema toevoegt.'));
+ card.append(B('⬅ Analyses en rapporten',renderHealthAnalysisCenter));
+};
 })();
-
 </script>
 </body>
 </html>

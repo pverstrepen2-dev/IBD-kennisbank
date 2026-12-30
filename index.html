@@ -9015,9 +9015,7 @@ async function renderPDFViewer(
         <button
             class="action-btn"
             onclick="
-                renderAssociationCaptures(
-                    '${organisation}'
-                )
+                returnToDocumentSource()
             "
         >
             ⬅ Terug
@@ -56906,11 +56904,19 @@ new Date(
 
 }
 
+function returnToDocumentSource(){
+  const source=window.lastDocumentOrigin||'documents';
+  if(source==='knowledge'&&typeof renderKnowledgeMap==='function')return renderKnowledgeMap();
+  if(source==='recent'&&typeof renderRecentDocuments==='function')return renderRecentDocuments();
+  if(typeof renderKnowledgeOverview==='function')return renderKnowledgeOverview();
+  if(typeof renderDashboard==='function')return renderDashboard();
+}
+
 async function renderDocumentWorkbench(
     fileId
 )
 {
-    window.documentWorkbenchReturn = document.getElementById('knowledgeNetwork') ? 'knowledge' : document.querySelector('#ccvContent .page-title')?.textContent?.includes('Nieuwe documenten') ? 'recent' : (window.documentWorkbenchReturn || 'recent');
+    window.lastDocumentOrigin=document.getElementById('knowledgeNetwork')?'knowledge':document.getElementById('ccvContent')?.textContent?.includes('Nieuwe documenten')?'recent':'documents';
     const item =
         globalIndex.find(
             x =>
@@ -57019,7 +57025,7 @@ console.log(
 <button
 class="action-btn"
 onclick="
-returnFromDocumentWorkbench()
+renderRecentDocuments()
 ">
 ⬅ Terug
 </button>
@@ -57092,23 +57098,11 @@ if(isPdf)
         !item["@microsoft.graph.downloadUrl"]
     )
     {
-        const viewer = document.getElementById("pdfViewer");
-        if(viewer){
-            viewer.replaceChildren();
-            const message = document.createElement("p");
-            message.textContent = "Deze PDF kan niet rechtstreeks geladen worden: er is geen geldige downloadlink beschikbaar.";
-            viewer.append(message);
-            const source = extractHref(item.webUrl);
-            if(source){
-                const link = document.createElement("a");
-                link.textContent = "Open origineel in OneDrive";
-                link.href = source;
-                link.target = "_blank";
-                link.rel = "noopener noreferrer";
-                link.className = "action-btn";
-                viewer.append(link);
-            }
-        }
+        window.open(
+            extractHref(item.webUrl),
+            "_blank"
+        );
+
         return;
     }
 
@@ -68215,19 +68209,6 @@ async function renderCaptatieVereniging(name){
   const details=document.getElementById('knowledgeDetails');if(details){details.style.minWidth='260px';details.style.maxHeight='650px';details.setAttribute('aria-label','Details van geselecteerd kennisitem');}
  };
 })();
-</script>
-
-<script>
-// Documentnavigatie vanuit Knowledge Hub of Nieuwe documenten.
-async function returnFromDocumentWorkbench(){
-  if(window.documentWorkbenchReturn==='knowledge' && typeof renderKnowledgeMap==='function'){
-    await renderKnowledgeMap();
-  }else if(typeof renderRecentDocuments==='function'){
-    renderRecentDocuments();
-  }else if(typeof renderDashboard==='function'){
-    renderDashboard();
-  }
-}
 </script>
 </body>
 </html>

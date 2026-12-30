@@ -29619,7 +29619,7 @@ function renderMedicationEffects() {
 
         ${
             effectCards ||
-            "<p>Geen behandelvergelijkingen beschikbaar.</p>"
+            "<p>Geen behandelvergelijkingen beschikbaar. Controleer of medicatielogs en gedateerde symptoomregistraties elkaar voldoende overlappen. Geen gegevens betekent niet dat een behandeling geen effect heeft.</p>"
         }
 
         <div class="card">
@@ -30482,7 +30482,7 @@ function renderMedicationIBDImpact() {
         ${
             cards ||
             `<div class="card">
-                Geen behandelvergelijkingen beschikbaar.
+                Geen behandelvergelijkingen beschikbaar. Controleer of medicatielogs en gedateerde symptoomregistraties elkaar voldoende overlappen.
             </div>`
         }
 
@@ -68570,6 +68570,55 @@ if(typeof prev==='function')window.renderQuickHealthEntry=function(...args){cons
  const old=window.renderAIAnalysis;if(typeof old==='function')window.renderAIAnalysis=function(...args){const result=old.apply(this,args);setup();return result;};
 })();
 
+</script>
+
+<script>
+/* Consultatieverslag: zelfstandige afdruk- en HTML-exportfuncties.
+   Alleen lezen: verandert niets in DatabaseService of OneDrive. */
+(function () {
+  'use strict';
+  function getConsultationDocument() {
+    const area = document.getElementById('ccvContent');
+    if (!area || !area.querySelector('.page-title') ||
+        !area.querySelector('.page-title').textContent.includes('Consultatieverslag')) {
+      throw new Error('Open eerst het consultatieverslag.');
+    }
+    const copy = area.cloneNode(true);
+    copy.querySelectorAll('button, input, select, textarea, script, iframe, .action-btn').forEach(el => el.remove());
+    const date = new Date().toLocaleString('nl-BE');
+    const style = `body{font:14px/1.55 Arial,sans-serif;color:#172334;max-width:900px;margin:28px auto;padding:0 20px}
+      h1,.page-title{font-size:25px;font-weight:700;color:#173c69}h3{color:#173c69}
+      .card{border:1px solid #d6e0eb;border-radius:8px;padding:14px;margin:14px 0;break-inside:avoid}
+      table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left}
+      img,table{max-width:100%} @media print{body{margin:0;max-width:none;padding:0}.card{break-inside:avoid}}`;
+    const stamp = '<p style="color:#566579;font-size:12px">Gegenereerd: ' + date +
+      ' | Patiëntregistraties, geen gevalideerd medisch verslag. Controleer gegevens met uw arts.</p>';
+    return '<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>IBD consultatieverslag</title><style>' +
+      style + '</style></head><body>' + stamp + copy.innerHTML + '</body></html>';
+  }
+  window.printConsultationReport = function () {
+    try {
+      const html = getConsultationDocument();
+      const popup = window.open('', '_blank');
+      if (!popup) { alert('Pop-up geblokkeerd. Sta pop-ups toe om het verslag af te drukken.'); return; }
+      popup.document.open(); popup.document.write(html); popup.document.close();
+      popup.focus();
+      setTimeout(() => { if (!popup.closed) { try { popup.focus(); popup.print(); } catch(e) { console.warn(e); } } }, 600);
+    } catch(e) { console.error('Afdruk consultatieverslag:', e); alert(e.message); }
+  };
+  window.exportConsultationReportHTML = function () {
+    try {
+      const html = getConsultationDocument();
+      const blob = new Blob([html], {type:'text/html;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'IBD-consultatieverslag-' + new Date().toISOString().slice(0,10) + '.html';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch(e) { console.error('HTML-export consultatieverslag:', e); alert(e.message); }
+  };
+})();
 </script>
 </body>
 </html>

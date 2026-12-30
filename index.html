@@ -68620,5 +68620,78 @@ if(typeof prev==='function')window.renderQuickHealthEntry=function(...args){cons
   };
 })();
 </script>
+<script>
+/* Versie 47: uitsluitend leesfuncties en visuele bediening. */
+(function(){
+'use strict';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const arr=(h,k)=>Array.isArray(h[k])?h[k]:[];
+const norm=v=>String(v??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const day=v=>{const s=String(v??'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return '';const d=new Date(s+'T12:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s?s:'';};
+const hdata=()=>window.DatabaseService?.cache?.healthData||{};
+const names=s=>String(s?.medication||s?.name||s?.medicationName||'').trim();
+const cfg=[['Buikpijn','abdominalPainEntries'],['Energie','energyEntries'],['Stress','stressEntries'],['Slaap','sleepEntries'],['Stoelgang','stoolEntries']];
+function audit(){
+ const h=hdata(),sch=arr(h,'medicationSchedules'),logs=arr(h,'medicationLogs');
+ const invalid=logs.filter(x=>!day(x.actualDate||x.date)).length;
+ const unknown=logs.filter(x=>!norm(x.medication)).length;
+ const schNames=[...new Set(sch.map(names).filter(Boolean))];
+ const logNames=[...new Set(logs.map(x=>String(x.medication||'').trim()).filter(Boolean))];
+ const mismatch=logNames.filter(n=>!schNames.some(m=>norm(n)===norm(m)));
+ const missingStarts=sch.filter(x=>!day(x.startDate));
+ const metrics=cfg.map(([label,key])=>({label,key,count:arr(h,key).length,dated:arr(h,key).filter(x=>day(x.date)).length}));
+ let effects=[];try{effects=(typeof HealthAIEngine !== 'undefined' ? HealthAIEngine.analyzeMedicationEffects() : []);}catch(e){console.warn('Medicatie-effecten:',e);}
+ const comparable=effects.reduce((n,x)=>n+(x.comparisons||[]).filter(y=>y.sufficient===true).length,0);
+ return {sch,logs,invalid,unknown,schNames,logNames,mismatch,missingStarts,metrics,effects,comparable};
+}
+function diagnosticsHtml(a){return `<section class="card"><h3>🔎 Controle medicatiegegevens (alleen lezen)</h3>
+<p>Schema's: <b>${a.sch.length}</b> · Medicatielogs: <b>${a.logs.length}</b> · Ongeldige logdatums: <b>${a.invalid}</b> · Logs zonder naam: <b>${a.unknown}</b></p>
+<p>Schema's zonder geldige startdatum: <b>${a.missingStarts.length}</b>. De bestaande vergelijking kijkt naar registraties vóór en na een startdatum. Bij langdurige behandeling of ontbrekende voormetingen kan daardoor geen vergelijking ontstaan.</p>
+<p>Medicatiebenamingen in logs die niet exact overeenkomen met een schema (na normalisatie): <b>${a.mismatch.length}</b>${a.mismatch.length?': '+esc(a.mismatch.join(', ')):''}.</p>
+<p>Geregistreerde meetreeksen: ${a.metrics.map(m=>esc(m.label)+': '+m.dated+'/'+m.count+' met geldige datum').join(' · ')}.</p>
+<p>Gevonden vergelijkingen met voldoende meetpunten: <b>${a.comparable}</b>. Geen vergelijking is geen bewijs van geen effect.</p></section>`;}
+function addDiagnostics(){const host=document.getElementById('ccvContent');if(!host||host.querySelector('#medicationAudit47'))return;const wrap=document.createElement('div');wrap.id='medicationAudit47';wrap.innerHTML=diagnosticsHtml(audit());host.append(wrap);}
+for(const key of ['renderMedicationEffects','renderMedicationIBDImpact']){const old=window[key];if(typeof old==='function')window[key]=function(...args){const result=old.apply(this,args);addDiagnostics();return result;};}
+// Drankkeuze: zichtbaar voor muis, toetsenbord en schermlezer.
+const style=document.createElement('style');style.textContent=`#ccvContent button[data-drink-choice47]{border:2px solid transparent!important;transition:background-color .15s,border-color .15s}
+#ccvContent button[data-drink-choice47][aria-pressed="true"]{background:#146c43!important;color:white!important;border-color:#08482a!important;box-shadow:0 0 0 3px #b8e8cf!important;font-weight:800!important}
+#ccvContent button[data-drink-choice47]:focus-visible{outline:3px solid #e5a800!important;outline-offset:2px}`;document.head.append(style);
+const quick=window.renderQuickHealthEntry;if(typeof quick==='function')window.renderQuickHealthEntry=function(...args){const r=quick.apply(this,args);const host=document.getElementById('ccvContent');const h=[...host.querySelectorAll('h3')].find(x=>x.textContent.includes('Drank toevoegen'));if(h){const section=h.closest('section');const buttons=[...section.querySelectorAll('button')].filter(b=>['Water','Thee','Koffie','Frisdrank','Sap','Andere drank'].includes(b.textContent.trim()));buttons.forEach(b=>b.setAttribute('data-drink-choice47',''));}return r;};
+function report(){
+ const host=document.getElementById('ccvContent');if(!host)return;
+ const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+ const start=new Date(now);start.setDate(start.getDate()-89);const from=[start.getFullYear(),String(start.getMonth()+1).padStart(2,'0'),String(start.getDate()).padStart(2,'0')].join('-');
+ host.innerHTML=`<h2>🏥 IBD Artsenrapport 2.0</h2><p>Consultatieoverzicht met optionele registratiebijlagen. Beschrijvend, geen medische diagnose.</p>
+ <div class="card"><label>Van <input id="arFrom47" type="date" value="${from}"></label> <label>Tot en met <input id="arTo47" type="date" value="${today}"></label><br>
+ <label><input id="arAppendix47" type="checkbox"> Gedetailleerde bijlagen toevoegen</label><br>
+ <button class="action-btn" id="arRefresh47" type="button">🔄 Rapport vernieuwen</button> <button class="action-btn" id="arPrint47" type="button">🖨 Afdrukken</button> <button class="action-btn" id="arPdf47" type="button">📕 PDF via afdrukvenster</button> <button class="action-btn" id="arHtml47" type="button">📄 HTML exporteren</button>
+ <button class="action-btn" id="arBack47" type="button">⬅ Terug</button></div><p id="arStatus47" role="status"></p><div id="arOutput47"></div>`;
+ const $=id=>document.getElementById(id);
+ function make(){const a=$('arFrom47').value,b=$('arTo47').value;if(!day(a)||!day(b)||a>b){$('arStatus47').textContent='Kies een geldige periode: begindatum mag niet na einddatum liggen.';return false;}
+ const h=hdata(),auditData=audit(),filter=x=>{const d=day(x.actualDate||x.date);return d&&d>=a&&d<=b;};
+ const logs=auditData.logs.filter(filter),active=auditData.sch.filter(x=>x.active!==false);
+ const m=cfg.map(([label,key])=>({label,key,items:arr(h,key).filter(filter)}));
+ const med=active.map(s=>`<li>${esc(names(s)||'Naam ontbreekt')}${s.dose!=null?' · '+esc(typeof s.dose==='object'?JSON.stringify(s.dose):s.dose):''}</li>`).join('');
+ const medLogNames=[...new Set(logs.map(x=>String(x.medication||'').trim()).filter(Boolean))];
+ const parts=[`<h2>IBD Artsenrapport 2.0</h2><p>Periode: ${esc(a)} t/m ${esc(b)} · Opgesteld: ${new Date().toLocaleString('nl-BE')}</p>`,
+ `<section><h3>1. Medicatie en behandeling</h3><p>Actieve schema's: ${active.length}. Geregistreerde medicatiemomenten in periode: ${logs.length}.</p><ul>${med||'<li>Geen actieve schema’s beschikbaar.</li>'}</ul><p>Medicatienamen in logs: ${esc(medLogNames.join(', ')||'Geen')}.</p></section>`,
+ `<section><h3>2. Symptomen en dagelijkse registraties</h3><ul>${m.map(x=>`<li>${esc(x.label)}: ${x.items.length} registraties</li>`).join('')}</ul><p>Registratieaantallen zeggen niets over de ernst of ontstekingsactiviteit.</p></section>`,
+ `<section><h3>3. Medicatie-effecten en IBD-impact</h3><p>${auditData.comparable} vergelijkingen met voldoende meetpunten volgens de bestaande analysemethode. De startdatum en beschikbaarheid van voormetingen beperken deze vergelijking.</p><p>Een verandering van symptomen is geen bewezen effect van een geneesmiddel.</p></section>`,
+ `<section><h3>4. Objectieve medische evaluatie</h3><p>CRP, fecale calprotectine, endoscopie en beeldvorming: raadpleeg de afzonderlijke onderzoeks- en bloedrapporten. Deze versie neemt geen onzekere waarden over.</p></section>`,
+ `<section><h3>5. Bespreekpunten met de arts</h3><ul><li>Zijn de klachten en meetwaarden voldoende gecontroleerd?</li><li>Moet de behandeling of opvolging aangepast worden?</li><li>Welke bijkomende onderzoeken zijn nodig?</li></ul></section>`];
+ if($('arAppendix47').checked){parts.push(`<section><h3>Bijlage A. Datakwaliteit en medicatiecontrole</h3>${diagnosticsHtml(auditData)}</section>`);parts.push(`<section><h3>Bijlage B. Registraties per periode</h3>${m.map(x=>`<h4>${esc(x.label)}</h4><ul>${x.items.slice(0,80).map(y=>`<li>${esc(day(y.date))}: ${esc(y.level??y.hours??y.count??y.value??'waarde niet eenduidig')}</li>`).join('')||'<li>Geen registraties</li>'}</ul>`).join('')}<p>Maximaal 80 registraties per categorie in deze bijlage.</p></section>`);}
+ $('arOutput47').innerHTML=parts.join('');$('arStatus47').textContent='Rapport bijgewerkt. Gegevens uitsluitend gelezen.';return true;
+ }
+ function html(){if(!make())return null;const body=$('arOutput47').innerHTML;return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>IBD Artsenrapport 2.0</title><style>body{font:14px/1.55 Arial,sans-serif;max-width:850px;margin:25px auto;padding:0 18px;color:#192d40}section{border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:12px 0;break-inside:avoid}h2,h3{color:#164c75}@media print{body{max-width:none;margin:0}}</style></head><body>${body}<p>Door patiënt ingevoerde gegevens; medische interpretatie vereist.</p></body></html>`;}
+ function print(){const text=html();if(!text)return;const w=window.open('','_blank');if(!w){$('arStatus47').textContent='Sta pop-ups toe om af te drukken.';return;}w.document.open();w.document.write(text);w.document.close();setTimeout(()=>{if(!w.closed)w.print();},500);}
+ $('arRefresh47').addEventListener('click',make);$('arPrint47').addEventListener('click',print);$('arPdf47').addEventListener('click',()=>{print();$('arStatus47').textContent='Kies in het afdrukvenster “Opslaan als PDF”.';});
+ $('arHtml47').addEventListener('click',()=>{const text=html();if(!text)return;const u=URL.createObjectURL(new Blob([text],{type:'text/html;charset=utf-8'}));const link=document.createElement('a');link.href=u;link.download='IBD-Artsenrapport-2.0.html';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);});
+ $('arBack47').addEventListener('click',()=>{if(typeof window.renderMedicalSummary==='function')window.renderMedicalSummary();});make();
+}
+window.renderIBDArtsenrapportV2=report;
+for(const key of ['renderMedicalSummary','renderConsultationReport']){const old=window[key];if(typeof old!=='function')continue;window[key]=function(...args){const r=old.apply(this,args);const host=document.getElementById('ccvContent');if(host&&!host.querySelector('#openArtsenrapport47')){const btn=document.createElement('button');btn.id='openArtsenrapport47';btn.type='button';btn.className='action-btn';btn.textContent='🏥 IBD Artsenrapport 2.0';btn.addEventListener('click',report);host.prepend(btn);}return r;};}
+})();
+
+</script>
 </body>
 </html>

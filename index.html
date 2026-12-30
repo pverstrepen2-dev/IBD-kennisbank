@@ -20900,149 +20900,44 @@ ${report.disclaimer}
     );
 }
 
-function drawJointPainChart()
-{
-    const canvas =
-        document.getElementById(
-            "jointPainChart"
-        );
-
-    if(!canvas){
-        return;
+function drawJointPainChart() {
+    const canvas = document.getElementById("jointPainChart");
+    if (!canvas || typeof Chart !== "function") return;
+    const health = DatabaseService.cache?.healthData || {};
+    function dailyMap(entries) {
+        const groups = new Map();
+        for (const entry of Array.isArray(entries) ? entries : []) {
+            const date = String(entry.date || "").slice(0,10);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+            const raw = entry.level ?? entry.painLevel ?? entry.value;
+            if (raw === null || raw === undefined || raw === "") continue;
+            const value = Number(raw);
+            if (!Number.isFinite(value) || value < 0 || value > 10) continue;
+            if (!groups.has(date)) groups.set(date, []);
+            groups.get(date).push(value);
+        }
+        return new Map([...groups].map(([date, values]) => [date,
+            Math.round(values.reduce((a,b) => a+b,0) / values.length * 10)/10]));
     }
-    const entries =
-        (
-            DatabaseService.cache
-            ?.healthData
-            ?.jointPainEntries
-            || []
-        )
-        .slice()
-        .sort(
-            (a,b)=>
-                new Date(a.date)
-                -
-                new Date(b.date)
-        );
-
-    if(!entries.length){
-        return;
+    const joints = dailyMap(health.jointPainEntries);
+    const abdomen = dailyMap(health.abdominalPainEntries);
+    const dates = [...new Set([...joints.keys(),...abdomen.keys()])].sort();
+    if (typeof HealthCharts === "undefined" || !HealthCharts) HealthCharts = {};
+    if (HealthCharts.jointPainChart) {
+        HealthCharts.jointPainChart.destroy();
+        HealthCharts.jointPainChart = null;
     }
-
-    const labels =
-        entries.map(
-            item =>
-                new Date(item.date)
-                .toLocaleDateString(
-                    "nl-BE"
-                )
-        );
-
-    const values =
-        entries.map(
-            item =>
-                item.level || 0
-        );
-
-    HealthCharts =
-        HealthCharts || {};
-
-    if(
-        HealthCharts.jointPainChart
-    ){
-        HealthCharts
-        .jointPainChart
-        .destroy();
-    }
-
-    HealthCharts.jointPainChart =
-        new Chart(
-    canvas,
-    {
-        options : {
-            responsive : true,
-            maintainAspectRatio : false
-        },
-                type : "line",
-
-                data : {
-
-                    labels,
-
-                   datasets : [
-
-    {
-
-        label :
-            "Gewrichtspijn",
-
-        data :
-            values,
-
-        borderColor :
-            "#f59e0b",
-
-        backgroundColor :
-            "#f59e0b33",
-
-        borderWidth : 3,
-
-        tension : 0.3
-
-    },
-
-    {
-
-        label :
-            "Buikpijn",
-
-        data :
-            (
-                DatabaseService.cache
-                ?.healthData
-                ?.abdominalPainEntries
-                || []
-            ).map(
-                x => x.level || 0
-            ),
-
-        borderColor :
-            "#dc2626",
-
-        backgroundColor :
-            "#dc262633",
-
-        borderWidth : 3,
-
-        tension : 0.3
-
-    }
-                    ]
-
-                },
-
-                options : {
-
-                    responsive : true,
-
-                    maintainAspectRatio : false,
-
-                    scales : {
-
-                        y : {
-
-                            min : 0,
-
-                            max : 10
-
-                        }
-
-                    }
-
-                }
-
-            }
-        );
+    if (!dates.length) return;
+    const labels = dates.map(d => d.slice(8,10)+"/"+d.slice(5,7)+"/"+d.slice(0,4));
+    HealthCharts.jointPainChart = new Chart(canvas, {
+        type: "line",
+        data: { labels, datasets: [
+            {label:"Gewrichtspijn",data:dates.map(d=>joints.get(d)??null),borderColor:"#f59e0b",backgroundColor:"#f59e0b33",borderWidth:3,tension:0.3,spanGaps:false},
+            {label:"Buikpijn",data:dates.map(d=>abdomen.get(d)??null),borderColor:"#dc2626",backgroundColor:"#dc262633",borderWidth:3,tension:0.3,spanGaps:false}
+        ]},
+        options: {responsive:true,maintainAspectRatio:false,scales:{y:{min:0,max:10}},plugins:{tooltip:{mode:"index",intersect:false}}}
+    });
+    console.log("Pijngrafiek: datums correct gekoppeld", {datums:dates.length,gewrichtspijn:joints.size,buikpijn:abdomen.size});
 }
 
 function drawEnergyTrendChart(){

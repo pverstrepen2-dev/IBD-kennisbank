@@ -16469,11 +16469,7 @@ renderHealthDashboard()
 <input
 type="date"
 id="stoolDate"
-value="${
-    new Date()
-    .toISOString()
-    .split("T")[0]
-}"
+value=""
 style="
 width:100%;
 padding:10px;
@@ -20668,70 +20664,6 @@ ${report.disclaimer}
 
 
 
-<script>
-// Versie 51: uitsluitend lezen uit bestaande gezondheidsdata; geen opslag of migratie.
-(function(){
- const previous=window.renderAIAnalysis;
- if(typeof previous!=='function')return;
- window.renderAIAnalysis=function(...args){
-  const result=previous.apply(this,args);
-  const report=document.getElementById('reportOutput');
-  if(!report)return result;
-  const card=report.closest('.card');if(!card)return result;
-  const panel=document.createElement('section');panel.className='card';
-  panel.innerHTML='<h3>📈 Aanvullende gezondheidsgrafieken</h3><p>Alleen geregistreerde waarden. Lege grafieken betekenen niet dat er geen gegevens in andere bronnen bestaan.</p><div id="v51Graphs"></div><h3>🧪 Calprotectine: broncontrole</h3><div id="v51Cal"></div><h3>💊 Medicatie: schema’s en registraties</h3><div id="v51Meds"></div>';
-  card.appendChild(panel);
-  const parseDate=e=>{let raw=e?.date??e?.actualDate??e?.testDate??e?.sampleDate??e?.sampleDateTime??e?.measurementDate??e?.createdAt??e?.created??e?.timestamp; if(typeof raw==='number'&&raw<1e11)raw*=1000;const d=new Date(raw);return Number.isFinite(d.getTime())?d:null;};
-  const num=v=>{if(v==null||v==='')return NaN;const m=String(v).replace(',','.').match(/-?\d+(?:\.\d+)?/);return m?Number(m[0]):NaN;};
-  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  let charts=[];
-  function refresh(){
-   charts.forEach(c=>{try{c.destroy()}catch(_){}});charts=[];
-   const h=DatabaseService.cache?.healthData||{};
-   const period=card.querySelector('#reportPeriod')?.value||'30';
-   const min=new Date();min.setHours(0,0,0,0);if(period!=='all')min.setDate(min.getDate()-Number(period)+1);
-   const inside=e=>{const d=parseDate(e);return d&&d<=new Date()&&(period==='all'||d>=min)};
-   const list=k=>Array.isArray(h[k])?h[k]:[];
-   const specs=[['stressEntries','level','Stress /10'],['jointPainEntries','level','Gewrichtspijn /10'],['stoolEntries','bristolType','Stoelgang (Bristol)'],['weightEntries','weight','Gewicht']];
-   const graphHost=panel.querySelector('#v51Graphs');graphHost.replaceChildren();
-   function plot(label,records,field){
-    const points=records.filter(inside).map(x=>({date:parseDate(x),value:num(typeof field==='function'?field(x):x[field])})).filter(x=>Number.isFinite(x.value)).sort((a,b)=>a.date-b.date).slice(-100);
-    const block=document.createElement('div');block.style.cssText='margin:12px 0;padding:10px;border:1px solid #e5e7eb;border-radius:8px';
-    const title=document.createElement('strong');title.textContent=label+' ('+points.length+' meetpunten)';block.append(title);
-    if(!points.length){block.append(document.createTextNode(' — geen gedateerde meetpunten in deze periode.'));graphHost.append(block);return;}
-    const wrap=document.createElement('div');wrap.style.cssText='height:210px;position:relative';const canvas=document.createElement('canvas');wrap.append(canvas);block.append(wrap);graphHost.append(block);
-    if(typeof Chart!=='function'){block.append(document.createTextNode(' Grafiekbibliotheek niet beschikbaar.'));return;}
-    charts.push(new Chart(canvas,{type:'line',data:{labels:points.map(x=>x.date.toLocaleDateString('nl-BE')),datasets:[{label,data:points.map(x=>x.value),borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.12)',tension:.2,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true}}}}));
-   }
-   specs.forEach(([key,field,label])=>plot(label,list(key),field));
-   const cpSources=[['calprotectineResults',list('calprotectineResults')],['calprotectinResults',list('calprotectinResults')]];
-   const blood=list('bloodResults');
-   const cpBlood=[];
-   for(const b of blood){const values=b.values;if(values&&typeof values==='object')for(const [name,v] of Object.entries(values)){if(/calprotect/i.test(name))cpBlood.push({...b,value:typeof v==='object'?(v.value??v.result):v});}if(/calprotect/i.test(String(b.name||b.test||b.marker||'')))cpBlood.push(b);}
-   cpSources.push(['bloodResults (calprotectine)',cpBlood]);
-   const cpAll=cpSources.flatMap(([source,items])=>items.map(x=>({...x,_source:source})));
-   const cpPeriod=cpAll.filter(inside);
-   const cpValue=x=>x.value??x.result??x.calprotectine??x.calprotectin??x.level;
-   plot('Calprotectine (geregistreerde waarden)',cpPeriod,cpValue);
-   const cpInfo=panel.querySelector('#v51Cal');
-   cpInfo.textContent=cpSources.map(([name,items])=>name+': '+items.length+' totaal, '+items.filter(inside).length+' in periode').join(' | ')+'. Zonder geldige datum of numerieke waarde wordt een meting niet getekend.';
-   const schedules=list('medicationSchedules');const logs=list('medicationLogs');
-   const active=schedules.filter(x=>x.active!==false&&x.status!=='stopped');
-   const recent=logs.filter(inside);
-   const confirmed=recent.filter(x=>['taken','ingenomen','completed','done'].includes(String(x.status||'').toLowerCase()));
-   const med=panel.querySelector('#v51Meds');med.replaceChildren();
-   const summary=document.createElement('p');summary.textContent='Actieve schema’s: '+active.length+' | Registraties in periode: '+recent.length+' | Expliciet als ingenomen gemarkeerd: '+confirmed.length+'. Dit is geen therapietrouwpercentage.';med.append(summary);
-   const ul=document.createElement('ul');active.forEach(x=>{const li=document.createElement('li');li.textContent=[x.medication||x.name||'Naam onbekend',x.dose||x.dosage||'',x.time||x.times||'',x.frequency||''].map(v=>typeof v==='object'?JSON.stringify(v):String(v)).filter(Boolean).join(' · ');ul.append(li)});med.append(ul);
-   if(!active.length)med.append(document.createTextNode('Geen actieve schema’s gevonden. Historische logs of een catalogus zijn geen actief innameschema.'));
-   const grouped=new Map();for(const x of recent){const name=String(x.medication||x.name||'Onbekend');grouped.set(name,(grouped.get(name)||0)+1)}
-   const p=document.createElement('p');p.textContent='Logs per geneesmiddel: '+([...grouped].map(([k,v])=>k+' ('+v+')').join(', ')||'geen');med.append(p);
-  }
-  card.querySelector('#reportPeriod')?.addEventListener('change',()=>setTimeout(refresh,0));
-  card.querySelector('#reportRefresh')?.addEventListener('click',()=>setTimeout(refresh,0));
-  refresh();return result;
- };
-})();
-</script>
 </body>
 
 </html>
@@ -21247,11 +21179,7 @@ renderHealthDashboard()
 <input
 type="date"
 id="sleepDate"
-value="${
-    new Date()
-    .toISOString()
-    .split("T")[0]
-}"
+value=""
 style="
 width:100%;
 padding:10px;
@@ -21619,11 +21547,7 @@ renderHealthDashboard()
 <input
 type="date"
 id="energyDate"
-value="${
-    new Date()
-    .toISOString()
-    .split("T")[0]
-}"
+value=""
 style="
 width:100%;
 padding:10px;
@@ -21801,11 +21725,7 @@ renderHealthDashboard()
 <input
 type="date"
 id="painDate"
-value="${
-    new Date()
-    .toISOString()
-    .split("T")[0]
-}"
+value=""
 style="
 width:100%;
 padding:10px;
@@ -21934,11 +21854,7 @@ renderHealthDashboard()
 <input
 type="date"
 id="jointPainDate"
-value="${
-new Date()
-.toISOString()
-.split("T")[0]
-}"
+value=""
 style="
 width:100%;
 padding:10px;
@@ -22588,11 +22504,7 @@ renderHealthDashboard()
 <input
 type="date"
 id="mentalHealthDate"
-value="${
-    new Date()
-    .toISOString()
-    .split('T')[0]
-}"
+value=""
 style="
 width:100%;
 padding:10px;
@@ -22998,11 +22910,7 @@ renderHealthDashboard()
 <input
 type="date"
 id="stressDate"
-value="${
-    new Date()
-    .toISOString()
-    .split("T")[0]
-}"
+value=""
 style="
 width:100%;
 padding:10px;
@@ -24551,11 +24459,7 @@ margin-bottom:10px;
 <input
 type="date"
 id="medStart"
-value="${
-    new Date()
-    .toISOString()
-    .split("T")[0]
-}"
+value=""
 style="
 width:100%;
 padding:10px;
@@ -25662,11 +25566,7 @@ renderHealthDashboard()
 <input
 type="date"
 id="mealDate"
-value="${
-    new Date()
-    .toISOString()
-    .split("T")[0]
-}"
+value=""
 style="
 width:100%;
 padding:10px;
@@ -26079,11 +25979,7 @@ renderHealthDashboard()
 <input
 type="date"
 id="mealDate"
-value="${
-    new Date()
-    .toISOString()
-    .split("T")[0]
-}"
+value=""
 style="
 width:100%;
 padding:10px;
@@ -36095,7 +35991,7 @@ function renderHealthScoreSettings()
         id="weightEnergy"
         type="number"
         step="0.1"
-        value="${w.energy}">
+        value="">
 
         <label>
             Slaap-weging
@@ -36105,7 +36001,7 @@ function renderHealthScoreSettings()
         id="weightSleep"
         type="number"
         step="0.1"
-        value="${w.sleep}">
+        value="">
 
         <label>
             Voeding-weging
@@ -36115,7 +36011,7 @@ function renderHealthScoreSettings()
         id="weightNutrition"
         type="number"
         step="0.1"
-        value="${w.nutrition}">
+        value="">
 
         <label>
             Stress-weging
@@ -36125,7 +36021,7 @@ function renderHealthScoreSettings()
         id="weightStress"
         type="number"
         step="0.1"
-        value="${w.stress}">
+        value="">
 
         <label>
             Buikpijn-weging
@@ -36135,7 +36031,7 @@ function renderHealthScoreSettings()
         id="weightAbdominalPain"
         type="number"
         step="0.1"
-        value="${w.abdominalPain}">
+        value="">
 
         <label>
             Gewrichtspijn-weging
@@ -36145,7 +36041,7 @@ function renderHealthScoreSettings()
         id="weightJointPain"
         type="number"
         step="0.1"
-        value="${w.jointPain}">
+        value="">
 
         <label>
             Drempel stoelgang
@@ -36154,7 +36050,7 @@ function renderHealthScoreSettings()
         <input
         id="weightStoolThreshold"
         type="number"
-        value="${w.stoolThreshold}">
+        value="">
 
         <label>
             Maximale stoelgangstraf
@@ -36163,7 +36059,7 @@ function renderHealthScoreSettings()
         <input
         id="weightMaxStoolPenalty"
         type="number"
-        value="${w.maxStoolPenalty}">
+        value="">
 
         <br><br>
 
@@ -43343,11 +43239,7 @@ margin-bottom:10px;
 <input
 type="date"
 id="examDate"
-value="${
-    new Date()
-    .toISOString()
-    .split('T')[0]
-}"
+value=""
 style="
 width:100%;
 padding:10px;
@@ -68498,6 +68390,70 @@ const prev=window.renderQuickHealthEntry;
 if(typeof prev==='function')window.renderQuickHealthEntry=function(...args){const ret=prev.apply(this,args);enhance();return ret;};
 })();
 
+</script>
+<script>
+// Versie 51: uitsluitend lezen uit bestaande gezondheidsdata; geen opslag of migratie.
+(function(){
+ const previous=window.renderAIAnalysis;
+ if(typeof previous!=='function')return;
+ window.renderAIAnalysis=function(...args){
+  const result=previous.apply(this,args);
+  const report=document.getElementById('reportOutput');
+  if(!report)return result;
+  const card=report.closest('.card');if(!card)return result;
+  const panel=document.createElement('section');panel.className='card';
+  panel.innerHTML='<h3>📈 Aanvullende gezondheidsgrafieken</h3><p>Alleen geregistreerde waarden. Lege grafieken betekenen niet dat er geen gegevens in andere bronnen bestaan.</p><div id="v51Graphs"></div><h3>🧪 Calprotectine: broncontrole</h3><div id="v51Cal"></div><h3>💊 Medicatie: schema’s en registraties</h3><div id="v51Meds"></div>';
+  card.appendChild(panel);
+  const parseDate=e=>{let raw=e?.date??e?.actualDate??e?.testDate??e?.sampleDate??e?.sampleDateTime??e?.measurementDate??e?.createdAt??e?.created??e?.timestamp; if(typeof raw==='number'&&raw<1e11)raw*=1000;const d=new Date(raw);return Number.isFinite(d.getTime())?d:null;};
+  const num=v=>{if(v==null||v==='')return NaN;const m=String(v).replace(',','.').match(/-?\d+(?:\.\d+)?/);return m?Number(m[0]):NaN;};
+  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let charts=[];
+  function refresh(){
+   charts.forEach(c=>{try{c.destroy()}catch(_){}});charts=[];
+   const h=DatabaseService.cache?.healthData||{};
+   const period=card.querySelector('#reportPeriod')?.value||'30';
+   const min=new Date();min.setHours(0,0,0,0);if(period!=='all')min.setDate(min.getDate()-Number(period)+1);
+   const inside=e=>{const d=parseDate(e);return d&&d<=new Date()&&(period==='all'||d>=min)};
+   const list=k=>Array.isArray(h[k])?h[k]:[];
+   const specs=[['stressEntries','level','Stress /10'],['jointPainEntries','level','Gewrichtspijn /10'],['stoolEntries','bristolType','Stoelgang (Bristol)'],['weightEntries','weight','Gewicht']];
+   const graphHost=panel.querySelector('#v51Graphs');graphHost.replaceChildren();
+   function plot(label,records,field){
+    const points=records.filter(inside).map(x=>({date:parseDate(x),value:num(typeof field==='function'?field(x):x[field])})).filter(x=>Number.isFinite(x.value)).sort((a,b)=>a.date-b.date).slice(-100);
+    const block=document.createElement('div');block.style.cssText='margin:12px 0;padding:10px;border:1px solid #e5e7eb;border-radius:8px';
+    const title=document.createElement('strong');title.textContent=label+' ('+points.length+' meetpunten)';block.append(title);
+    if(!points.length){block.append(document.createTextNode(' — geen gedateerde meetpunten in deze periode.'));graphHost.append(block);return;}
+    const wrap=document.createElement('div');wrap.style.cssText='height:210px;position:relative';const canvas=document.createElement('canvas');wrap.append(canvas);block.append(wrap);graphHost.append(block);
+    if(typeof Chart!=='function'){block.append(document.createTextNode(' Grafiekbibliotheek niet beschikbaar.'));return;}
+    charts.push(new Chart(canvas,{type:'line',data:{labels:points.map(x=>x.date.toLocaleDateString('nl-BE')),datasets:[{label,data:points.map(x=>x.value),borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.12)',tension:.2,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true}}}}));
+   }
+   specs.forEach(([key,field,label])=>plot(label,list(key),field));
+   const cpSources=[['calprotectineResults',list('calprotectineResults')],['calprotectinResults',list('calprotectinResults')]];
+   const blood=list('bloodResults');
+   const cpBlood=[];
+   for(const b of blood){const values=b.values;if(values&&typeof values==='object')for(const [name,v] of Object.entries(values)){if(/calprotect/i.test(name))cpBlood.push({...b,value:typeof v==='object'?(v.value??v.result):v});}if(/calprotect/i.test(String(b.name||b.test||b.marker||'')))cpBlood.push(b);}
+   cpSources.push(['bloodResults (calprotectine)',cpBlood]);
+   const cpAll=cpSources.flatMap(([source,items])=>items.map(x=>({...x,_source:source})));
+   const cpPeriod=cpAll.filter(inside);
+   const cpValue=x=>x.value??x.result??x.calprotectine??x.calprotectin??x.level;
+   plot('Calprotectine (geregistreerde waarden)',cpPeriod,cpValue);
+   const cpInfo=panel.querySelector('#v51Cal');
+   cpInfo.textContent=cpSources.map(([name,items])=>name+': '+items.length+' totaal, '+items.filter(inside).length+' in periode').join(' | ')+'. Zonder geldige datum of numerieke waarde wordt een meting niet getekend.';
+   const schedules=list('medicationSchedules');const logs=list('medicationLogs');
+   const active=schedules.filter(x=>x.active!==false&&x.status!=='stopped');
+   const recent=logs.filter(inside);
+   const confirmed=recent.filter(x=>['taken','ingenomen','completed','done'].includes(String(x.status||'').toLowerCase()));
+   const med=panel.querySelector('#v51Meds');med.replaceChildren();
+   const summary=document.createElement('p');summary.textContent='Actieve schema’s: '+active.length+' | Registraties in periode: '+recent.length+' | Expliciet als ingenomen gemarkeerd: '+confirmed.length+'. Dit is geen therapietrouwpercentage.';med.append(summary);
+   const ul=document.createElement('ul');active.forEach(x=>{const li=document.createElement('li');li.textContent=[x.medication||x.name||'Naam onbekend',x.dose||x.dosage||'',x.time||x.times||'',x.frequency||''].map(v=>typeof v==='object'?JSON.stringify(v):String(v)).filter(Boolean).join(' · ');ul.append(li)});med.append(ul);
+   if(!active.length)med.append(document.createTextNode('Geen actieve schema’s gevonden. Historische logs of een catalogus zijn geen actief innameschema.'));
+   const grouped=new Map();for(const x of recent){const name=String(x.medication||x.name||'Onbekend');grouped.set(name,(grouped.get(name)||0)+1)}
+   const p=document.createElement('p');p.textContent='Logs per geneesmiddel: '+([...grouped].map(([k,v])=>k+' ('+v+')').join(', ')||'geen');med.append(p);
+  }
+  card.querySelector('#reportPeriod')?.addEventListener('change',()=>setTimeout(refresh,0));
+  card.querySelector('#reportRefresh')?.addEventListener('click',()=>setTimeout(refresh,0));
+  refresh();return result;
+ };
+})();
 </script>
 </body>
 </html>

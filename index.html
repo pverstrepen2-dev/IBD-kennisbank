@@ -68070,7 +68070,7 @@ async function renderCaptatieVereniging(name){
  window.renderCaptatieBeheer=async function(){
   const h=host();h.replaceChildren(el('h2','📌 Captaties & Informatiebeheer'),el('p','Centrale kennisbibliotheek. Bron, onderwerp en koppelingen zijn onafhankelijk van elkaar.'));
   const toolbar=el('div');h.append(toolbar);
-  toolbar.append(btn('➕ Nieuwe captatie',()=>{renderQuickCaptureFormForAssociation('Kennisbeheer');const h=host();h.prepend(btn('⬅ Centrale bibliotheek',renderCaptatieBeheer));}));
+  toolbar.append(btn('➕ Nieuwe captatie',()=>renderNewKnowledgeCapture()));
   const status=el('p','Laden...');h.append(status);
   try{
    const db=await DatabaseService.load();const records=Array.isArray(db.quickCaptures)?db.quickCaptures:[];
@@ -68123,6 +68123,83 @@ async function renderCaptatieVereniging(name){
   const charts=document.querySelectorAll('#ccvContent #mentalHealthChart');
   for(let i=1;i<charts.length;i++)charts[i].closest('.card')?.remove();
   return result;
+ };
+})();
+</script>
+<script>
+// Versie 36: zelfstandig invoerformulier voor de centrale captatiebibliotheek.
+(function(){
+ function make(tag,text){const x=document.createElement(tag);if(text!=null)x.textContent=text;return x;}
+ window.renderNewKnowledgeCapture=function(){
+  const host=document.getElementById('ccvContent');host.replaceChildren(make('h2','➕ Nieuwe captatie'));
+  const back=make('button','⬅ Terug naar captaties');back.type='button';back.className='action-btn';back.addEventListener('click',renderCaptatieBeheer);host.append(back);
+  const form=make('form');form.className='card';host.append(form);const fields={};
+  const add=(name,label,tag='input')=>{const l=make('label',label);l.style.cssText='display:block;margin:12px 0';const input=make(tag);input.style.cssText='display:block;width:100%;padding:10px;margin-top:5px';if(tag==='input')input.type='text';l.append(input);form.append(l);fields[name]=input;return input;};
+  add('title','Titel *').required=true;add('description','Beschrijving','textarea');
+  const url=add('url','Bronlink (optioneel)');url.type='url';
+  const date=add('publicationDate','Publicatiedatum');date.type='date';date.value=new Date().toLocaleDateString('en-CA');
+  add('sourcePlatform','Bron (LinkedIn, website, nieuwsbrief...)');add('sourceAuthor','Auteur / uitgever');
+  add('knowledgeCategory','Categorie / onderwerp');add('tags','Tags (kommagescheiden)');
+  add('relatedOrganizations','Relevante verenigingen (kommagescheiden)');add('relatedProjects','Relevante projecten (kommagescheiden)');
+  const files=add('attachments','Bijlagen (optioneel)');files.type='file';files.multiple=true;files.accept='.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
+  const save=make('button','💾 Captatie opslaan');save.type='submit';save.className='action-btn';form.append(save);
+  const msg=make('p');msg.setAttribute('aria-live','polite');form.append(msg);
+  form.addEventListener('submit',async event=>{
+   event.preventDefault();const v=n=>fields[n].value.trim();const title=v('title');if(!title){msg.textContent='Vul eerst een titel in.';return;}
+   if(v('url')){try{const u=new URL(v('url'));if(!['https:','http:'].includes(u.protocol))throw Error();}catch(e){msg.textContent='Gebruik een geldige http(s)-bronlink.';return;}}
+   save.disabled=true;msg.textContent='Captatie wordt opgeslagen...';let db,entry;
+   try{
+    db=await DatabaseService.load();db.quickCaptures??=[];
+    if(db.quickCaptures.some(x=>String(x.title||'').trim().toLowerCase()===title.toLowerCase()))throw Error('Een captatie met deze titel bestaat al.');
+    const attachments=[];
+    for(const file of files.files){const content=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Bijlage lezen mislukt'));reader.readAsDataURL(file);});attachments.push({name:file.name,type:file.type,size:file.size,content});}
+    const split=n=>[...new Set(v(n).split(',').map(x=>x.trim()).filter(Boolean))];
+    const ai=typeof enrichCaptureWithAI==='function'?enrichCaptureWithAI(title,v('description'),split('tags')):{};
+    entry={id:'capture_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),source:'capture',title,description:v('description'),url:v('url'),publicationDate:v('publicationDate'),createdDate:new Date().toISOString(),tags:split('tags'),organization:'Kennisbeheer',sourcePlatform:v('sourcePlatform'),sourceAuthor:v('sourceAuthor'),knowledgeCategory:v('knowledgeCategory'),reviewStatus:'Nieuw',relatedOrganizations:split('relatedOrganizations'),relatedProjects:split('relatedProjects'),attachments,attachmentContent:attachments[0]?.content||'',attachmentName:attachments[0]?.name||'',attachmentType:attachments[0]?.type||'',attachmentSize:attachments[0]?.size||0,aiCategory:ai?.category||'',aiSubCategory:ai?.subCategory||'',aiTags:ai?.tags||[],aiSummary:ai?.summary||'',aiAudience:ai?.audience||'',aiContentType:ai?.contentType||'',aiTaxonomy:ai?.taxonomy||{}};
+    db.quickCaptures.push(entry);
+    try{await DatabaseService.save(db);}catch(err){db.quickCaptures.splice(db.quickCaptures.indexOf(entry),1);throw err;}
+    await renderCaptatieBeheer();
+   }catch(err){msg.textContent='Opslaan mislukt: '+(err?.message||err);save.disabled=false;}
+  });
+ };
+})();
+</script>
+<script>
+// Knowledge Hub 2.0: veilige presentatielaag, geen wijziging aan database of netwerkrelaties.
+(function(){
+ const original=window.renderKnowledgeMap;
+ if(typeof original!=='function')return;
+ const E=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;};
+ const button=(label,fn)=>{const b=E('button',label);b.type='button';b.className='action-btn';b.style.margin='4px';b.addEventListener('click',fn);return b;};
+ const category=x=>String(x.mainCategory||x.category||x.aiCategory||'Niet ingedeeld');
+ const title=x=>String(x.title||x.name||'Zonder titel');
+ window.renderKnowledgeMap=async function(...args){
+  await original.apply(this,args);
+  const host=document.getElementById('ccvContent'),network=document.getElementById('knowledgeNetwork');if(!host||!network)return;
+  const limit=document.getElementById('mapNodeLimit');if(limit){if(![...limit.options].some(x=>x.value==='50'))limit.prepend(new Option('50 (aanbevolen)','50'));limit.value='50';await rebuildNetwork();}
+  const card=network.closest('.card');if(!card)return;
+  const top=E('section');top.className='card';top.innerHTML='<h2>🧠 Knowledge Hub 2.0</h2><p>Ontdek verbanden in het netwerk, zoek gericht in de bibliotheek of controleer ontbrekende metadata. De originele netwerkfuncties blijven beschikbaar.</p>';
+  card.before(top);
+  const tabs=E('div'),body=E('div');top.append(tabs,body);
+  const items=()=>Array.isArray(window.globalIndex)?window.globalIndex:typeof globalIndex!=='undefined'?globalIndex:[];
+  const networkView=()=>{body.replaceChildren();card.style.display='';const info=E('p','Netwerkweergave: standaard 50 knooppunten. Gebruik de bestaande filters om verder te verfijnen.');body.append(info);};
+  const libraryView=()=>{
+   card.style.display='none';body.replaceChildren();const input=E('input');input.type='search';input.placeholder='Zoek documenten, websites, captaties, onderwerpen...';input.setAttribute('aria-label','Zoeken in kennisbibliotheek');input.style.cssText='width:100%;padding:10px;margin:10px 0';body.append(input);
+   const select=E('select');select.setAttribute('aria-label','Filter op categorie');select.append(new Option('Alle categorieën',''));for(const c of [...new Set(items().map(category))].sort())select.append(new Option(c,c));select.style.padding='9px';body.append(select);
+   const count=E('p'),results=E('div');body.append(count,results);
+   function refresh(){results.replaceChildren();const q=input.value.trim().toLowerCase();const found=items().filter(x=>(!select.value||category(x)===select.value)&&[title(x),x.description,x.summary,category(x),x.source,(x.tags||[]).join(' ')].join(' ').toLowerCase().includes(q));count.textContent=found.length+' resultaten. Maximaal 100 tegelijk weergegeven.';
+    for(const x of found.slice(0,100)){const row=E('details');row.style.cssText='border:1px solid #ddd;border-radius:6px;padding:10px;margin:6px 0';row.append(E('summary',title(x)+' · '+String(x.source||'onbekende bron')));row.append(E('p','Categorie: '+category(x)+' | Tags: '+((x.tags||[]).join(', ')||'niet ingevuld')));if(x.description||x.summary)row.append(E('p',String(x.description||x.summary).slice(0,650)));if(x.url){try{const u=new URL(x.url);if(['https:','http:'].includes(u.protocol)){const a=E('a','Open bron');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';row.append(a);}}catch(e){}}results.append(row);}
+   }input.addEventListener('input',refresh);select.addEventListener('change',refresh);refresh();
+  };
+  const analysisView=()=>{
+   card.style.display='none';body.replaceChildren();const data=items(),missingTags=data.filter(x=>!Array.isArray(x.tags)||!x.tags.length),missingCategory=data.filter(x=>category(x)==='Niet ingedeeld'),withoutRelations=data.filter(x=>!Array.isArray(x.relationships)||!x.relationships.length);
+   body.append(E('h3','Kwaliteitscontrole van de kennisindex'),E('p','Items: '+data.length+' | Zonder tags: '+missingTags.length+' | Zonder categorie: '+missingCategory.length+' | Zonder geregistreerde relaties: '+withoutRelations.length));
+   body.append(E('p','Deze controle is gebaseerd op aanwezige indexvelden. Het ontbreken van een relatie bewijst niet dat er inhoudelijk geen verband bestaat.'));
+   for(const [label,arr] of [['Items zonder tags',missingTags],['Items zonder categorie',missingCategory],['Items zonder relaties',withoutRelations]]){const details=E('details');details.append(E('summary',label+' ('+arr.length+')'));const ul=E('ul');for(const x of arr.slice(0,40))ul.append(E('li',title(x)));details.append(ul);body.append(details);}
+   body.append(E('p','AI-interpretatie: controleer eerst metadata en bronkwaliteit voordat je automatische verbanden als inhoudelijk betrouwbaar behandelt.'));
+  };
+  tabs.append(button('🕸️ Netwerk',networkView),button('📚 Bibliotheek',libraryView),button('🧠 Kenniscontrole',analysisView));networkView();
+  const details=document.getElementById('knowledgeDetails');if(details){details.style.minWidth='260px';details.style.maxHeight='650px';details.setAttribute('aria-label','Details van geselecteerd kennisitem');}
  };
 })();
 </script>

@@ -67483,7 +67483,7 @@ function toggleCustomMedication() {
    const health=DatabaseService.cache?.healthData||{};
    const days=card.querySelector('#reportPeriod').value;
    const cutoff=new Date();cutoff.setHours(0,0,0,0);if(days!=='all')cutoff.setDate(cutoff.getDate()-Number(days)+1);
-   const dateOf=e=>{const raw=e?.date||e?.actualDate||e?.startDate||e?.created||e?.timestamp;const d=raw?new Date(raw):null;return d&&!isNaN(d)?d:null;};
+   const dateOf=e=>{const raw=e?.date||e?.actualDate||e?.sampleDate||e?.testDate||e?.measurementDate||e?.startDate||e?.created||e?.timestamp;const d=raw?new Date(raw):null;return d&&!isNaN(d)?d:null;};
    const within=e=>{const d=dateOf(e);return d&&(days==='all'||d>=cutoff)&&d<=new Date();};
    const pick=key=>(Array.isArray(health[key])?health[key]:[]).filter(within);
    const metric=(key,field,label,unit=' / 10')=>{
@@ -67496,14 +67496,16 @@ function toggleCustomMedication() {
      if(half>=2){const a=avg(sorted.slice(0,half)),b=avg(sorted.slice(half));change=`Eerste helft ${a.toFixed(1)} → tweede helft ${b.toFixed(1)}${unit}`;}
      return {html:`<p><b>${label}:</b> ${list.length} registraties, gemiddeld ${mean.toFixed(1)}${unit}. ${change}</p>`,list};
    };
-   const metrics=[metric('energyEntries','level','Energie'),metric('sleepEntries','hours','Slaap',' uur'),metric('abdominalPainEntries','level','Buikpijn'),metric('jointPainEntries','level','Gewrichtspijn'),metric('stressEntries','level','Stress')];
+   const metrics=[metric('energyEntries','level','Energie'),metric('sleepEntries','hours','Slaap',' uur'),metric('abdominalPainEntries','level','Buikpijn'),metric('jointPainEntries','level','Gewrichtspijn'),metric('stressEntries','level','Stress'),metric('stoolEntries','count','Stoelgang',' keer')];
    const meals=pick('meals'),pain=pick('abdominalPainEntries');
    const mealDates=new Set(meals.map(x=>String(x.date||'').slice(0,10)).filter(Boolean));
    const both=pain.filter(x=>mealDates.has(String(x.date||'').slice(0,10))).length;
    const schedules=(Array.isArray(health.medicationSchedules)?health.medicationSchedules:[]).filter(x=>x.active!==false);
    const meds=[...new Map(schedules.map(x=>[String(x.medication||x.name||'').trim().toLowerCase(),x])).values()].filter(x=>x.medication||x.name);
    const logs=pick('medicationLogs');
-   const cp=pick('calprotectineResults');
+   const cpSources=[...(Array.isArray(health.calprotectineResults)?health.calprotectineResults:[]),...(Array.isArray(health.calprotectinResults)?health.calprotectinResults:[])];
+   const cp=cpSources.filter(within);
+
    const warnings=[];
    if(!meals.length)warnings.push('Geen maaltijden in de gekozen periode: voedingsverbanden zijn niet beoordeelbaar.');
    if(!logs.length)warnings.push('Geen medicatie-innamegegevens in deze periode: therapietrouw kan niet worden beoordeeld.');
@@ -67898,26 +67900,29 @@ function toggleCustomMedication() {
   function draftFromLine(row){
    const context=String(row.context||'').trim();
    const name=String(row.name||'').trim();
-   const escapeRegex=v=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-   const aliasMap={'GOT (AST)':'GOT','GPT (ALT)':'GPT','PSA':'Prostaat specifiek antigeen','Bèta-globulines':'Beta-globulines'};
-   const candidates=[name,aliasMap[name]].filter(Boolean);
+   const aliases={'GOT (AST)':'GOT','GPT (ALT)':'GPT','PSA':'Prostaat specifiek antigeen','Bèta-globulines':'Beta-globulines'};
    let tail=null;
-   for(const candidate of candidates){const re=new RegExp('^\\s*'+escapeRegex(candidate)+'\\s+','i');if(re.test(context)){tail=context.replace(re,'');break;}}
-   if(tail===null)return null;
-   const number='[<>≤≥]?\\s*-?\\d+(?:[,.]\\d+)?';
-   const re=new RegExp('^('+number+')\\s+([^\\s]+)\\s+('+number+')\\s*[-–]\\s*('+number+')\\s*$');
-   const m=tail.match(re);
-   if(!m){
-    const simple=tail.match(new RegExp('^('+number+')\\s+([^\\s]+)\\s+([<>≤≥]\\s*\\d+(?:[,.]\\d+)?)$'));
-    if(simple&&/[a-zA-Zµμ%/]/.test(simple[2]))return {value:simple[1].trim(),unit:simple[2],reference:simple[3]};
-    return null;
+   for(const candidate of [name,aliases[name]].filter(Boolean)){
+    if(context.toLowerCase().startsWith(candidate.toLowerCase()+' ')){tail=context.slice(candidate.length).trim();break;}
    }
-
-   if(!/[a-zA-Zµμ%/]/.test(m[2]))return null;
-   const num=x=>Number(x.replace(/[<>≤≥\\s]/g,'').replace(',','.'));
-   const a=num(m[3]),b=num(m[4]),v=num(m[1]);
-   if(![a,b,v].every(Number.isFinite)||a>b)return null;
-   return {value:m[1].replace(/\\s/g,''),unit:m[2],reference:m[3]+' - '+m[4]};
+   if(tail===null)return null;
+   // Alleen een expliciete resultaatwaarde aan het begin van de regel.
+   const first=tail.match(/^([<>≤≥]?\s*-?\d+(?:[,.]\d+)?)\s+(.+)$/);
+   if(!first)return null;
+   const value=first[1].replace(/\s/g,'');let rest=first[2].trim();
+   // Een losse afsluitende < of > is soms een lab-vlag, niet de referentie.
+   rest=rest.replace(/\s+[<>]\s*$/,'').trim();
+   const unitMatch=rest.match(/^([^\s]+)\s+(.+)$/);
+   if(!unitMatch)return null;
+   const unit=unitMatch[1],ref=unitMatch[2].trim();
+   if(!/[a-zA-Zµμ%/]/.test(unit))return null;
+   const n='[<>≤≥]?\\s*-?\\d+(?:[,.]\\d+)?';
+   const range=new RegExp('^('+n+')\\s*[-–]\\s*('+n+')$');
+   const single=new RegExp('^[<>≤≥]\\s*-?\\d+(?:[,.]\\d+)?$');
+   const match=ref.match(range);
+   if(!match&&!single.test(ref))return null;
+   if(match){const a=Number(match[1].replace(/[<>≤≥\s]/g,'').replace(',','.'));const b=Number(match[2].replace(/[<>≤≥\s]/g,'').replace(',','.'));if(!Number.isFinite(a)||!Number.isFinite(b)||a>b)return null;}
+   return {value,unit,reference:ref};
   }
   area.append(panel);const list=panel.querySelector('#safeLabRows');panel.querySelector('#safeLabStatus').textContent=rows.length+' herkende regels uit '+pageCount+' pagina(’s). Mogelijk ontbreken testen bij andere opmaak of scans.';
   for(const row of rows){const div=document.createElement('div');div.style.cssText='border-bottom:1px solid #ddd;padding:10px 0';
@@ -68415,10 +68420,10 @@ if(typeof prev==='function')window.renderQuickHealthEntry=function(...args){cons
    const min=new Date();min.setHours(0,0,0,0);if(period!=='all')min.setDate(min.getDate()-Number(period)+1);
    const inside=e=>{const d=parseDate(e);return d&&d<=new Date()&&(period==='all'||d>=min)};
    const list=k=>Array.isArray(h[k])?h[k]:[];
-   const specs=[['stressEntries','level','Stress /10'],['jointPainEntries','level','Gewrichtspijn /10'],['stoolEntries','bristolType','Stoelgang (Bristol)'],['weightEntries','weight','Gewicht']];
+   const specs=[['stressEntries','level','Stress /10'],['jointPainEntries','level','Gewrichtspijn /10'],['stoolEntries','bristol','Stoelgang (Bristol)'],['weightEntries','weight','Gewicht']];
    const graphHost=panel.querySelector('#v51Graphs');graphHost.replaceChildren();
    function plot(label,records,field){
-    const points=records.filter(inside).map(x=>({date:parseDate(x),value:num(typeof field==='function'?field(x):x[field])})).filter(x=>Number.isFinite(x.value)).sort((a,b)=>a.date-b.date).slice(-100);
+    const points=records.filter(inside).map(x=>({date:parseDate(x),value:num(typeof field==='function'?field(x):(field==='bristol'?(x.bristol??x.bristolType):x[field]))})).filter(x=>Number.isFinite(x.value)).sort((a,b)=>a.date-b.date).slice(-100);
     const block=document.createElement('div');block.style.cssText='margin:12px 0;padding:10px;border:1px solid #e5e7eb;border-radius:8px';
     const title=document.createElement('strong');title.textContent=label+' ('+points.length+' meetpunten)';block.append(title);
     if(!points.length){block.append(document.createTextNode(' — geen gedateerde meetpunten in deze periode.'));graphHost.append(block);return;}
@@ -68430,7 +68435,8 @@ if(typeof prev==='function')window.renderQuickHealthEntry=function(...args){cons
    const cpSources=[['calprotectineResults',list('calprotectineResults')],['calprotectinResults',list('calprotectinResults')]];
    const blood=list('bloodResults');
    const cpBlood=[];
-   for(const b of blood){const values=b.values;if(values&&typeof values==='object')for(const [name,v] of Object.entries(values)){if(/calprotect/i.test(name))cpBlood.push({...b,value:typeof v==='object'?(v.value??v.result):v});}if(/calprotect/i.test(String(b.name||b.test||b.marker||'')))cpBlood.push(b);}
+   for(const b of blood){const values=b.values;if(values&&typeof values==='object')for(const [name,v] of Object.entries(values)){if(/calprotect/i.test(name))cpBlood.push({...b,value:typeof v==='object'?(v.value??v.result):v});}if(/calprotect/i.test(String(b.name||b.test||b.marker||'')))cpBlood.push(b);
+     if(Array.isArray(b.measurements))for(const m of b.measurements){if(/calprotect/i.test(String(m.name||m.test||'')))cpBlood.push({...b,value:m.value});}}
    cpSources.push(['bloodResults (calprotectine)',cpBlood]);
    const cpAll=cpSources.flatMap(([source,items])=>items.map(x=>({...x,_source:source})));
    const cpPeriod=cpAll.filter(inside);

@@ -67937,12 +67937,34 @@ function toggleCustomMedication() {
   }catch(error){area.textContent='PDF niet verwerkt: '+(error?.message||error)+'. Bij gescande PDF is OCR nodig.';return;}
   const dedup=new Map();for(const row of rows){const key=row.page+'|'+row.name+'|'+row.context;if(!dedup.has(key))dedup.set(key,row);}rows=[...dedup.values()];
   area.replaceChildren();const panel=document.createElement('section');panel.className='card';
-  panel.innerHTML='<h2>🔍 Controle vóór opslag</h2><p>Alle herkende testnamen worden getoond. <strong>Geen waarden zijn automatisch ingevuld.</strong> Controleer het originele PDF en vul alleen correcte waarden, eenheden en referenties in. Niet aangevinkte rijen worden niet opgeslagen.</p><label>Datum staalname * <input id="safeLabDate" type="date" required></label> <label>Laboratorium <input id="safeLabName" maxlength="120" placeholder="Naam op verslag"></label><p id="safeLabStatus"></p><div id="safeLabRows" style="max-height:480px;overflow:auto"></div><label><input id="safeLabConfirm" type="checkbox"> Ik heb de geselecteerde waarden, eenheden en staalnamedatum gecontroleerd op het originele verslag.</label><br><button id="safeLabBackup" type="button" class="action-btn">⬇ Back-up downloaden</button> <button id="safeLabSave" type="button" class="action-btn" disabled>💾 Gecontroleerde waarden opslaan</button>';
+  panel.innerHTML='<h2>🔍 Controle vóór opslag</h2><p>Alle herkende testnamen worden getoond. <strong>Eenduidig herkende waarden worden als controleerbaar concept ingevuld.</strong> Onduidelijke regels blijven leeg. Controleer het originele PDF en vul alleen correcte waarden, eenheden en referenties in. Niet aangevinkte rijen worden niet opgeslagen.</p><label>Datum staalname * <input id="safeLabDate" type="date" required></label> <label>Laboratorium <input id="safeLabName" maxlength="120" placeholder="Naam op verslag"></label><p id="safeLabStatus"></p><div id="safeLabRows" style="max-height:480px;overflow:auto"></div><label><input id="safeLabConfirm" type="checkbox"> Ik heb de geselecteerde waarden, eenheden en staalnamedatum gecontroleerd op het originele verslag.</label><br><button id="safeLabBackup" type="button" class="action-btn">⬇ Back-up downloaden</button> <button id="safeLabSave" type="button" class="action-btn" disabled>💾 Gecontroleerde waarden opslaan</button>';
+  // Alleen voorstelwaarden. Geen automatische selectie of opslag.
+  function draftFromLine(row){
+   const context=String(row.context||'').trim();
+   const name=String(row.name||'').trim();
+   const escapeRegex=v=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+   const aliasMap={'GOT (AST)':'GOT','GPT (ALT)':'GPT','PSA':'Prostaat specifiek antigeen','Bèta-globulines':'Beta-globulines'};
+   const candidates=[name,aliasMap[name]].filter(Boolean);
+   let tail=null;
+   for(const candidate of candidates){const re=new RegExp('^\\s*'+escapeRegex(candidate)+'\\s+','i');if(re.test(context)){tail=context.replace(re,'');break;}}
+   if(tail===null)return null;
+   const number='[<>≤≥]?\\s*-?\\d+(?:[,.]\\d+)?';
+   const re=new RegExp('^('+number+')\\s+([^\\s]+)\\s+('+number+')\\s*[-–]\\s*('+number+')\\s*$');
+   const m=tail.match(re);
+   if(!m)return null;
+   if(!/[a-zA-Zµμ%/]/.test(m[2]))return null;
+   const num=x=>Number(x.replace(/[<>≤≥\\s]/g,'').replace(',','.'));
+   const a=num(m[3]),b=num(m[4]),v=num(m[1]);
+   if(![a,b,v].every(Number.isFinite)||a>b)return null;
+   return {value:m[1].replace(/\\s/g,''),unit:m[2],reference:m[3]+' - '+m[4]};
+  }
   area.append(panel);const list=panel.querySelector('#safeLabRows');panel.querySelector('#safeLabStatus').textContent=rows.length+' herkende regels uit '+pageCount+' pagina(’s). Mogelijk ontbreken testen bij andere opmaak of scans.';
   for(const row of rows){const div=document.createElement('div');div.style.cssText='border-bottom:1px solid #ddd;padding:10px 0';
    const label=document.createElement('label');label.style.display='block';const check=document.createElement('input');check.type='checkbox';check.className='safeLabInclude';label.append(check,document.createTextNode(' '+row.name+' (pagina '+row.page+')'));div.append(label);
    const fields=document.createElement('div');fields.style.cssText='display:flex;flex-wrap:wrap;gap:6px';
    for(const [field,placeholder] of [['value','Waarde'],['unit','Eenheid'],['reference','Referentie volgens labo']]){const input=document.createElement('input');input.dataset.field=field;input.placeholder=placeholder;input.style.cssText='flex:1;min-width:100px;padding:8px';fields.append(input);}div.append(fields);
+   const draft=draftFromLine(row);
+   if(draft){for(const key of ['value','unit','reference'])fields.querySelector('[data-field="'+key+'"]').value=draft[key];const note=document.createElement('small');note.textContent='🟠 Concept uit PDF. Controleer resultaat, eenheid en referentie op het origineel.';note.style.display='block';div.append(note);}
    const ctx=document.createElement('small');ctx.textContent='PDF-regel: '+row.context;ctx.style.display='block';div.append(ctx);div.dataset.testName=row.name;list.append(div);
   }
   if(!rows.length){const p=document.createElement('p');p.textContent='Geen testnamen herkend. Er wordt niets opgeslagen. Een gescand rapport of afwijkende lay-out vereist aanvullende OCR of handmatige invoer.';list.append(p);}
@@ -68333,6 +68355,45 @@ window.renderMedicationSourceAudit=function(){const host=document.getElementById
  card.append(B('⬅ Analyses en rapporten',renderHealthAnalysisCenter));
 };
 })();
+</script>
+<script>
+(function(){
+'use strict';
+const source=[
+['Tranxene 5mg','daily','ochtend,voor slapen','1 tablet per moment'],['Bisoprolol 10mg','daily','ochtend','1 tablet'],['Sevikar 25mg','daily','ochtend','1 tablet'],['Venlafaxine Retard 37,5 mg','daily','avond','1 tablet'],['Remsima inj_120mg','weekly','avond','120 mg, injectiepen'],['Buscopan','prn','','indien nodig'],['Imodium','prn','','indien nodig'],['Pentasa 2 mg','daily','ochtend,avond','1 tablet per moment'],['Suveren 10mg','daily','ochtend','1 tablet']
+];
+const E=(tag,text)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;return x;};
+const B=(text,fn)=>{const x=E('button',text);x.type='button';x.className='action-btn';x.style.margin='4px';x.onclick=fn;return x;};
+const norm=s=>String(s||'').toLocaleLowerCase('nl').replace(/[^a-z0-9]/g,'');
+const health=()=>window.DatabaseService?.cache?.healthData;
+const getSchedules=()=>Array.isArray(health()?.medicationSchedules)?health().medicationSchedules:[];
+const getLogs=()=>Array.isArray(health()?.medicationLogs)?health().medicationLogs:[];
+const date=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+const weekday=()=>new Date().getDay();
+const relevant=s=>s.active!==false&&s.active!==0&&(s.repeat!=='weekly'||Number(s.weekday)===weekday())&&s.repeat!=='prn';
+const times=s=>Array.isArray(s.times)?s.times.filter(Boolean).slice(0,s.repeat==='weekly'?1:Math.max(1,Number(s.frequency)||1)):[];
+let busy=false;
+async function persist(mutator){if(busy)return;busy=true;const h=health();if(!h){busy=false;alert('Database niet geladen. Meld je eerst aan.');return;}const before=structuredClone({medicationSchedules:h.medicationSchedules||[],medicationLogs:h.medicationLogs||[]});try{mutator(h);await window.DatabaseService.save();}catch(e){h.medicationSchedules=before.medicationSchedules;h.medicationLogs=before.medicationLogs;alert('Opslag niet bevestigd: '+(e?.message||e));}finally{busy=false;render();}}
+function render(){const host=document.getElementById('ccvContent');if(!host)return;host.replaceChildren(E('h2','💊 Dagelijks medicatiebeheer'),E('p','Het bevestigde Excel-schema is een voorstel. Controleer de gegevens voordat je ze in de bestaande OneDrive-schema’s opslaat. Historische logs worden niet verwijderd.'));
+const h=health();if(!h){host.append(E('p','Meld je eerst aan en laad je database.'));return;}
+const schedules=getSchedules(),logs=getLogs(),today=date();
+const box=E('section');box.className='card';host.append(box);box.append(E('h3','1. Schema uit Excel vergelijken'));
+const tbl=E('div');box.append(tbl);
+for(const [name,repeat,slot,dose] of source){const exists=schedules.filter(s=>norm(s.medication||s.name)===norm(name));const p=E('p',name+' | '+(repeat==='weekly'?'woensdag':repeat==='prn'?'indien nodig':'dagelijks')+' | '+slot+' | '+dose+' | '+(exists.length?'reeds schema aanwezig':'nog geen schema'));tbl.append(p);}
+box.append(B('📥 Ontbrekende schema’s toevoegen na controle',async()=>{const missing=source.filter(([name])=>!schedules.some(s=>norm(s.medication||s.name)===norm(name)));if(!missing.length){alert('Geen ontbrekende namen. Controleer de bestaande schema’s hieronder.');return;}if(!confirm(missing.length+' ontbrekende schema’s toevoegen? De bestaande schema’s blijven intact. Controleer daarna alle doseringen en momenten.'))return;await persist(h=>{h.medicationSchedules??=[];for(const [name,repeat,slot,dose] of missing){h.medicationSchedules.push({id:'confirmed_'+Date.now()+'_'+Math.random().toString(36).slice(2),medication:name,dose,active:repeat!=='prn',repeat:repeat==='weekly'?'weekly':repeat==='prn'?'prn':'daily',weekday:repeat==='weekly'?3:null,times:slot?slot.split(','):[],frequency:slot?slot.split(',').length:0,source:'confirmed_excel_15052026'});}});}));
+const edit=E('section');edit.className='card';host.append(edit);edit.append(E('h3','2. Bestaande schema’s aanpassen of stopzetten'));
+for(const s of schedules){const row=E('div');row.style.cssText='border-bottom:1px solid #ddd;padding:10px';edit.append(row);const title=E('strong',String(s.medication||s.name||'Onbekend'));row.append(title);const name=E('input');name.value=s.medication||s.name||'';name.placeholder='Geneesmiddel';const dose=E('input');dose.value=typeof s.dose==='string'?s.dose:JSON.stringify(s.dose??'');dose.placeholder='Dosis';const time=E('input');time.value=(s.times||[]).join(',');time.placeholder='Momenten, gescheiden door komma';const repeat=E('select');for(const [v,t] of [['daily','Dagelijks'],['weekly','Wekelijks'],['prn','Indien nodig']]){const o=E('option',t);o.value=v;o.selected=(s.repeat||'daily')===v;repeat.append(o);}const day=E('select');['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'].forEach((d,i)=>{const o=E('option',d);o.value=i;o.selected=Number(s.weekday)===i;day.append(o);});const active=E('input');active.type='checkbox';active.checked=s.active!==false;row.append(E('div'));for(const x of [name,dose,time,repeat,day,active]){x.style.margin='5px';row.append(x);}row.append(E('span','Actief'));row.append(B('💾 Wijzig schema',async()=>{if(!name.value.trim()||!dose.value.trim()){alert('Naam en dosis verplicht.');return;}if(!confirm('Dit schema wijzigen? Historiek blijft bewaard.'))return;await persist(()=>{s.medication=name.value.trim();s.dose=dose.value.trim();s.times=time.value.split(',').map(x=>x.trim()).filter(Boolean);s.repeat=repeat.value;s.weekday=Number(day.value);s.frequency=s.times.length;s.active=active.checked;});}));}
+const add=E('section');add.className='card';host.append(add);add.append(E('h3','3. Nieuw geneesmiddel'));const n=E('input');n.placeholder='Naam en sterkte';const d=E('input');d.placeholder='Dosis';const t=E('input');t.placeholder='Momenten: ochtend,avond';for(const x of [n,d,t]){x.style.margin='5px';add.append(x);}add.append(B('➕ Toevoegen',async()=>{if(!n.value.trim()||!d.value.trim()||!t.value.trim())return alert('Vul naam, dosis en momenten in.');if(schedules.some(s=>norm(s.medication||s.name)===norm(n.value)))return alert('Er bestaat al een schema met deze naam.');if(!confirm('Nieuw dagelijks schema toevoegen?'))return;await persist(h=>{h.medicationSchedules??=[];const ts=t.value.split(',').map(x=>x.trim()).filter(Boolean);h.medicationSchedules.push({id:'manual_'+Date.now(),medication:n.value.trim(),dose:d.value.trim(),times:ts,frequency:ts.length,repeat:'daily',active:true});});}));
+const todayBox=E('section');todayBox.className='card';host.append(todayBox);todayBox.append(E('h3','4. Vandaag: één tik per geplande dosis'));
+for(const s of schedules.filter(relevant))for(const time of times(s)){const found=logs.find(l=>String(l.scheduleId)===String(s.id)&&String(l.date||l.plannedDate).slice(0,10)===today&&String(l.time||l.plannedTime)===String(time));const row=E('div');row.style.cssText='padding:9px;border-bottom:1px solid #ddd';row.append(E('span',(s.medication||s.name)+' · '+time+' · '+(found?.status||'nog niet geregistreerd')+' '));if(found?.status==='taken'){row.append(E('b','✅ Ingenomen'));}else row.append(B('✓ Ingenomen',async()=>{if(!confirm('Bevestig dat je '+(s.medication||s.name)+' ('+time+') daadwerkelijk hebt ingenomen/toegediend.'))return;await persist(h=>{h.medicationLogs??=[];const matches=h.medicationLogs.filter(l=>String(l.scheduleId)===String(s.id)&&String(l.date||l.plannedDate).slice(0,10)===today&&String(l.time||l.plannedTime)===String(time));if(matches.some(l=>l.status==='taken'))throw Error('Dosis al als ingenomen geregistreerd.');if(matches.length>1)throw Error('Meerdere bestaande registraties: eerst controleren.');if(matches.length){matches[0].status='taken';matches[0].actualDate=today;}else h.medicationLogs.push({id:'confirmed_'+Date.now()+'_'+Math.random().toString(36).slice(2),scheduleId:s.id,medication:s.medication||s.name,dose:s.dose,date:today,time,status:'taken',actualDate:today,created:new Date().toISOString()});});}));todayBox.append(row);}
+if(!schedules.filter(relevant).length)todayBox.append(E('p','Geen actieve schema’s voor vandaag.'));
+todayBox.append(B('📋 Bestaand medicatieoverzicht',()=>window.renderTodayMedication?.()));
+}
+window.renderConfirmedMedicationManager=render;
+const old=window.renderQuickHealthEntry;
+if(typeof old==='function')window.renderQuickHealthEntry=function(...args){const result=old.apply(this,args);const host=document.getElementById('ccvContent');if(host){const button=B('💊 Standaard medicatieschema beheren',render);host.insertBefore(button,host.firstChild);}return result;};
+})();
+
 </script>
 </body>
 </html>

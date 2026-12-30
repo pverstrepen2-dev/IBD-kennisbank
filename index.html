@@ -68210,5 +68210,50 @@ async function renderCaptatieVereniging(name){
  };
 })();
 </script>
+<script>
+// Versie 41: navigatiecontext en medicatiecontrole zonder wijziging aan opgeslagen data.
+(function(){
+ const E=(t,v)=>{const x=document.createElement(t);if(v!=null)x.textContent=v;return x;};
+ const oldNavigator=window.renderDocumentNavigator;
+ if(typeof oldNavigator==='function')window.renderDocumentNavigator=function(library,folder,...rest){window.documentFolderContext={library,folder};return oldNavigator.call(this,library,folder,...rest);};
+ const oldWorkbench=window.renderDocumentWorkbench;
+ if(typeof oldWorkbench==='function')window.renderDocumentWorkbench=async function(id,...args){
+  const content=document.getElementById('ccvContent');
+  const isMap=!!content?.querySelector('#knowledgeNetwork');
+  const isRecent=!!content?.querySelector('.page-title')?.textContent?.includes('Nieuwe documenten');
+  window.documentReturnContext={kind:isMap?'knowledge':isRecent?'recent':window.documentFolderContext?'folder':'documents',folder:window.documentFolderContext?{...window.documentFolderContext}:null};
+  return oldWorkbench.call(this,id,...args);
+ };
+ window.returnToDocumentSource=function(){
+  const context=window.documentReturnContext;
+  if(context?.kind==='knowledge'&&typeof renderKnowledgeMap==='function')return renderKnowledgeMap();
+  if(context?.kind==='recent'&&typeof renderRecentDocuments==='function')return renderRecentDocuments();
+  if(context?.kind==='folder'&&context.folder&&typeof renderDocumentNavigator==='function')return renderDocumentNavigator(context.folder.library,context.folder.folder);
+  if(typeof renderKnowledgeOverview==='function')return renderKnowledgeOverview();
+  if(typeof renderDashboard==='function')return renderDashboard();
+ };
+ // Toon uitsluitend echte registraties. Niet automatisch historische doses genereren.
+ function addMedicationOverview(){
+  const host=document.getElementById('ccvContent');if(!host||!DatabaseService?.cache?.healthData)return;
+  const health=DatabaseService.cache.healthData,logs=Array.isArray(health.medicationLogs)?health.medicationLogs:[];
+  const schedules=Array.isArray(health.medicationSchedules)?health.medicationSchedules:[];
+  const today=new Date(),date=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');
+  const todayLogs=logs.filter(x=>String(x.date||x.plannedDate||'').slice(0,10)===date);
+  const card=E('section');card.className='card';card.id='medicationDailyAudit';
+  card.append(E('h2','💊 Dagelijkse medicatie en registratiecontrole'));
+  card.append(E('p','Actieve schema’s: '+schedules.filter(x=>x.active!==false).length+' | Registraties vandaag: '+todayLogs.length+' | Historische medicatielogs: '+logs.length));
+  const go=E('button','📅 Medicatie vandaag bekijken en afvinken');go.type='button';go.className='action-btn';go.addEventListener('click',()=>{if(typeof renderTodayMedication==='function')renderTodayMedication();});card.append(go);
+  const detail=E('details');detail.append(E('summary','Bekijk geregistreerde doses van vandaag'));const list=E('ul');
+  for(const log of todayLogs){list.append(E('li',String(log.time||log.plannedTime||'')+' · '+String(log.medication||'Onbekend')+' · '+String(log.status||'gepland')));}
+  if(!todayLogs.length)list.append(E('li','Geen logs voor vandaag gevonden. Controleer de schema’s via Medicatie vandaag.'));
+  detail.append(list);card.append(detail);
+  host.prepend(card);
+ }
+ const oldHealth=window.renderHealthDashboard;
+ if(typeof oldHealth==='function')window.renderHealthDashboard=async function(...args){const result=await oldHealth.apply(this,args);addMedicationOverview();return result;};
+ const oldMedication=window.renderMedicationTracker;
+ if(typeof oldMedication==='function')window.renderMedicationTracker=function(...args){const result=oldMedication.apply(this,args);addMedicationOverview();return result;};
+})();
+</script>
 </body>
 </html>

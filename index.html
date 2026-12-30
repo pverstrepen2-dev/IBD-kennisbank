@@ -68655,16 +68655,18 @@ for(const key of ['renderMedicationEffects','renderMedicationIBDImpact']){const 
 // Drankkeuze: zichtbaar voor muis, toetsenbord en schermlezer.
 const style=document.createElement('style');style.textContent=`#ccvContent button[data-drink-choice47]{border:2px solid transparent!important;transition:background-color .15s,border-color .15s}
 #ccvContent button[data-drink-choice47][aria-pressed="true"]{background:#146c43!important;color:white!important;border-color:#08482a!important;box-shadow:0 0 0 3px #b8e8cf!important;font-weight:800!important}
-#ccvContent button[data-drink-choice47]:focus-visible{outline:3px solid #e5a800!important;outline-offset:2px}`;document.head.append(style);
+#ccvContent button[data-drink-choice47]:focus-visible{outline:3px solid #e5a800!important;outline-offset:2px} .daily48Week{display:grid;gap:7px}.daily48WeekRow{display:grid;grid-template-columns:48px minmax(0,1fr) 38px;gap:8px;align-items:center}.daily48Track{height:22px;background:#eef2f7;border-radius:5px;overflow:hidden}.daily48Bar{height:100%;border-radius:5px}.daily48Empty{font-size:11px;color:#566579;text-align:center;line-height:22px} `;document.head.append(style);
 const quick=window.renderQuickHealthEntry;if(typeof quick==='function')window.renderQuickHealthEntry=function(...args){const r=quick.apply(this,args);const host=document.getElementById('ccvContent');const h=[...host.querySelectorAll('h3')].find(x=>x.textContent.includes('Drank toevoegen'));if(h){const section=h.closest('section');const buttons=[...section.querySelectorAll('button')].filter(b=>['Water','Thee','Koffie','Frisdrank','Sap','Andere drank'].includes(b.textContent.trim()));buttons.forEach(b=>b.setAttribute('data-drink-choice47',''));}return r;};
 function report(){
  const host=document.getElementById('ccvContent');if(!host)return;
  const now=new Date(),today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
  const start=new Date(now);start.setDate(start.getDate()-89);const from=[start.getFullYear(),String(start.getMonth()+1).padStart(2,'0'),String(start.getDate()).padStart(2,'0')].join('-');
+ const selectedRange=window.daily53Range;const reportFrom=selectedRange?.from||from;const reportTo=selectedRange?.to||today;
  host.innerHTML=`<h2>🏥 IBD Artsenrapport 2.0</h2><p>Consultatieoverzicht met optionele registratiebijlagen. Beschrijvend, geen medische diagnose.</p>
- <div class="card"><label>Van <input id="arFrom47" type="date" value="${from}"></label> <label>Tot en met <input id="arTo47" type="date" value="${today}"></label><br>
+ <div class="card"><label>Van <input id="arFrom47" type="date" value="${reportFrom}"></label> <label>Tot en met <input id="arTo47" type="date" value="${reportTo}"></label><br>
  <label><input id="arAppendix47" type="checkbox"> Gedetailleerde bijlagen toevoegen</label><br>
- <button class="action-btn" id="arRefresh47" type="button">🔄 Rapport vernieuwen</button> <button class="action-btn" id="arPrint47" type="button">🖨 Afdrukken</button> <button class="action-btn" id="arPdf47" type="button">📕 PDF via afdrukvenster</button> <button class="action-btn" id="arHtml47" type="button">📄 HTML exporteren</button>
+ <label>Activiteit maandtabel <select id="arActivity56"><option value="all">Alle activiteiten</option><option value="work">Werk/studie</option><option value="travel">Reizen</option><option value="social">Sociaal</option><option value="energy">Energie</option><option value="home">Huishouden</option></select></label><br>
+ <button class="action-btn" id="arRefresh47" type="button">📅 Periode toepassen / rapport vernieuwen</button> <button class="action-btn" id="arPrint47" type="button">🖨 Afdrukken</button> <button class="action-btn" id="arPdf47" type="button">📕 PDF via afdrukvenster</button> <button class="action-btn" id="arHtml47" type="button">📄 HTML exporteren</button>
  <button class="action-btn" id="arBack47" type="button">⬅ Terug</button></div><p id="arStatus47" role="status"></p><div id="arOutput47"></div>`;
  const $=id=>document.getElementById(id);
  function make(){const a=$('arFrom47').value,b=$('arTo47').value;if(!day(a)||!day(b)||a>b){$('arStatus47').textContent='Kies een geldige periode: begindatum mag niet na einddatum liggen.';return false;}
@@ -68680,10 +68682,13 @@ function report(){
  `<section><h3>4. Objectieve medische evaluatie</h3><p>CRP, fecale calprotectine, endoscopie en beeldvorming: raadpleeg de afzonderlijke onderzoeks- en bloedrapporten. Deze versie neemt geen onzekere waarden over.</p></section>`,
  `<section><h3>5. Bespreekpunten met de arts</h3><ul><li>Zijn de klachten en meetwaarden voldoende gecontroleerd?</li><li>Moet de behandeling of opvolging aangepast worden?</li><li>Welke bijkomende onderzoeken zijn nodig?</li></ul></section>`];
  if($('arAppendix47').checked){parts.push(`<section><h3>Bijlage A. Datakwaliteit en medicatiecontrole</h3>${diagnosticsHtml(auditData)}</section>`);parts.push(`<section><h3>Bijlage B. Registraties per periode</h3>${m.map(x=>`<h4>${esc(x.label)}</h4><ul>${x.items.slice(0,80).map(y=>`<li>${esc(day(y.date))}: ${esc(y.level??y.hours??y.count??y.value??'waarde niet eenduidig')}</li>`).join('')||'<li>Geen registraties</li>'}</ul>`).join('')}<p>Maximaal 80 registraties per categorie in deze bijlage.</p></section>`);}
+ if(typeof window.dailyFunctioningReportSection48==='function')parts.push(window.dailyFunctioningReportSection48(a,b));
+ if(typeof window.daily55PrintMonthTable==='function')parts.push(window.daily55PrintMonthTable(a,b,$('arActivity56').value));
  $('arOutput47').innerHTML=parts.join('');$('arStatus47').textContent='Rapport bijgewerkt. Gegevens uitsluitend gelezen.';return true;
  }
- function html(){if(!make())return null;const body=$('arOutput47').innerHTML;return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>IBD Artsenrapport 2.0</title><style>body{font:14px/1.55 Arial,sans-serif;max-width:850px;margin:25px auto;padding:0 18px;color:#192d40}section{border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:12px 0;break-inside:avoid}h2,h3{color:#164c75}@media print{body{max-width:none;margin:0}}</style></head><body>${body}<p>Door patiënt ingevoerde gegevens; medische interpretatie vereist.</p></body></html>`;}
+ function html(){if(!make())return null;const body=$('arOutput47').innerHTML;return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>IBD Artsenrapport 2.0</title><style>body{font:14px/1.55 Arial,sans-serif;max-width:850px;margin:25px auto;padding:0 18px;color:#192d40}section{border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:12px 0;break-inside:avoid}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left}thead{display:table-header-group}tr{break-inside:avoid}h2,h3{color:#164c75}@page{size:A4 landscape;margin:12mm}@media print{body{max-width:none;margin:0}table{font-size:11px}th,td{padding:5px}}</style></head><body>${body}<p>Door patiënt ingevoerde gegevens; medische interpretatie vereist.</p></body></html>`;}
  function print(){const text=html();if(!text)return;const w=window.open('','_blank');if(!w){$('arStatus47').textContent='Sta pop-ups toe om af te drukken.';return;}w.document.open();w.document.write(text);w.document.close();setTimeout(()=>{if(!w.closed)w.print();},500);}
+ $('arActivity56').addEventListener('change',make);$('arFrom47').addEventListener('change',make);$('arTo47').addEventListener('change',make);
  $('arRefresh47').addEventListener('click',make);$('arPrint47').addEventListener('click',print);$('arPdf47').addEventListener('click',()=>{print();$('arStatus47').textContent='Kies in het afdrukvenster “Opslaan als PDF”.';});
  $('arHtml47').addEventListener('click',()=>{const text=html();if(!text)return;const u=URL.createObjectURL(new Blob([text],{type:'text/html;charset=utf-8'}));const link=document.createElement('a');link.href=u;link.download='IBD-Artsenrapport-2.0.html';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);});
  $('arBack47').addEventListener('click',()=>{if(typeof window.renderMedicalSummary==='function')window.renderMedicalSummary();});make();
@@ -68692,6 +68697,235 @@ window.renderIBDArtsenrapportV2=report;
 for(const key of ['renderMedicalSummary','renderConsultationReport']){const old=window[key];if(typeof old!=='function')continue;window[key]=function(...args){const r=old.apply(this,args);const host=document.getElementById('ccvContent');if(host&&!host.querySelector('#openArtsenrapport47')){const btn=document.createElement('button');btn.id='openArtsenrapport47';btn.type='button';btn.className='action-btn';btn.textContent='🏥 IBD Artsenrapport 2.0';btn.addEventListener('click',report);host.prepend(btn);}return r;};}
 })();
 
+</script>
+<script>
+/* Dagelijks functioneren v48: eigen gegevensverzameling, geen automatische medische conclusies. */
+(function(){
+'use strict';
+const KEY='dailyFunctioningEntries';
+const E=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+const validDate=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T12:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===v;};
+const data=()=>window.DatabaseService?.cache?.healthData;
+const list=()=>Array.isArray(data()?.[KEY])?data()[KEY]:[];
+const aspects=[['work','💼 Werk of studie'],['travel','🚗 Reizen en verplaatsingen'],['social','👥 Sociale activiteiten'],['energy','⚡ Energie en vermoeidheid'],['home','🏠 Huishouden en zelfstandigheid']];
+const labels={1:'Goed, geen beperkingen',2:'Redelijk, enkele beperkingen',3:'Moeilijk, meerdere beperkingen',4:'Zeer moeilijk, activiteiten niet mogelijk'};
+function render(){
+ const host=document.getElementById('ccvContent');if(!host)return;
+ host.replaceChildren();const title=E('h2','🌍 Dagelijks functioneren');host.append(title,E('p','Korte dagelijkse registratie. Noteer alleen wat je zelf hebt ervaren. Dit is geen gevalideerde IBD-score.'));
+ const back=E('button','⬅ Gezondheid');back.type='button';back.className='action-btn';back.addEventListener('click',()=>window.renderHealthDashboard?.());host.append(back);
+ const card=E('section');card.className='card';host.append(card);
+ const form=E('form');form.id='daily48Form';form.addEventListener('submit',e=>e.preventDefault());card.append(form);
+ const dateLabel=E('label','Datum: '),date=E('input');date.type='date';date.required=true;date.value=today();dateLabel.append(date);form.append(dateLabel);
+ const h=E('h3','Hoe verliep je dag?');form.append(h);
+ const choice=E('div');choice.className='daily48Choices';form.append(choice);let selected=0;
+ for(const n of [1,2,3,4]){const b=E('button',(['🟢','🟡','🟠','🔴'][n-1])+' '+labels[n]);b.type='button';b.dataset.level=String(n);b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>{selected=n;choice.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));});choice.append(b);}
+ form.append(E('h3','Welke activiteiten waren beperkt? (optioneel)'));
+ const checks=E('div');checks.className='daily48Checks';form.append(checks);
+ for(const [key,label] of aspects){const lab=E('label'),cb=E('input');cb.type='checkbox';cb.value=key;lab.append(cb,document.createTextNode(' '+label));checks.append(lab);}
+ const noteLabel=E('label','Korte toelichting (optioneel): '),note=E('textarea');note.maxLength=500;note.rows=2;note.placeholder='Bijvoorbeeld: afspraak afgezegd door vermoeidheid';noteLabel.append(note);form.append(noteLabel);
+ const status=E('p');status.setAttribute('role','status');form.append(status);
+ const save=E('button','💾 Dagregistratie opslaan');save.type='button';save.className='action-btn';form.append(save);
+ function fill(){const found=list().find(x=>x.date===date.value);selected=Number(found?.level)||0;choice.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.level)===selected)));checks.querySelectorAll('input').forEach(x=>x.checked=!!found?.limitations?.includes(x.value));note.value=found?.note||'';status.textContent=found?'Bestaande registratie geladen. Opslaan werkt deze datum bij.':'Nog geen registratie voor deze datum.';}
+ date.addEventListener('change',fill);
+ let busy=false;
+ save.addEventListener('click',async()=>{
+  if(busy)return;if(!validDate(date.value)||date.value>today()){status.textContent='Kies een geldige datum, niet in de toekomst.';return;}
+  if(![1,2,3,4].includes(selected)){status.textContent='Kies eerst hoe je dag verliep.';return;}
+  const h=data();if(!h){status.textContent='Gezondheidsgegevens niet geladen. Meld je eerst aan.';return;}
+  const current=Array.isArray(h[KEY])?h[KEY]:[];
+  const old=structuredClone(current),existing=current.find(x=>x.date===date.value);
+  if(existing&&!confirm('Bestaande dagregistratie voor '+date.value+' vervangen?'))return;
+  const record={id:existing?.id||'df48_'+Date.now(),date:date.value,level:selected,limitations:[...checks.querySelectorAll('input:checked')].map(x=>x.value),note:note.value.trim(),updated:new Date().toISOString(),created:existing?.created||new Date().toISOString(),schemaVersion:1};
+  busy=true;save.disabled=true;status.textContent='Opslaan in OneDrive...';
+  try{h[KEY]=current.filter(x=>x.date!==date.value);h[KEY].push(record);await DatabaseService.save();status.textContent='✅ Dagregistratie opgeslagen voor '+date.value;showHistory();}
+  catch(err){h[KEY]=old;status.textContent='❌ Opslaan niet bevestigd. Vorige gegevens hersteld: '+(err?.message||err);}
+  finally{busy=false;save.disabled=false;}
+ });
+ const history=E('section');history.className='card';host.append(history);
+ function showHistory(){history.replaceChildren(E('h3','Recente registraties'));const rows=[...list()].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,14);if(!rows.length){history.append(E('p','Nog geen registraties.'));return;}const ul=E('ul');for(const x of rows){const li=E('li',x.date+' · '+(labels[x.level]||'Onbekend')+' · '+(x.limitations||[]).map(k=>aspects.find(a=>a[0]===k)?.[1]||k).join(', '));ul.append(li);}history.append(ul);}
+
+ function weekChart(){
+   const section=E('section');section.className='card';section.append(E('h3','📊 Dagelijks functioneren: afgelopen 7 dagen'));
+   const p=E('p','1 = goed, 4 = zeer moeilijk. Een ontbrekende registratie is geen goede of slechte dag.');section.append(p);
+   const chart=E('div');chart.className='daily48Week';chart.setAttribute('role','img');
+   const dates=[];const base=new Date(today()+'T12:00:00');
+   for(let i=6;i>=0;i--){const d=new Date(base);d.setDate(base.getDate()-i);dates.push([d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'));}
+   for(const d of dates){const row=E('div');row.className='daily48WeekRow';const label=E('span',d.slice(5));const entry=list().find(x=>x.date===d);const n=Number(entry?.level);const track=E('div');track.className='daily48Track';if(n>=1&&n<=4){const bar=E('div');bar.className='daily48Bar';bar.style.width=(n*25)+'%';bar.style.background=['#2e7d32','#d4a017','#e87817','#c62828'][n-1];track.append(bar);}else{track.textContent='Niet ingevuld';track.classList.add('daily48Empty');}row.append(label,track,E('span',n>=1&&n<=4?String(n)+'/4':'–'));chart.append(row);}
+   section.append(chart);history.before(section);return section;
+ }
+ let weekPanel=weekChart();
+ const refreshWeek=()=>{weekPanel.remove();weekPanel=weekChart();};
+ const originalShowHistory=showHistory;
+ showHistory=function(){originalShowHistory();refreshWeek();};
+ fill();showHistory();
+}
+window.renderDailyFunctioning48=render;
+const style=E('style');style.textContent=`#daily48Form .daily48Choices{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#daily48Form .daily48Choices button{border:2px solid #cbd5e1;border-radius:9px;padding:12px;background:#f1f5f9;color:#1f2937;cursor:pointer}#daily48Form .daily48Choices button[aria-pressed="true"]{background:#176a43;color:#fff;border-color:#08482a;box-shadow:0 0 0 3px #b8e8cf;font-weight:bold}#daily48Form .daily48Checks{display:grid;gap:8px;margin:10px 0}#daily48Form textarea{display:block;width:100%;box-sizing:border-box;padding:10px}#daily48Form button:focus-visible{outline:3px solid #e5a800;outline-offset:2px} .daily48Week{display:grid;gap:7px}.daily48WeekRow{display:grid;grid-template-columns:48px minmax(0,1fr) 38px;gap:8px;align-items:center}.daily48Track{height:22px;background:#eef2f7;border-radius:5px;overflow:hidden}.daily48Bar{height:100%;border-radius:5px}.daily48Empty{font-size:11px;color:#566579;text-align:center;line-height:22px} `;document.head.append(style);
+function button(label){const b=E('button',label);b.type='button';b.className='action-btn';b.addEventListener('click',render);return b;}
+function addButton(where){const host=document.getElementById('ccvContent');if(!host||host.querySelector('.daily48Nav'))return;const b=button('🌍 Dagelijks functioneren');b.classList.add('daily48Nav');host.prepend(b);}
+for(const key of ['renderHealthDashboard','renderQuickHealthEntry']){const old=window[key];if(typeof old!=='function')continue;window[key]=function(...args){const result=old.apply(this,args);if(result&&typeof result.then==='function')return result.then(value=>{addButton(key);return value;});addButton(key);return result;};}
+window.dailyFunctioningReportSection48=function(from,to){const entries=list().filter(x=>x&&validDate(x.date)&&x.date>=from&&x.date<=to);const n=entries.length;
+ const limited=entries.filter(x=>Number(x.level)>=2).length,hard=entries.filter(x=>Number(x.level)>=3).length;
+ const counts=aspects.map(([key,label])=>({label,n:entries.filter(x=>Array.isArray(x.limitations)&&x.limitations.includes(key)).length}));
+ const days=[];const end=new Date(to+'T12:00:00Z');for(let i=6;i>=0;i--){const d=new Date(end);d.setUTCDate(end.getUTCDate()-i);const key=d.toISOString().slice(0,10);if(key<from)continue;const entry=entries.find(x=>x.date===key);const level=Number(entry?.level);days.push(`<tr><td>${esc(key)}</td><td>${level>=1&&level<=4?level+' / 4':'Niet geregistreerd'}</td></tr>`);}
+ return `<section><h3>6. Dagelijks functioneren en ervaren levenskwaliteit</h3><p>Binnen de geselecteerde rapportperiode zijn <b>${n}</b> dagen door de patiënt beoordeeld. ${n?`Op <b>${limited}</b> ingevulde dagen werden beperkingen gemeld, waarvan op <b>${hard}</b> dagen meerdere of ernstige beperkingen.`:'Geen gegevens beschikbaar.'}</p><ul>${counts.map(x=>`<li>${esc(x.label)}: ${x.n} keer aangeduid</li>`).join('')}</ul><h4>Laatste zeven kalenderdagen binnen de rapportperiode</h4><table><thead><tr><th>Datum</th><th>Ervaren beperking</th></tr></thead><tbody>${days.join('')}</tbody></table><p>Interpretatie: patiëntgerapporteerde functionele belasting, uitsluitend gebaseerd op ingevulde dagen. Ontbrekende dagen zijn onbekend en tellen niet als klachtenvrij. De vierpuntsschaal is een eigen registratiehulpmiddel, geen gevalideerde IBD-levenskwaliteitsscore. Bespreek opvallende veranderingen samen met klachten en objectieve onderzoeksresultaten.</p></section>`;
+};
+})();
+
+</script>
+<script>
+/* V50: filters, activiteitengrafiek en vorige-weekvergelijking; uitsluitend lezen. */
+(function(){
+'use strict';
+const categories=[['all','Alle activiteiten'],['work','Werk of studie'],['travel','Reizen en verplaatsingen'],['social','Sociale activiteiten'],['energy','Energie en vermoeidheid'],['home','Huishouden en zelfstandigheid']];
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-');
+const add=(date,n)=>{const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+n);return iso(d);};
+const data=()=>Array.isArray(window.DatabaseService?.cache?.healthData?.dailyFunctioningEntries)?window.DatabaseService.cache.healthData.dailyFunctioningEntries:[];
+const node=(tag,text)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;return x;};
+function mount(){
+ const host=document.getElementById('ccvContent');const form=host?.querySelector('#daily48Form');if(!form||host.querySelector('#daily50'))return;
+ const old=[...host.querySelectorAll('section.card')].find(x=>x.querySelector('.daily48Week'));if(old)old.hidden=true;
+ const box=node('section');box.className='card';box.id='daily50';const title=node('h3','📊 Functioneren per activiteit');box.append(title);
+ const controls=node('div');controls.className='daily50Controls';box.append(controls);
+ const period=node('select');for(const [k,v] of [['week','Laatste 7 dagen'],['month','Deze maand'],['quarter','Dit kwartaal']])period.add(new Option(v,k));
+ const activity=node('select');for(const [k,v] of categories)activity.add(new Option(v,k));
+ const pl=node('label','Periode: '),al=node('label','Activiteit: ');pl.append(period);al.append(activity);controls.append(pl,al);
+ const summary=node('p');summary.setAttribute('aria-live','polite');box.append(summary);
+ const chart=node('div');chart.className='daily50Chart';box.append(chart);
+ const comparison=node('div');comparison.className='daily50Comparison';box.append(comparison);
+ form.closest('section')?.after(box);
+ function update(){
+  const now=new Date();let end=iso(now),begin=period.value==='week'?add(end,-6):period.value==='month'?iso(new Date(now.getFullYear(),now.getMonth(),1)):iso(new Date(now.getFullYear(),Math.floor(now.getMonth()/3)*3,1));
+  const range=window.daily53Range;if(range&&range.from&&range.to){begin=range.from;end=range.to;}
+  const key=activity.value,days=[];for(let d=begin;d<=end;d=add(d,1)){days.push(d);if(days.length>3660)break;}
+  const entries=data();const byDate=new Map(entries.filter(x=>x?.date).map(x=>[x.date,x]));
+  const valid=x=>x&&Number.isInteger(Number(x.level))&&Number(x.level)>=1&&Number(x.level)<=4;
+  const series=days.map(d=>{const x=byDate.get(d);if(!valid(x))return {date:d,level:null,limited:null};return {date:d,level:Number(x.level),limited:key==='all'?Number(x.level)>=2:Array.isArray(x.limitations)&&x.limitations.includes(key)};});
+  const known=series.filter(x=>x.level!==null);const affected=known.filter(x=>x.limited).length;
+  summary.textContent=`${begin} t/m ${end}: ${known.length} van ${days.length} dagen geregistreerd. ${affected} geregistreerde dagen met ${key==='all'?'een beperking':'een beperking voor deze activiteit'}.`;
+  chart.replaceChildren();const list=node('div');list.className='daily50Rows';chart.append(list);
+  const display=series.length<=14?series:series.filter((_,i)=>i%Math.ceil(series.length/20)===0||i===series.length-1);
+  for(const x of display){const row=node('div');row.className='daily50Row';const label=node('span',x.date.slice(5));const track=node('div');track.className='daily50Track';const detail=node('span');if(x.level===null){detail.textContent='–';track.textContent='Niet ingevuld';track.classList.add('daily50Missing');}
+   else if(key==='all'){const bar=node('div');bar.className='daily50Bar';bar.style.width=x.level*25+'%';bar.style.background=['#2e7d32','#c59a16','#e87817','#c62828'][x.level-1];track.append(bar);detail.textContent=x.level+'/4';}
+   else{const bar=node('div');bar.className='daily50Bar';bar.style.width=x.limited?'100%':'12%';bar.style.background=x.limited?'#d97706':'#2e7d32';track.append(bar);detail.textContent=x.limited?'Beperkt':'Nee';}
+   row.append(label,track,detail);list.append(row);}
+  if(period.value!=='week')chart.append(node('p','Voor de leesbaarheid worden maximaal circa 20 datumpunten getoond. De telling gebruikt alle ingevulde dagen.'));
+  const current=Array.from({length:7},(_,i)=>add(end,i-6));const previous=current.map(d=>add(d,-7));
+  const count=dates=>{const found=dates.map(d=>byDate.get(d)).filter(valid);return {n:found.length,limited:found.filter(x=>key==='all'?Number(x.level)>=2:Array.isArray(x.limitations)&&x.limitations.includes(key)).length};};
+  const c=count(current),p=count(previous);comparison.replaceChildren(node('h4','Vergelijking met vorige week'));
+  comparison.append(node('p',`Deze week: ${c.limited} van ${c.n} ingevulde dagen met beperkingen. Vorige week: ${p.limited} van ${p.n} ingevulde dagen.`));
+  if(c.n===7&&p.n===7){const delta=c.limited-p.limited;comparison.append(node('strong',delta===0?'Gelijk aantal dagen met beperkingen.':delta>0?`${delta} dag(en) meer met beperkingen.`:`${-delta} dag(en) minder met beperkingen.`));}
+  else comparison.append(node('p','Geen betrouwbare week-op-weekconclusie: niet alle 14 kalenderdagen zijn ingevuld.'));
+  comparison.append(node('small','Bij activiteitfilters betekent “beperkt” dat de activiteit expliciet werd aangevinkt. Niet aangevinkt is geen bewijs dat de activiteit werd uitgevoerd.'));
+ }
+ period.addEventListener('change',update);activity.addEventListener('change',update);update();
+ const status=form.querySelector('[role="status"]');if(status){const observer=new MutationObserver(()=>{if(status.textContent.includes('Dagregistratie opgeslagen'))update();});observer.observe(status,{childList:true,characterData:true,subtree:true});}
+}
+const css=node('style');css.textContent=`#ccvContent section.card:has(.daily48Week){display:none!important}#daily50 .daily50Controls{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}#daily50 select{padding:8px;border-radius:6px;max-width:100%}#daily50 .daily50Rows{display:grid;gap:6px}#daily50 .daily50Row{display:grid;grid-template-columns:48px minmax(0,1fr) 72px;align-items:center;gap:8px;font-size:12px}#daily50 .daily50Track{background:#eef2f7;border-radius:5px;height:22px;overflow:hidden}#daily50 .daily50Bar{height:100%;border-radius:5px}#daily50 .daily50Missing{text-align:center;color:#64748b;font-size:11px;line-height:22px}#daily50 .daily50Comparison{border-top:1px solid #cbd5e1;margin-top:15px;padding-top:10px}#daily50 select:focus-visible{outline:3px solid #e5a800}`;document.head.append(css);
+const old=window.renderDailyFunctioning48;if(typeof old==='function')window.renderDailyFunctioning48=function(...args){const result=old.apply(this,args);mount();return result;};
+})();
+
+</script>
+<script>
+/* Versie 51: jaartotaal, CSV en rapportgrafieken. Uitsluitend lezen. */
+(function(){
+'use strict';
+const labels=[['work','Werk/studie'],['travel','Reizen'],['social','Sociaal'],['energy','Energie'],['home','Huishouden']];
+const rows=()=>Array.isArray(window.DatabaseService?.cache?.healthData?.dailyFunctioningEntries)?window.DatabaseService.cache.healthData.dailyFunctioningEntries:[];
+const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return [d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-');};
+const valid=r=>r&&/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')&&Number(r.level)>=1&&Number(r.level)<=4;
+function yearly(year=new Date().getFullYear()){const entries=rows().filter(x=>valid(x)&&x.date.startsWith(year+'-'));const count=entries.length;const limitations=entries.filter(x=>Number(x.level)>=2).length;const severe=entries.filter(x=>Number(x.level)>=3).length;const byMonth=Array.from({length:12},(_,i)=>entries.filter(x=>Number(x.date.slice(5,7))===i+1).length);return {year,entries,count,limitations,severe,byMonth};}
+function csv(){const headers=['Datum','Dagscore (1-4)','Werk/studie','Reizen','Sociaal','Energie','Huishouden','Opmerking'];const cell=v=>'"'+String(v??'').replace(/^[=+@\-\t\r]/,'\u0027$&').replace(/"/g,'""')+'"';const sorted=[...rows()].filter(valid).sort((a,b)=>a.date.localeCompare(b.date));const lines=['sep=;',headers.map(cell).join(';'),...sorted.map(r=>[r.date.slice(8,10)+'/'+r.date.slice(5,7)+'/'+r.date.slice(0,4),r.level,...labels.map(([k])=>r.limitations?.includes(k)?'Ja':'Nee'),r.note||''].map(cell).join(';'))];const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='dagelijks-functioneren-'+today()+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+function addControls(){const host=document.getElementById('ccvContent');const panel=host?.querySelector('#daily50');if(!panel||panel.querySelector('#daily51'))return;
+ const block=document.createElement('div');block.id='daily51';block.className='daily51';const y=yearly();block.innerHTML=`<h3>📆 Jaaroverzicht ${y.year}</h3><p><b>${y.count}</b> geregistreerde dagen · <b>${y.limitations}</b> dagen met beperkingen · <b>${y.severe}</b> dagen met meerdere of ernstige beperkingen.</p><p>Maandoverzicht: aantallen ingevulde dagen, niet de ernst van IBD.</p><div class="daily51Months">${y.byMonth.map((n,i)=>`<div class="daily51Month"><span>${['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'][i]}</span><div class="daily51Track"><div style="width:${Math.min(100,n/31*100)}%"></div></div><strong>${n}</strong></div>`).join('')}</div><p>Niet-ingevulde dagen worden niet als klachtenvrij beschouwd.</p>`;
+ const btn=document.createElement('button');btn.type='button';btn.className='action-btn';btn.textContent='📥 Dagelijks functioneren exporteren als CSV';btn.addEventListener('click',csv);block.append(btn);panel.after(block);
+ const picker=document.createElement('select');picker.setAttribute('aria-label','Selecteer jaar');
+ const years=[...new Set([new Date().getFullYear(),...rows().filter(valid).map(x=>Number(x.date.slice(0,4)))])].filter(y=>y>=1900&&y<=new Date().getFullYear()).sort((a,b)=>b-a);
+ for(const year of years)picker.add(new Option(String(year),String(year)));
+ const label=document.createElement('label');label.textContent='Kies jaar: ';label.append(picker);block.insertBefore(label,block.children[1]);
+ picker.addEventListener('change',()=>{const v=yearly(Number(picker.value));block.querySelector('h3').textContent='📆 Jaaroverzicht '+v.year;
+ const paragraphs=block.querySelectorAll('p');paragraphs[0].textContent=v.count+' geregistreerde dagen · '+v.limitations+' dagen met beperkingen · '+v.severe+' dagen met meerdere of ernstige beperkingen.';
+ const monthRows=block.querySelectorAll('.daily51Month');v.byMonth.forEach((n,i)=>{monthRows[i].querySelector('strong').textContent=n;monthRows[i].querySelector('.daily51Track>div').style.width=Math.min(100,n/31*100)+'%';});});
+
+}
+const old=window.renderDailyFunctioning48;if(typeof old==='function')window.renderDailyFunctioning48=function(...args){const r=old.apply(this,args);addControls();return r;};
+const previous=window.dailyFunctioningReportSection48;
+if(typeof previous==='function')window.dailyFunctioningReportSection48=function(from,to){const base=previous(from,to);const entries=rows().filter(x=>valid(x)&&x.date>=from&&x.date<=to);const n=entries.length;
+ const bars=labels.map(([key,label])=>{const count=entries.filter(x=>Array.isArray(x.limitations)&&x.limitations.includes(key)).length;const width=n?Math.round(count/n*100):0;return `<div style="display:grid;grid-template-columns:110px 1fr 45px;gap:8px;align-items:center;margin:8px 0;break-inside:avoid"><span>${escape(label)}</span><div style="background:#edf2f7;border-radius:4px;height:18px"><div style="background:#2f7a6d;width:${width}%;height:18px;border-radius:4px"></div></div><strong>${count}/${n}</strong></div>`;}).join('');
+ const first=from.slice(0,4),last=to.slice(0,4);const years=[];for(let year=Number(first);year<=Number(last)&&years.length<20;year++){const e=entries.filter(x=>x.date.startsWith(year+'-'));years.push(`<li>${year}: ${e.length} ingevulde dagen; ${e.filter(x=>Number(x.level)>=2).length} dagen met beperkingen.</li>`);}
+ const sorted=[...entries].sort((a,b)=>a.date.localeCompare(b.date));
+ const midpoint=new Date((new Date(from+'T12:00:00Z').getTime()+new Date(to+'T12:00:00Z').getTime())/2).toISOString().slice(0,10);
+ const early=sorted.filter(x=>x.date<=midpoint),late=sorted.filter(x=>x.date>midpoint);
+ const days=(a,b)=>Math.max(1,Math.round((new Date(b+'T12:00:00Z')-new Date(a+'T12:00:00Z'))/86400000)+1);
+ const coverageEarly=early.length/days(from,midpoint),coverageLate=late.length/days(new Date(new Date(midpoint+'T12:00:00Z').getTime()+86400000).toISOString().slice(0,10),to);
+ const rate=a=>a.length?a.filter(x=>Number(x.level)>=2).length/a.length:0;
+ const diff=Math.round((rate(late)-rate(early))*100);
+ const trend=coverageEarly>=0.7&&coverageLate>=0.7&&early.length>=3&&late.length>=3?(Math.abs(diff)<10?'Het aandeel dagen met beperkingen bleef ongeveer gelijk.':diff>0?'Het aandeel ingevulde dagen met beperkingen nam toe.':'Het aandeel ingevulde dagen met beperkingen nam af.'):'Onvoldoende gelijkmatig ingevulde registraties voor een betrouwbare trendvergelijking.';
+ return base+`<section><h3>Korte trendduiding</h3><p>${trend}</p><p>Vergelijking van de eerste en tweede helft van de rapportperiode. Eerste helft: ${early.length} registraties; tweede helft: ${late.length}. Dit is een beschrijvende vergelijking, geen bewijs van verandering in IBD-ontstekingsactiviteit.</p></section><section><h3>Bijlage: functioneren per activiteit</h3><p>Geregistreerde beperkingen per activiteit binnen de rapportperiode (${escape(from)} t/m ${escape(to)}). Balken geven het aandeel van ingevulde dagen weer, niet de medische ernst.</p>${bars||'<p>Geen gegevens.</p>'}<h4>Jaartotalen binnen de gekozen periode</h4><ul>${years.join('')}</ul><p>Alleen patiëntregistraties. Geen gevalideerde IBD-activiteitsscore.</p></section>`;
+};
+const css=document.createElement('style');css.textContent=`#daily51{border:1px solid #cbd5e1;border-radius:10px;padding:15px;margin:14px 0}#daily51 .daily51Months{display:grid;gap:6px}#daily51 .daily51Month{display:grid;grid-template-columns:38px minmax(0,1fr) 28px;gap:8px;align-items:center;font-size:13px}#daily51 .daily51Track{height:16px;background:#eef2f7;border-radius:4px;overflow:hidden}#daily51 .daily51Track>div{height:100%;background:#287c75}`;document.head.append(css);
+})();
+
+</script>
+<script>
+/* V53: datumbereik op het overzicht en afzonderlijke gefilterde CSV-export. */
+(function(){
+'use strict';
+const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const valid=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(new Date(d+'T12:00:00Z'))&&new Date(d+'T12:00:00Z').toISOString().slice(0,10)===d;
+function mount(){const panel=document.getElementById('daily50');if(!panel||panel.querySelector('#daily53'))return;
+ const box=document.createElement('div');box.id='daily53';box.style.cssText='border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:12px 0';
+ const today=iso(new Date()),start=new Date();start.setDate(start.getDate()-29);
+ box.innerHTML='<h4>📅 Eigen datumbereik</h4><label>Van <input type="date" id="daily53From"></label> <label>Tot en met <input type="date" id="daily53To"></label><br><button type="button" class="action-btn" id="daily53Apply">Toepassen</button> <button type="button" class="action-btn" id="daily53Reset">Herstellen</button> <button type="button" class="action-btn" id="daily53Csv">CSV van gekozen periode</button> <button type="button" class="action-btn" id="daily54Clear">🧹 Wis alle filters</button><p id="daily53Status" role="status"></p><div id="daily54Months"></div>';
+ panel.querySelector('.daily50Controls')?.after(box);
+ const $=id=>box.querySelector('#'+id);$('daily53From').value=iso(start);$('daily53To').value=today;
+ const refresh=()=>{const sel=panel.querySelector('select');if(sel)sel.dispatchEvent(new Event('change',{bubbles:true}));};
+ $('daily53Apply').addEventListener('click',()=>{const from=$('daily53From').value,to=$('daily53To').value;if(!valid(from)||!valid(to)||from>to){$('daily53Status').textContent='Kies een geldig begin- en einddatum.';return;}if((new Date(to)-new Date(from))/86400000>3659){$('daily53Status').textContent='Selecteer maximaal 10 jaar.';return;}window.daily53Range={from,to};refresh();renderMonths();$('daily53Status').textContent='Periode toegepast: '+from+' t/m '+to;});
+ $('daily53Reset').addEventListener('click',()=>{window.daily53Range=null;refresh();renderMonths();$('daily53Status').textContent='Standaardperiode hersteld.';});
+ function renderMonths(){const range=window.daily53Range;const area=$('daily54Months');area.replaceChildren();if(!range)return;
+ const records=(window.DatabaseService?.cache?.healthData?.dailyFunctioningEntries||[]).filter(r=>r?.date>=range.from&&r.date<=range.to);
+ const totals=new Map();for(const r of records){const month=r.date.slice(0,7);const current=totals.get(month)||{registered:0,limited:0};current.registered++;if(Number(r.level)>=2)current.limited++;totals.set(month,current);}
+ const title=document.createElement('h4');title.textContent='Maandtotalen binnen gekozen bereik';area.append(title);
+ const table=document.createElement('table');table.style.cssText='width:100%;border-collapse:collapse';const head=document.createElement('tr');for(const label of ['Maand','Ingevulde dagen','Dagen met beperkingen']){const th=document.createElement('th');th.textContent=label;th.style.padding='6px';head.append(th);}table.append(head);
+ for(let m=range.from.slice(0,7);m<=range.to.slice(0,7);){const values=totals.get(m)||{registered:0,limited:0};const tr=document.createElement('tr');for(const value of [m,values.registered,values.limited]){const td=document.createElement('td');td.textContent=value;td.style.padding='6px';tr.append(td);}table.append(tr);const [y,mo]=m.split('-').map(Number);m=(mo===12?y+1:y)+'-'+String(mo===12?1:mo+1).padStart(2,'0');}area.append(table);
+ const p=document.createElement('p');p.textContent='Alleen registraties binnen het gekozen bereik; ontbrekende dagen zijn onbekend.';area.append(p);
+ }
+ $('daily54Clear').addEventListener('click',()=>{window.daily53Range=null;$('daily53From').value='';$('daily53To').value='';const selects=panel.querySelectorAll('.daily50Controls select');if(selects[0])selects[0].value='week';if(selects[1])selects[1].value='all';refresh();renderMonths();$('daily53Status').textContent='Alle datum- en activiteitfilters gewist.';});
+ $('daily53Csv').addEventListener('click',()=>{const range=window.daily53Range;if(!range){$('daily53Status').textContent='Klik eerst op Toepassen om de CSV-periode te kiezen.';return;}
+ const records=(window.DatabaseService?.cache?.healthData?.dailyFunctioningEntries||[]).filter(r=>r?.date>=range.from&&r.date<=range.to).sort((a,b)=>a.date.localeCompare(b.date));
+ const keys=['work','travel','social','energy','home'];const quote=v=>'"'+String(v??'').replace(/^[=+@\-\t\r]/,"'$&").replace(/"/g,'""')+'"';
+ const lines=['sep=;',['Datum','Dagscore','Werk/studie','Reizen','Sociaal','Energie','Huishouden','Opmerking'].map(quote).join(';'),...records.map(r=>[r.date.slice(8,10)+'/'+r.date.slice(5,7)+'/'+r.date.slice(0,4),r.level,...keys.map(k=>r.limitations?.includes(k)?'Ja':'Nee'),r.note||''].map(quote).join(';'))];
+ const url=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='dagelijks-functioneren-'+range.from+'-'+range.to+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);$('daily53Status').textContent=records.length+' registraties geëxporteerd.';
+ });
+}
+const old=window.renderDailyFunctioning48;if(typeof old==='function')window.renderDailyFunctioning48=function(...args){window.daily53Range=null;const result=old.apply(this,args);mount();return result;};
+})();
+</script>
+<script>
+/* Versie 55: afdrukbare maandtabel, uitsluitend gelezen uit dagregistraties. */
+(function(){
+'use strict';
+window.daily55PrintMonthTable=function(from,to,activity='all'){
+ const allowed={all:'Alle activiteiten',work:'Werk/studie',travel:'Reizen',social:'Sociaal',energy:'Energie',home:'Huishouden'};
+ if(!Object.hasOwn(allowed,activity))activity='all';
+ const records=(window.DatabaseService?.cache?.healthData?.dailyFunctioningEntries||[]).filter(r=>r&&typeof r.date==='string'&&r.date>=from&&r.date<=to&&Number(r.level)>=1&&Number(r.level)<=4);
+ const byMonth=new Map(),total={registered:0,limited:0,severe:0};
+ for(const r of records){const m=r.date.slice(0,7);const v=byMonth.get(m)||{registered:0,limited:0,severe:0};
+  const affected=activity==='all'?Number(r.level)>=2:Array.isArray(r.limitations)&&r.limitations.includes(activity);
+  v.registered++;total.registered++;if(affected){v.limited++;total.limited++;}if(Number(r.level)>=3){v.severe++;total.severe++;}byMonth.set(m,v);
+ }
+ const lines=[];for(let m=from.slice(0,7);m<=to.slice(0,7);){const x=byMonth.get(m)||{registered:0,limited:0,severe:0};lines.push(`<tr><td>${m}</td><td>${x.registered}</td><td>${x.limited}</td><td>${x.severe}</td></tr>`);const [y,mo]=m.split('-').map(Number);m=(mo===12?y+1:y)+'-'+String(mo===12?1:mo+1).padStart(2,'0');if(lines.length>120)break;}
+ const pct=n=>total.registered?((100*n/total.registered).toLocaleString('nl-BE',{maximumFractionDigits:1})+'%'):'n.v.t.';
+ const totalRow=`<tr style="background:#eaf3f8;font-weight:bold"><th>Totaal geselecteerde periode</th><td>${total.registered?'100% ('+total.registered+' dagen)':'n.v.t. (0 dagen)'}</td><td>${pct(total.limited)} (${total.limited} dagen)</td><td>${pct(total.severe)} (${total.severe} dagen)</td></tr>`;
+ return `<section class="daily55Print"><h3>Maandoverzicht dagelijks functioneren</h3><p>Rapportperiode: ${from} t/m ${to}. Activiteit: ${allowed[activity]}. Alleen door patiënt ingevulde dagen.</p><table style="width:100%;border-collapse:collapse"><thead><tr><th>Maand</th><th>Ingevulde dagen</th><th>Met beperking (${allowed[activity]})</th><th>Dagscore 3 of 4 (algemeen)</th></tr></thead><tbody>${lines.join('')}</tbody><tfoot>${totalRow}</tfoot></table><div class="daily57Legend" style="border:1px solid #cbd5e1;border-radius:6px;padding:10px;margin-top:12px;break-inside:avoid"><h4>Legenda beperkingsscores (eigen dagregistratie)</h4><ul style="list-style:none;padding:0;margin:6px 0"><li>🟢 <strong>1</strong> · Goed: geen beperkingen</li><li>🟡 <strong>2</strong> · Redelijk: enkele beperkingen</li><li>🟠 <strong>3</strong> · Moeilijk: meerdere beperkingen</li><li>🔴 <strong>4</strong> · Zeer moeilijk: activiteiten niet mogelijk</li></ul><small>Score 2–4 telt als een dag met beperkingen. Score 3–4 telt als meerdere of ernstige beperkingen. Dit is geen gevalideerde medische score.</small></div><p>De kolom met dagscore 3 of 4 is onafhankelijk van het gekozen activiteitfilter. Percentages zijn berekend ten opzichte van het aantal ingevulde dagen in de geselecteerde periode, niet ten opzichte van alle kalenderdagen. Bij nul registraties wordt geen percentage berekend. Niet-aangevinkte activiteiten zijn niet noodzakelijk uitgevoerd. Ontbrekende dagen zijn onbekend.</p></section>`;
+};
+const style=document.createElement('style');style.textContent=`#arOutput47 .daily55Print table,#daily54Months table{width:100%;border-collapse:collapse}#arOutput47 .daily55Print th,#arOutput47 .daily55Print td,#daily54Months th,#daily54Months td{border:1px solid #cbd5e1;padding:7px;text-align:left}@media print{@page{size:A4 landscape;margin:12mm}.daily55Print{break-inside:auto}.daily55Print thead{display:table-header-group}.daily55Print tr{break-inside:avoid}}`;document.head.append(style);
+})();
 </script>
 </body>
 </html>

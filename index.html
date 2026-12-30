@@ -56910,6 +56910,7 @@ async function renderDocumentWorkbench(
     fileId
 )
 {
+    window.documentWorkbenchReturn = document.getElementById('knowledgeNetwork') ? 'knowledge' : document.querySelector('#ccvContent .page-title')?.textContent?.includes('Nieuwe documenten') ? 'recent' : (window.documentWorkbenchReturn || 'recent');
     const item =
         globalIndex.find(
             x =>
@@ -57018,7 +57019,7 @@ console.log(
 <button
 class="action-btn"
 onclick="
-renderRecentDocuments()
+returnFromDocumentWorkbench()
 ">
 ⬅ Terug
 </button>
@@ -57091,11 +57092,23 @@ if(isPdf)
         !item["@microsoft.graph.downloadUrl"]
     )
     {
-        window.open(
-            extractHref(item.webUrl),
-            "_blank"
-        );
-
+        const viewer = document.getElementById("pdfViewer");
+        if(viewer){
+            viewer.replaceChildren();
+            const message = document.createElement("p");
+            message.textContent = "Deze PDF kan niet rechtstreeks geladen worden: er is geen geldige downloadlink beschikbaar.";
+            viewer.append(message);
+            const source = extractHref(item.webUrl);
+            if(source){
+                const link = document.createElement("a");
+                link.textContent = "Open origineel in OneDrive";
+                link.href = source;
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+                link.className = "action-btn";
+                viewer.append(link);
+            }
+        }
         return;
     }
 
@@ -68202,6 +68215,19 @@ async function renderCaptatieVereniging(name){
   const details=document.getElementById('knowledgeDetails');if(details){details.style.minWidth='260px';details.style.maxHeight='650px';details.setAttribute('aria-label','Details van geselecteerd kennisitem');}
  };
 })();
+</script>
+
+<script>
+// Documentnavigatie vanuit Knowledge Hub of Nieuwe documenten.
+async function returnFromDocumentWorkbench(){
+  if(window.documentWorkbenchReturn==='knowledge' && typeof renderKnowledgeMap==='function'){
+    await renderKnowledgeMap();
+  }else if(typeof renderRecentDocuments==='function'){
+    renderRecentDocuments();
+  }else if(typeof renderDashboard==='function'){
+    renderDashboard();
+  }
+}
 </script>
 </body>
 </html>

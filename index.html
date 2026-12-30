@@ -20666,6 +20666,59 @@ ${report.disclaimer}
 
 
 
+<script>
+/* V52 - gecontroleerd taxonomiebeheer, uitsluitend wijzigingen in geladen zoekindex. */
+window.AITaxonomyManagerV52 = (() => {
+  const state={proposals:[],rejected:new Set(),accepted:new Set()};
+  const norm=v=>String(v??'').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const text=(tag,content)=>{const el=document.createElement(tag);el.textContent=content;return el;};
+  const index=()=>typeof globalIndex!=='undefined'&&Array.isArray(globalIndex)?globalIndex:[];
+  const rules=[
+    {label:'Voeding',re:/\b(voeding|dieet|nutrition|voedingsmiddel|maaltijd)\b/i},
+    {label:'Medicatie',re:/\b(medicatie|geneesmiddel|infliximab|rem(s)?ima|therapie)\b/i},
+    {label:'IBD',re:/\b(crohn|colitis|ibd|darmontsteking)\b/i}
+  ];
+  function scan(){
+    const all=index();state.proposals=[];
+    all.forEach((item,i)=>{
+      if(!item||!['knowledge','capture'].includes(item.source))return;
+      const title=String(item.title||item.name||'Zonder titel');
+      const current=String(item.taxonomy?.mainCategory||item.mainCategory||'').trim();
+      const matches=rules.filter(r=>r.re.test(norm(title+' '+(item.description||'')+' '+(item.summary||''))));
+      const proposed=matches.length===1?matches[0].label:'';
+      let reason='';
+      if(!current)reason='Hoofdcategorie ontbreekt';
+      else if(matches.length>1)reason='Meerdere onderwerpen gevonden, handmatige controle nodig';
+      else if(proposed&&norm(current)!==norm(proposed))reason='Mogelijk afwijkende indeling (trefwoordcontrole)';
+      if(!reason)return;
+      state.proposals.push({item,i,title,current,proposed,reason,key:String(item.source)+'|'+String(item.id??i)});
+    });
+    render();
+  }
+  function rowButton(label,callback){const b=text('button',label);b.type='button';b.style.cssText='padding:7px 10px;margin:4px;border:1px solid #8bb9a5;border-radius:6px;background:#eef8f2;cursor:pointer';b.addEventListener('click',callback);return b;}
+  function render(){
+    const host=document.getElementById('knowledgeReviewOutput');if(!host)return;
+    host.replaceChildren();host.append(text('h4','🧠 AI Taxonomiebeheer (regelgebaseerde voorstellen)'));
+    host.append(text('p','Alleen geladen kennisitems en captaties worden onderzocht. Voorstellen zijn niet door een AI-model of expert gevalideerd. Er wordt niets automatisch in OneDrive opgeslagen.'));
+    const bar=document.createElement('div');bar.append(rowButton('🔍 Controle uitvoeren',scan),rowButton('💡 Voorstellen bekijken',()=>render()));host.append(bar);
+    const active=state.proposals.filter(p=>!state.rejected.has(p.key)&&!state.accepted.has(p.key));
+    host.append(text('p',`${state.proposals.length} aandachtspunten gevonden; ${active.length} nog te beoordelen; ${state.accepted.size} in sessie goedgekeurd; ${state.rejected.size} afgewezen.`));
+    if(!active.length){host.append(text('p','Geen openstaande voorstellen. Dit bewijst niet dat alle categorieën correct zijn.'));return;}
+    for(const p of active){
+      const row=document.createElement('section');row.style.cssText='padding:10px;margin:8px 0;border:1px solid #d5e5da;border-radius:8px';
+      row.append(text('strong',p.title),text('div','Bron: '+(p.item.source==='capture'?'Captatie':'Kennisitem')),text('div','Huidige hoofdcategorie: '+(p.current||'Ontbreekt')),text('div','Voorstel: '+(p.proposed||'Handmatig beoordelen')),text('div','Reden: '+p.reason));
+      if(p.proposed){row.append(rowButton('✅ Goedkeuren (alleen sessie)',()=>{
+        if(!confirm('Alleen de geladen zoekindex aanpassen? OneDrive wordt NIET opgeslagen.'))return;
+        p.item.taxonomy={...(p.item.taxonomy||{}),mainCategory:p.proposed};state.accepted.add(p.key);render();
+      }));}
+      row.append(rowButton('❌ Afwijzen',()=>{state.rejected.add(p.key);render();}));
+      host.append(row);
+    }
+  }
+  function open(){state.accepted.clear();state.rejected.clear();scan();}
+  return {open,scan};
+})();
+</script>
 </body>
 
 </html>
@@ -67233,7 +67286,7 @@ const KnowledgeReviewV10=(()=>{
    '<button type="button" data-action="quality">Bronkwaliteit</button><button type="button" data-action="duplicates">Mogelijke dubbels</button><button type="button" data-action="taxonomy">Taxonomievoorstellen</button><button type="button" data-action="expert">Expertfuncties tonen/verbergen</button></div><div id="knowledgeReviewOutput" role="status" style="margin-top:12px"></div>';
   panel.querySelectorAll('button').forEach(b=>b.style.cssText='padding:9px 12px;background:#eaf4ee;color:#174d36;border:1px solid #8cb9a1;border-radius:7px;cursor:pointer');
   panel.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const action=b.dataset.action;
-   if(action==='quality')showQuality();if(action==='duplicates')showDuplicates();if(action==='taxonomy')showTaxonomy();if(action==='expert')toggleExpert(root);
+   if(action==='quality')showQuality();if(action==='duplicates')showDuplicates();if(action==='taxonomy')window.AITaxonomyManagerV52.open();if(action==='expert')toggleExpert(root);
   });title.insertAdjacentElement('afterend',panel);
   const expert=Array.from(root.querySelectorAll('button')).filter(b=>/Volledige kenniskaart|AI Inbox|Taxonomie Dashboard/.test(b.textContent));
   for(const b of expert){b.dataset.knowledgeExpert='yes';b.hidden=true;b.style.display='none';}
@@ -68245,10 +68298,107 @@ const tbl=E('div');box.append(tbl);
 for(const [name,repeat,slot,dose] of source){const exists=schedules.filter(s=>norm(s.medication||s.name)===norm(name));const p=E('p',name+' | '+(repeat==='weekly'?'woensdag':repeat==='prn'?'indien nodig':'dagelijks')+' | '+slot+' | '+dose+' | '+(exists.length?'reeds schema aanwezig':'nog geen schema'));tbl.append(p);}
 box.append(B('📥 Ontbrekende schema’s toevoegen na controle',async()=>{const missing=source.filter(([name])=>!schedules.some(s=>norm(s.medication||s.name)===norm(name)));if(!missing.length){alert('Geen ontbrekende namen. Controleer de bestaande schema’s hieronder.');return;}if(!confirm(missing.length+' ontbrekende schema’s toevoegen? De bestaande schema’s blijven intact. Controleer daarna alle doseringen en momenten.'))return;await persist(h=>{h.medicationSchedules??=[];for(const [name,repeat,slot,dose] of missing){h.medicationSchedules.push({id:'confirmed_'+Date.now()+'_'+Math.random().toString(36).slice(2),medication:name,dose,active:repeat!=='prn',repeat:repeat==='weekly'?'weekly':repeat==='prn'?'prn':'daily',weekday:repeat==='weekly'?3:null,times:slot?slot.split(','):[],frequency:slot?slot.split(',').length:0,source:'confirmed_excel_15052026'});}});}));
 const edit=E('section');edit.className='card';host.append(edit);edit.append(E('h3','2. Bestaande schema’s aanpassen of stopzetten'));
-for(const s of schedules){const row=E('div');row.style.cssText='border-bottom:1px solid #ddd;padding:10px';edit.append(row);const title=E('strong',String(s.medication||s.name||'Onbekend'));row.append(title);const name=E('input');name.value=s.medication||s.name||'';name.placeholder='Geneesmiddel';const dose=E('input');dose.value=typeof s.dose==='string'?s.dose:JSON.stringify(s.dose??'');dose.placeholder='Dosis';const time=E('input');time.value=(s.times||[]).join(',');time.placeholder='Momenten, gescheiden door komma';const repeat=E('select');for(const [v,t] of [['daily','Dagelijks'],['weekly','Wekelijks'],['prn','Indien nodig']]){const o=E('option',t);o.value=v;o.selected=(s.repeat||'daily')===v;repeat.append(o);}const day=E('select');['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'].forEach((d,i)=>{const o=E('option',d);o.value=i;o.selected=Number(s.weekday)===i;day.append(o);});const active=E('input');active.type='checkbox';active.checked=s.active!==false;row.append(E('div'));for(const x of [name,dose,time,repeat,day,active]){x.style.margin='5px';row.append(x);}row.append(E('span','Actief'));row.append(B('💾 Wijzig schema',async()=>{if(!name.value.trim()||!dose.value.trim()){alert('Naam en dosis verplicht.');return;}if(!confirm('Dit schema wijzigen? Historiek blijft bewaard.'))return;await persist(()=>{s.medication=name.value.trim();s.dose=dose.value.trim();s.times=time.value.split(',').map(x=>x.trim()).filter(Boolean);s.repeat=repeat.value;s.weekday=Number(day.value);s.frequency=s.times.length;s.active=active.checked;});}));}
+for(const s of schedules){const row=E('div');row.style.cssText='border-bottom:1px solid #ddd;padding:10px';edit.append(row);const title=E('strong',String(s.medication||s.name||'Onbekend'));row.append(title);const name=E('input');name.value=s.medication||s.name||'';name.placeholder='Geneesmiddel';const dose=E('input');dose.value=typeof s.dose==='string'?s.dose:JSON.stringify(s.dose??'');dose.placeholder='Dosis';const time=E('input');time.value=(s.times||[]).join(',');time.placeholder='Momenten, gescheiden door komma';const repeat=E('select');for(const [v,t] of [['daily','Dagelijks'],['weekly','Wekelijks'],['prn','Indien nodig']]){const o=E('option',t);o.value=v;o.selected=(s.repeat||'daily')===v;repeat.append(o);}const day=E('select');['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'].forEach((d,i)=>{const o=E('option',d);o.value=i;o.selected=Number(s.weekday)===i;day.append(o);});const syncWeekday=()=>{const weekly=repeat.value==='weekly';day.disabled=!weekly;day.title=weekly?'Kies de vaste weekdag':'Weekdag niet van toepassing bij dagelijks of indien nodig';day.style.opacity=weekly?'1':'0.55';if(!weekly){day.value='';}else if(day.value===''){day.value=String(s.weekday!=null&&Number.isInteger(Number(s.weekday))?s.weekday:3);}};const noDay=E('option','Elke dag / n.v.t.');noDay.value='';day.insertBefore(noDay,day.firstChild);repeat.addEventListener('change',syncWeekday);syncWeekday();const active=E('input');active.type='checkbox';active.checked=s.active!==false;row.append(E('div'));for(const x of [name,dose,time,repeat,day,active]){x.style.margin='5px';row.append(x);}row.append(E('span','Actief'));row.append(B('💾 Wijzig schema',async()=>{if(!name.value.trim()||!dose.value.trim()){alert('Naam en dosis verplicht.');return;}if(!confirm('Dit schema wijzigen? Historiek blijft bewaard.'))return;await persist(()=>{s.medication=name.value.trim();s.dose=dose.value.trim();s.times=time.value.split(',').map(x=>x.trim()).filter(Boolean);s.repeat=repeat.value;if(repeat.value==='weekly')s.weekday=Number(day.value);else delete s.weekday;s.frequency=s.times.length;s.active=active.checked;});}));}
 const add=E('section');add.className='card';host.append(add);add.append(E('h3','3. Nieuw geneesmiddel'));const n=E('input');n.placeholder='Naam en sterkte';const d=E('input');d.placeholder='Dosis';const t=E('input');t.placeholder='Momenten: ochtend,avond';for(const x of [n,d,t]){x.style.margin='5px';add.append(x);}add.append(B('➕ Toevoegen',async()=>{if(!n.value.trim()||!d.value.trim()||!t.value.trim())return alert('Vul naam, dosis en momenten in.');if(schedules.some(s=>norm(s.medication||s.name)===norm(n.value)))return alert('Er bestaat al een schema met deze naam.');if(!confirm('Nieuw dagelijks schema toevoegen?'))return;await persist(h=>{h.medicationSchedules??=[];const ts=t.value.split(',').map(x=>x.trim()).filter(Boolean);h.medicationSchedules.push({id:'manual_'+Date.now(),medication:n.value.trim(),dose:d.value.trim(),times:ts,frequency:ts.length,repeat:'daily',active:true});});}));
-const todayBox=E('section');todayBox.className='card';host.append(todayBox);todayBox.append(E('h3','4. Vandaag: één tik per geplande dosis'));
+const todayBox=E('section');todayBox.className='card';host.append(todayBox);todayBox.append(E('h3','4. Vandaag: één tik per geplande dosis'),E('p','Dagelijkse actieve medicatie verschijnt elke dag, ongeacht een vroeger ingestelde zondag. Wekelijkse medicatie verschijnt uitsluitend op de gekozen weekdag. Zo nodig-medicatie heeft geen vaste bevestiging.'));
 for(const s of schedules.filter(relevant))for(const time of times(s)){const found=logs.find(l=>String(l.scheduleId)===String(s.id)&&String(l.date||l.plannedDate).slice(0,10)===today&&String(l.time||l.plannedTime)===String(time));const row=E('div');row.style.cssText='padding:9px;border-bottom:1px solid #ddd';row.append(E('span',(s.medication||s.name)+' · '+time+' · '+(found?.status||'nog niet geregistreerd')+' '));if(found?.status==='taken'){row.append(E('b','✅ Ingenomen'));}else row.append(B('✓ Ingenomen',async()=>{if(!confirm('Bevestig dat je '+(s.medication||s.name)+' ('+time+') daadwerkelijk hebt ingenomen/toegediend.'))return;await persist(h=>{h.medicationLogs??=[];const matches=h.medicationLogs.filter(l=>String(l.scheduleId)===String(s.id)&&String(l.date||l.plannedDate).slice(0,10)===today&&String(l.time||l.plannedTime)===String(time));if(matches.some(l=>l.status==='taken'))throw Error('Dosis al als ingenomen geregistreerd.');if(matches.length>1)throw Error('Meerdere bestaande registraties: eerst controleren.');if(matches.length){matches[0].status='taken';matches[0].actualDate=today;}else h.medicationLogs.push({id:'confirmed_'+Date.now()+'_'+Math.random().toString(36).slice(2),scheduleId:s.id,medication:s.medication||s.name,dose:s.dose,date:today,time,status:'taken',actualDate:today,created:new Date().toISOString()});});}));todayBox.append(row);}
+// Waarschuwing is gebaseerd op registratiestatus, niet op bewezen gemiste inname.
+const planned=schedules.filter(relevant).flatMap(sc=>times(sc).map(moment=>({sc,moment})));
+const statuses=planned.map(({sc,moment})=>({sc,moment,log:logs.find(l=>String(l.scheduleId)===String(sc.id)&&String(l.date||l.plannedDate).slice(0,10)===today&&String(l.time||l.plannedTime)===String(moment))}));
+const missing=statuses.filter(x=>x.log?.status==='missed'||x.log?.status==='skipped');
+const unconfirmed=statuses.filter(x=>!x.log||!['taken','missed','skipped'].includes(String(x.log.status||'').toLowerCase()));
+const alertBox=E('section');alertBox.setAttribute('role','status');alertBox.style.cssText='padding:12px;margin:10px 0;background:#fff4db;border:1px solid #c88718;border-radius:8px';
+alertBox.append(E('strong','⚠ Medicatiecontrole vandaag'));
+if(missing.length)alertBox.append(E('p',missing.length+' dosis(sen) expliciet als gemist/overgeslagen geregistreerd.'));
+if(unconfirmed.length)alertBox.append(E('p',unconfirmed.length+' geplande dosis(sen) nog niet bevestigd. Dit betekent NIET automatisch dat ze gemist zijn.'));
+if(!missing.length&&!unconfirmed.length)alertBox.append(E('p','Alle geplande doses hebben een geregistreerde status.'));
+alertBox.append(E('small','Controleer je registraties. Neem geen dubbele dosis om een mogelijk gemiste dosis in te halen; volg het advies van arts of apotheker.'));
+todayBox.insertBefore(alertBox,todayBox.children[2]||null);
+// Historische controle: uitsluitend feitelijk opgeslagen logstatussen.
+const hist=E('section');hist.className='card';hist.style.cssText='padding:12px;margin:12px 0;border:1px solid #a9c5d8;border-radius:8px';
+hist.append(E('h4','📅 Historische medicatiecontrole'));
+const label=E('label','Periode: ');label.htmlFor='medHistoryDays';const select=E('select');select.id='medHistoryDays';
+for(const [value,caption] of [['7','Laatste 7 dagen'],['14','Laatste 14 dagen'],['30','Laatste 30 dagen'],['90','Laatste 90 dagen']]){const o=E('option',caption);o.value=value;select.append(o);}label.append(select);hist.append(label);
+const histOut=E('div');hist.append(histOut);
+const dateKey=raw=>{const v=String(raw||'');return /^\d{4}-\d{2}-\d{2}/.test(v)?v.slice(0,10):'';};
+function drawHistory(){
+ histOut.replaceChildren();const n=Number(select.value);const start=new Date();start.setHours(12,0,0,0);start.setDate(start.getDate()-n+1);
+ const min=dateKey([start.getFullYear(),String(start.getMonth()+1).padStart(2,'0'),String(start.getDate()).padStart(2,'0')].join('-'));
+ const selected=logs.filter(l=>{const d=dateKey(l.date||l.plannedDate||l.actualDate);return d&&d>=min&&d<=today;});
+ const missed=selected.filter(l=>['missed','skipped'].includes(String(l.status||'').toLowerCase()));
+ const plannedOnly=selected.filter(l=>['planned','pending'].includes(String(l.status||'').toLowerCase()));
+ const taken=selected.filter(l=>String(l.status||'').toLowerCase()==='taken');
+ histOut.append(E('p',`${selected.length} opgeslagen logregels: ${taken.length} ingenomen, ${missed.length} expliciet gemist/overgeslagen, ${plannedOnly.length} gepland/nog niet bevestigd.`));
+ histOut.append(E('small','Een dag zonder log wordt niet als gemiste dosis geteld. Historische schemawijzigingen kunnen niet uit het huidige schema worden afgeleid.'));
+ if(!missed.length&&!plannedOnly.length){histOut.append(E('p','Geen gemiste of openstaande logstatussen gevonden in deze periode.'));return;}
+ const details=E('details');details.style.marginTop='8px';details.append(E('summary','Toon registraties met aandachtspunt'));
+ const ul=E('ul');for(const l of [...missed,...plannedOnly].sort((a,b)=>String(b.date||b.plannedDate||'').localeCompare(String(a.date||a.plannedDate||''))).slice(0,150)){
+ const d=dateKey(l.date||l.plannedDate||l.actualDate)||'Datum onbekend';ul.append(E('li',`${d} · ${l.medication||'Medicatie onbekend'} · ${l.time||'moment onbekend'} · ${l.status||'status onbekend'}`));}
+ details.append(ul);histOut.append(details);
+}
+select.addEventListener('change',drawHistory);drawHistory();todayBox.append(hist);
+// Historische schema-evaluatie: alleen schema's met expliciete geldigheidsdatums.
+const schemaBox=E('section');schemaBox.className='card';schemaBox.style.cssText='padding:12px;margin:12px 0;border:1px solid #a9c5d8;border-radius:8px';
+schemaBox.append(E('h4','📋 Historische schema’s en exporteerbare samenvatting'));
+const filters=E('div');filters.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0';
+const from=E('input');from.type='date';from.title='Begindatum';const to=E('input');to.type='date';to.title='Einddatum';
+const drug=E('select');drug.append(new Option('Alle geneesmiddelen',''));
+for(const name of [...new Set(schedules.map(sc=>String(sc.medication||sc.name||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'nl')))drug.append(new Option(name,name));
+const statusFilter=E('select');for(const [v,t] of [['','Alle statussen'],['Ingenomen','Ingenomen'],['Gemist/overgeslagen','Gemist/overgeslagen'],['Niet bevestigd','Niet bevestigd']])statusFilter.append(new Option(t,v));
+filters.append(E('span','Van'),from,E('span','Tot'),to,E('span','Medicatie'),drug,E('span','Status'),statusFilter);
+schemaBox.append(filters);
+const schemaOut=E('div');schemaBox.append(schemaOut);
+const exportButton=B('📥 Samenvatting exporteren (CSV)',()=>exportSummary());schemaBox.append(exportButton);
+let summaryRows=[];
+const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?String(v):'';
+function historicalSummary(){
+ schemaOut.replaceChildren();summaryRows=[];
+ const n=Number(select.value),begin=new Date();begin.setHours(12,0,0,0);begin.setDate(begin.getDate()-n+1);
+ const beginKey=from.value||iso(begin),todayKey=to.value||today;
+ if(beginKey>todayKey){schemaOut.append(E('p','Ongeldig datumbereik: begindatum ligt na einddatum.'));return;}
+ if(todayKey>today){schemaOut.append(E('p','Een einddatum in de toekomst is niet toegestaan.'));return;}
+ const dated=schedules.filter(sc=>validDate(sc.startDate||sc.effectiveFrom||sc.validFrom));
+ const undated=schedules.length-dated.length;
+ let planned=0,confirmed=0,explicitMissed=0,unconfirmed=0;
+ for(const sc of dated){if(drug.value&&String(sc.medication||sc.name||'')!==drug.value)continue;
+  const start=validDate(sc.startDate||sc.effectiveFrom||sc.validFrom);
+  const end=validDate(sc.endDate||sc.effectiveTo||sc.validTo)||todayKey;
+  const first=start>beginKey?start:beginKey;
+  const last=end<todayKey?end:todayKey;
+  if(first>last)continue;
+  const startObj=new Date(first+'T12:00:00');const endObj=new Date(last+'T12:00:00');
+  for(let d=new Date(startObj);d<=endObj;d.setDate(d.getDate()+1)){
+   const day=iso(d),repeat=sc.repeat||'daily';
+   if(repeat==='prn'||(repeat==='weekly'&&Number(sc.weekday)!==d.getDay()))continue;
+   const slots=times(sc);if(!slots.length)continue;
+   for(const moment of slots){
+    const matches=logs.filter(l=>String(l.scheduleId)===String(sc.id)&&dateKey(l.date||l.plannedDate||l.actualDate)===day&&String(l.time||l.plannedTime)===String(moment));
+    const status=matches.some(l=>String(l.status).toLowerCase()==='taken')?'Ingenomen':matches.some(l=>['missed','skipped'].includes(String(l.status).toLowerCase()))?'Gemist/overgeslagen':'Niet bevestigd';
+    planned++;if(status==='Ingenomen')confirmed++;else if(status==='Gemist/overgeslagen')explicitMissed++;else unconfirmed++;
+    if(!statusFilter.value||statusFilter.value===status)summaryRows.push([day,sc.medication||sc.name||'',String(moment),status,'Gedateerd schema']);
+   }
+  }
+ }
+ schemaOut.append(E('p',`${dated.length} schema’s met begindatum; ${undated} zonder betrouwbare begindatum (niet gereconstrueerd).`));
+ schemaOut.append(E('p',`Binnen de geselecteerde periode: ${planned} geplande innamemomenten, ${confirmed} bevestigd, ${explicitMissed} expliciet gemist/overgeslagen, ${unconfirmed} niet bevestigd.`));
+ schemaOut.append(E('small','Niet bevestigd is geen bewezen gemiste inname. De reconstructie gebruikt alleen gedateerde huidige schema’s; eerdere wijzigingen zonder versiehistoriek kunnen niet betrouwbaar worden herleid.'));
+ const details=E('details');details.append(E('summary','Bekijk historische innamemomenten'));const list=E('ul');
+ for(const r of summaryRows.slice(-150))list.append(E('li',r.slice(0,4).join(' · ')));
+ details.append(list);schemaOut.append(details);
+}
+function exportSummary(){
+ historicalSummary();
+ const nlDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)?d.slice(8,10)+'-'+d.slice(5,7)+'-'+d.slice(0,4):d;
+ const rows=[['Datum','Geneesmiddel','Moment','Status','Herkomst'],...summaryRows.map(r=>[nlDate(r[0]),...r.slice(1)])];
+ const safe=v=>{let t=String(v??'');if(/^[\s]*[=+@-]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};
+ const csv='\uFEFF'+rows.map(r=>r.map(safe).join(';')).join('\r\n');
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+ const a=E('a');a.href=url;a.download='medicatiehistoriek_'+today+'_selectie.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+for(const control of [from,to,drug,statusFilter])control.addEventListener('change',historicalSummary);select.addEventListener('change',historicalSummary);historicalSummary();todayBox.append(schemaBox);
+
+
 if(!schedules.filter(relevant).length)todayBox.append(E('p','Geen actieve schema’s voor vandaag.'));
 todayBox.append(B('📋 Bestaand medicatieoverzicht',()=>window.renderTodayMedication?.()));
 }

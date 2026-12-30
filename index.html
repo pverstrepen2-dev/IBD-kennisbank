@@ -68526,5 +68526,32 @@ if(typeof prev==='function')window.renderQuickHealthEntry=function(...args){cons
 })();
 
 </script>
+<script>
+// Printvriendelijke weergave uitsluitend voor het nieuwe IBD-rapport.
+(function(){
+ const css=document.createElement('style');css.textContent=`
+@media print {
+ body.ibd-print59 * { visibility:hidden !important; }
+ body.ibd-print59 #ibdReport59, body.ibd-print59 #ibdReport59 * {visibility:visible !important;}
+ body.ibd-print59 #ibdReport59 {position:absolute !important;left:0 !important;top:0 !important;width:100% !important;max-width:none !important;box-sizing:border-box !important;border:0 !important;box-shadow:none !important;background:white !important;color:black !important;padding:0 8mm !important;margin:0 !important;}
+ body.ibd-print59 #ibdReport59 button, body.ibd-print59 #ibdReport59 select, body.ibd-print59 #ibdReport59 label {display:none !important;}
+ body.ibd-print59 #ibdReport59 h2,body.ibd-print59 #ibdReport59 h3 {break-after:avoid;}
+ body.ibd-print59 #ibdReport59 table {font-size:9pt;border-collapse:collapse;}
+ body.ibd-print59 #ibdReport59 td,body.ibd-print59 #ibdReport59 th {border-bottom:1px solid #ddd;padding:4px;text-align:left;}
+ body.ibd-print59 #ibdReport59 tr {break-inside:avoid;}
+ body.ibd-print59 #ibdReport59 canvas {max-height:180px !important;}
+ @page {size:A4;margin:14mm;}
+}`;document.head.append(css);
+ let opened=[];
+ window.addEventListener('afterprint',()=>{document.body.classList.remove('ibd-print59');opened.forEach(x=>x.el.open=x.was);opened=[];});
+ function setup(){const box=document.getElementById('ibdReport59');if(!box||box.querySelector('#ibdPrintBtn59'))return;
+ const btn=document.createElement('button');btn.id='ibdPrintBtn59';btn.type='button';btn.textContent='🖨️ Rapport afdrukken / bewaren als PDF';btn.style.cssText='margin:8px 0;padding:9px 14px;border:1px solid #64748b;border-radius:8px;cursor:pointer';
+ box.insertBefore(btn,box.querySelector('#ibdResults59'));
+ btn.addEventListener('click',()=>{opened=[...box.querySelectorAll('details')].map(el=>({el,was:el.open}));opened.forEach(x=>x.el.open=true);document.body.classList.add('ibd-print59');requestAnimationFrame(()=>setTimeout(()=>window.print(),150));});
+ }
+ const old=window.renderAIAnalysis;if(typeof old==='function')window.renderAIAnalysis=function(...args){const result=old.apply(this,args);setup();return result;};
+})();
+
+</script>
 </body>
 </html>

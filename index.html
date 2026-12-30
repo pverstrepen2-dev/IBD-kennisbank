@@ -68684,6 +68684,7 @@ function report(){
  `<section><h3>4. Objectieve medische evaluatie</h3><p>CRP, fecale calprotectine, endoscopie en beeldvorming: raadpleeg de afzonderlijke onderzoeks- en bloedrapporten. Deze versie neemt geen onzekere waarden over.</p></section>`,
  `<section><h3>5. Bespreekpunten met de arts</h3><ul><li>Zijn de klachten en meetwaarden voldoende gecontroleerd?</li><li>Moet de behandeling of opvolging aangepast worden?</li><li>Welke bijkomende onderzoeken zijn nodig?</li></ul></section>`];
  if($('arAppendix47').checked){parts.push(`<section><h3>Bijlage A. Datakwaliteit en medicatiecontrole</h3>${diagnosticsHtml(auditData)}</section>`);parts.push(`<section><h3>Bijlage B. Registraties per periode</h3>${m.map(x=>`<h4>${esc(x.label)}</h4><ul>${x.items.slice(0,80).map(y=>`<li>${esc(day(y.date))}: ${esc(y.level??y.hours??y.count??y.value??'waarde niet eenduidig')}</li>`).join('')||'<li>Geen registraties</li>'}</ul>`).join('')}<p>Maximaal 80 registraties per categorie in deze bijlage.</p></section>`);}
+ if(typeof window.renderSymptomMonthReport63==='function')parts.splice(3,0,window.renderSymptomMonthReport63(a,b));
  if(typeof window.dailyFunctioningReportSection48==='function')parts.push(window.dailyFunctioningReportSection48(a,b));
  if(typeof window.daily55PrintMonthTable==='function')parts.push(window.daily55PrintMonthTable(a,b,$('arActivity56').value));
  $('arOutput47').innerHTML=parts.join('');$('arStatus47').textContent='Rapport bijgewerkt. Gegevens uitsluitend gelezen.';return true;
@@ -68949,5 +68950,50 @@ const style=document.createElement('style');style.textContent=`#arOutput47 .dail
 })();
 </script>
 
+<script>
+/* V63: uitsluitend lezen. Symptoomwaarden per maand en dag, geen diagnose. */
+(function(){
+'use strict';
+const specs=[
+ {key:'abdominalPainEntries',name:'Buikpijn',fields:['level','painLevel','value'],kind:'score'},
+ {key:'energyEntries',name:'Energie',fields:['level','energyLevel','value'],kind:'score'},
+ {key:'stressEntries',name:'Stress',fields:['level','stressLevel','value'],kind:'score'},
+ {key:'sleepEntries',name:'Slaap',fields:['hours','duration','sleepHours'],kind:'hours'},
+ {key:'stoolEntries',name:'Stoelgang (Bristol)',fields:['bristolType','bristol','type'],kind:'bristol'}
+];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=v=>Number(v).toLocaleString('nl-BE',{maximumFractionDigits:1});
+const day=v=>{const s=String(v??'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return '';const d=new Date(s+'T12:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===s?s:'';};
+function valueOf(r,s){for(const key of s.fields){const raw=r?.[key];if(raw===null||raw===undefined||raw===''||typeof raw==='boolean')continue;const n=typeof raw==='number'?raw:Number(String(raw).replace(',','.'));if(!Number.isFinite(n))continue;
+ if(s.kind==='score'&&n>=0&&n<=10)return n;
+ if(s.kind==='hours'&&n>=0&&n<=24)return n;
+ if(s.kind==='bristol'&&Number.isInteger(n)&&n>=1&&n<=7)return n;
+ }return null;}
+function band(v,s){if(v===null)return 'Waarde ontbreekt / onbekend';if(s.kind==='score')return v<=3?'0–3 (laag)':v<=6?'4–6 (midden)':'7–10 (hoog)';if(s.kind==='hours')return v<6?'< 6 uur':v<=8?'6–8 uur':'> 8 uur';return 'Bristol '+v;}
+function render(from,to){
+ const health=window.DatabaseService?.cache?.healthData||{};
+ let html=`<section class="symptom63"><h3>2a. Symptomen: maandverdeling en geregistreerde waarden</h3><p>Periode: ${esc(from)} t/m ${esc(to)}. De verdeling is beschrijvend. Bij 0–10-scores zijn 0–3, 4–6 en 7–10 <strong>weergavegroepen</strong>, geen gevalideerde medische ernstgrenzen. Energie heeft een omgekeerde betekenis: hoger is meer energie.</p>`;
+ for(const s of specs){const entries=(Array.isArray(health[s.key])?health[s.key]:[]).filter(r=>{const d=day(r?.date);return d&&d>=from&&d<=to;}).map(r=>({date:day(r.date),value:valueOf(r,s)})).sort((a,b)=>a.date.localeCompare(b.date));
+ const months=new Map();for(const r of entries){const m=r.date.slice(0,7);if(!months.has(m))months.set(m,[]);months.get(m).push(r);}
+ const known=entries.filter(x=>x.value!==null),unknown=entries.length-known.length;
+ const dist=new Map();for(const r of entries){const label=band(r.value,s);dist.set(label,(dist.get(label)||0)+1);}
+ const order=s.kind==='score'?['0–3 (laag)','4–6 (midden)','7–10 (hoog)','Waarde ontbreekt / onbekend']:s.kind==='hours'?['< 6 uur','6–8 uur','> 8 uur','Waarde ontbreekt / onbekend']:[...Array.from({length:7},(_,i)=>'Bristol '+(i+1)),'Waarde ontbreekt / onbekend'];
+ html+=`<h4>${esc(s.name)}: ${entries.length} registraties</h4><p>Met leesbare waarde: ${known.length}; zonder eenduidige waarde: ${unknown}. ${order.filter(k=>dist.has(k)).map(k=>esc(k)+': '+dist.get(k)).join(' · ')||'Geen waarden beschikbaar.'}</p>`;
+ html+='<div style="overflow-x:auto"><table><thead><tr><th>Maand</th><th>Registraties</th>'+order.map(k=>`<th>${esc(k)}</th>`).join('')+'</tr></thead><tbody>';
+ for(const [month,records] of [...months].sort((a,b)=>a[0].localeCompare(b[0]))){html+=`<tr><th>${esc(month)}</th><td>${records.length}</td>`+order.map(k=>`<td>${records.filter(r=>band(r.value,s)===k).length}</td>`).join('')+'</tr>';}
+ html+=`<tr style="font-weight:bold;background:#eaf3f8"><th>Totaal</th><td>${entries.length}</td>`+order.map(k=>`<td>${dist.get(k)||0}</td>`).join('')+'</tr></tbody></table></div>';
+ // Dagregels: behoud elke registratie, ook meerdere op dezelfde dag.
+ html+=`<details open class="symptom63Daily"><summary>Dagwaarden ${esc(s.name)} bekijken (${entries.length})</summary><div style="overflow-x:auto"><table><thead><tr><th>Datum</th><th>Geregistreerde waarde</th><th>Weergavegroep</th></tr></thead><tbody>`;
+ html+=entries.map(r=>`<tr><td>${esc(r.date)}</td><td>${r.value===null?'Onbekend':fmt(r.value)+(s.kind==='hours'?' uur':'')}</td><td>${esc(band(r.value,s))}</td></tr>`).join('')||'<tr><td colspan="3">Geen registraties binnen deze periode.</td></tr>';
+ html+='</tbody></table></div></details>';
+ }
+ html+='<p><small>Meerdere metingen op dezelfde dag blijven afzonderlijk zichtbaar. Een registratieaantal of zelfgerapporteerde score bewijst geen IBD-ontstekingsactiviteit.</small></p></section>';
+ return html;
+}
+window.renderSymptomMonthReport63=render;
+const css=document.createElement('style');css.textContent=`.symptom63{border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:14px 0}.symptom63 table{border-collapse:collapse;width:100%;font-size:12px}.symptom63 th,.symptom63 td{border:1px solid #cbd5e1;padding:6px;text-align:left}.symptom63 details{margin:10px 0 20px}.symptom63 summary{cursor:pointer;color:#164c75;font-weight:bold}@media print{.symptom63 details{display:block}.symptom63 details>summary{display:none}.symptom63 tr{break-inside:avoid}}`;document.head.append(css);
+})();
+
+</script>
 </body>
 </html>

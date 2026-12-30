@@ -769,6 +769,7 @@ body{
 class="menu-button" onclick="renderHealthDashboard()">
 ❤️ Gezondheid
 </button>
+<button class="menu-button" id="dailyFunctioningHealthNav59" type="button" onclick="window.renderDailyFunctioning48()" style="padding-left:24px">🌍 Dagelijks functioneren</button>
 
 <button class="menu-button" onclick="renderUsers()">
     👥 Gebruikers
@@ -68202,7 +68203,7 @@ const E=(t,s)=>{const x=document.createElement(t);if(s!=null)x.textContent=s;ret
 const B=(text,fn)=>{const b=E('button',text);b.type='button';b.className='action-btn';b.style.margin='6px';b.addEventListener('click',fn);return b;};
 window.renderHealthAnalysisCenter=function(){
  const host=document.getElementById('ccvContent');if(!host)return;host.replaceChildren(E('h2','📊 Gezondheid: analyses en rapporten'),E('p','Extra toegang tot bestaande functies. De oorspronkelijke gezondheidsmodule, berekeningen en gegevens blijven ongewijzigd.'));
- const choices=[['Gezondheidsdashboard','renderHealthDashboard'],['Medicatieoverzicht','renderMedicationDashboard'],['Medicatie-effecten','renderMedicationEffects'],['Medicatie-interacties','renderMedicationInteractions'],['Medicatie en IBD-impact','renderMedicationIBDImpact'],['Medicatiekennis','renderMedicationKnowledgeNavigator'],['Mentaal welzijnsrapport','renderMentalWellbeingReport'],['Consultatierapport','renderConsultationReport'],['Jaarrapport','renderYearReport'],['AI-gezondheidsanalyse','renderAIAnalysis'],['Patiëntenrapport','renderPatientReport']];
+ const choices=[['Gezondheidsdashboard','renderHealthDashboard'],['🌍 Dagelijks functioneren','renderDailyFunctioning48'],['Medicatieoverzicht','renderMedicationDashboard'],['Medicatie-effecten','renderMedicationEffects'],['Medicatie-interacties','renderMedicationInteractions'],['Medicatie en IBD-impact','renderMedicationIBDImpact'],['Medicatiekennis','renderMedicationKnowledgeNavigator'],['Mentaal welzijnsrapport','renderMentalWellbeingReport'],['Consultatierapport','renderConsultationReport'],['Jaarrapport','renderYearReport'],['AI-gezondheidsanalyse','renderAIAnalysis'],['Patiëntenrapport','renderPatientReport']];
  const card=E('section');card.className='card';host.append(card);
  for(const [label,name] of choices){card.append(B(label,()=>{if(typeof window[name]==='function')window[name]();else alert('Deze functie is niet beschikbaar in de huidige versie: '+label);}));}
  card.append(B('🔎 Controle medicatiebronnen',renderMedicationSourceAudit));
@@ -68714,6 +68715,25 @@ const labels={1:'Goed, geen beperkingen',2:'Redelijk, enkele beperkingen',3:'Moe
 function render(){
  const host=document.getElementById('ccvContent');if(!host)return;
  host.replaceChildren();const title=E('h2','🌍 Dagelijks functioneren');host.append(title,E('p','Korte dagelijkse registratie. Noteer alleen wat je zelf hebt ervaren. Dit is geen gevalideerde IBD-score.'));
+ const help=E('details');help.className='card';const summary=E('summary','📖 Korte handleiding Dagelijks functioneren');help.append(summary);
+ const steps=E('ol');for(const text of [
+ 'Open de module via Gezondheid of Analyses & Rapporten.',
+ 'Kies een datum en geef je dag een score van 1 (goed) tot 4 (zeer moeilijk).',
+ 'Vink eventueel de activiteiten aan waarbij je beperkingen ervaarde. Voeg indien gewenst een opmerking toe.',
+ 'Klik op Dagregistratie opslaan. Bij een bestaande datum kun je na bevestiging de registratie aanpassen.',
+ 'Bekijk de weekgrafiek, activiteitfilters, maand-, kwartaal- en jaaroverzichten.',
+ 'Gebruik Eigen datumbereik voor een gekozen periode en CSV van gekozen periode voor Excel.',
+ 'Open IBD Artsenrapport 2.0 voor een overzicht dat je met de arts kunt bespreken.'
+ ])steps.append(E('li',text));help.append(steps);
+ help.append(E('p','Let op: niet-ingevulde dagen zijn onbekend. De scores zijn eigen registraties en vormen geen medische diagnose.'));
+ const printHelp=E('button','🖨 Handleiding afdrukken / opslaan als PDF');printHelp.type='button';printHelp.className='action-btn';
+ printHelp.addEventListener('click',()=>{
+  const win=window.open('','_blank');if(!win){alert('Sta pop-ups toe om de handleiding af te drukken.');return;}
+  const html='<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Handleiding Dagelijks functioneren</title><style>@page{size:A4 portrait;margin:17mm}body{font:15px/1.6 Arial,sans-serif;color:#172334;max-width:760px;margin:25px auto}h1{color:#176a43}li{margin-bottom:11px}footer{margin-top:24px;border-top:1px solid #ddd;padding-top:12px;color:#566579;font-size:12px}@media print{body{margin:0;max-width:none}}</style></head><body><h1>🌍 Dagelijks functioneren</h1><p><strong>Korte gebruikershandleiding</strong></p><ol>'+[...steps.querySelectorAll('li')].map(li=>'<li>'+li.textContent.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</li>').join('')+'</ol><h2>Betekenis van de dagscore</h2><ul><li>1: Goed, geen beperkingen</li><li>2: Redelijk, enkele beperkingen</li><li>3: Moeilijk, meerdere beperkingen</li><li>4: Zeer moeilijk, activiteiten niet mogelijk</li></ul><footer>Niet-ingevulde dagen zijn onbekend. De scores zijn persoonlijke registraties en geen gevalideerde medische diagnose.</footer></body></html>';
+  win.document.open();win.document.write(html);win.document.close();setTimeout(()=>{if(!win.closed)win.print();},500);
+ });
+ help.append(printHelp);host.append(help);
+
  const back=E('button','⬅ Gezondheid');back.type='button';back.className='action-btn';back.addEventListener('click',()=>window.renderHealthDashboard?.());host.append(back);
  const card=E('section');card.className='card';host.append(card);
  const form=E('form');form.id='daily48Form';form.addEventListener('submit',e=>e.preventDefault());card.append(form);
@@ -68927,5 +68947,6 @@ window.daily55PrintMonthTable=function(from,to,activity='all'){
 const style=document.createElement('style');style.textContent=`#arOutput47 .daily55Print table,#daily54Months table{width:100%;border-collapse:collapse}#arOutput47 .daily55Print th,#arOutput47 .daily55Print td,#daily54Months th,#daily54Months td{border:1px solid #cbd5e1;padding:7px;text-align:left}@media print{@page{size:A4 landscape;margin:12mm}.daily55Print{break-inside:auto}.daily55Print thead{display:table-header-group}.daily55Print tr{break-inside:avoid}}`;document.head.append(style);
 })();
 </script>
+
 </body>
 </html>

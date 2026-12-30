@@ -50394,6 +50394,48 @@ async function downloadFile(id){
 
 }
 
+// Versie 30: veilige bestandsroutering. PDF blijft ongewijzigd.
+function fileViewerUrl(value) {
+    if (typeof extractHref === "function") return extractHref(value) || "";
+    return typeof value === "string" ? value : "";
+}
+function fileViewerName(item) {
+    return String(item?.name || item?.title || item?.fileName || "").split("?")[0].toLowerCase();
+}
+function isViewerImage(item) { return /\.(png|jpe?g|webp|gif)$/i.test(fileViewerName(item)); }
+function isViewerWord(item) { return /\.(docx?|rtf)$/i.test(fileViewerName(item)); }
+function showImageFile(url, title) {
+    if (!url || !/^https:\/\//i.test(url)) {
+        alert("Geen geldige afbeeldingslink gevonden."); return;
+    }
+    const host = document.getElementById("ccvContent");
+    if (!host) { window.open(url, "_blank", "noopener,noreferrer"); return; }
+    host.replaceChildren();
+    const heading = document.createElement("h2"); heading.textContent = "Afbeelding: " + title;
+    const back = document.createElement("button"); back.className = "action-btn";
+    back.textContent = "Terug naar documenten";
+    back.onclick = () => { if (typeof renderRecentDocuments === "function") renderRecentDocuments(); };
+    const img = document.createElement("img"); img.alt = title; img.src = url;
+    img.style.cssText = "max-width:100%;max-height:75vh;object-fit:contain;display:block;margin:18px auto";
+    img.onerror = () => { message.textContent = "Afbeelding kan niet worden geladen. Open het origineel via OneDrive."; };
+    const message = document.createElement("p");
+    const link = document.createElement("a"); link.href = url; link.target = "_blank";
+    link.rel = "noopener noreferrer"; link.textContent = "Open afbeelding in nieuw tabblad";
+    host.append(heading, back, img, message, link);
+}
+function openExternalDocument(rawUrl, type) {
+    const url = fileViewerUrl(rawUrl);
+    if (!/^https:\/\//i.test(url)) { alert("Geen geldige link voor " + type + " gevonden."); return; }
+    window.open(url, "_blank", "noopener,noreferrer");
+}
+function openWordInOneDrive(item) {
+    const url = fileViewerUrl(item?.webUrl || item?.data?.webUrl);
+    if (!url || !/^https:\/\//i.test(url)) {
+        alert("Geen OneDrive-documentlink gevonden. Vernieuw de documentenlijst."); return;
+    }
+    const tab = window.open(url, "_blank", "noopener,noreferrer");
+    if (!tab) console.info("Controleer of de browser pop-ups voor OneDrive toestaat.");
+}
 async function openFile(fileId)
 {
     try
@@ -50430,6 +50472,15 @@ async function openFile(fileId)
 
         if(existingFile)
         {
+            if (isViewerImage(existingFile)) {
+                const url = fileViewerUrl(existingFile.downloadUrl || existingFile.data?.downloadUrl || existingFile["@microsoft.graph.downloadUrl"] || existingFile.webUrl);
+                openExternalDocument(url, "afbeelding");
+                return;
+            }
+            if (isViewerWord(existingFile)) {
+                openWordInOneDrive(existingFile);
+                return;
+            }
             const isPdf =
                 (existingFile.title || "")
                 .toLowerCase()
@@ -50528,6 +50579,14 @@ await renderPDFViewer(
             file
         );
 
+        if (isViewerWord(file)) {
+            openWordInOneDrive(file);
+            return;
+        }
+        if (isViewerImage(file)) {
+            openExternalDocument(file["@microsoft.graph.downloadUrl"] || file.webUrl, "afbeelding");
+            return;
+        }
         const isPdf =
             (file.name || "")
             .toLowerCase()
@@ -56857,6 +56916,12 @@ async function renderDocumentWorkbench(
         return;
     }
 
+    if (isViewerWord(item)) { openWordInOneDrive(item); return; }
+    if (isViewerImage(item)) {
+        openExternalDocument(item.downloadUrl || item.data?.downloadUrl || item.webUrl, "afbeelding");
+        return;
+    }
+
     await ensureDocumentContent(
         item
     );
@@ -57061,7 +57126,7 @@ Classificatie:
 
 <b>
 
-${item.aiClassification || "-"}
+${(!item.aiClassification || item.aiClassification === "failed") ? "Niet beschikbaar (documentinhoud niet geanalyseerd)" : item.aiClassification}
 
 </b>
 
@@ -57079,7 +57144,7 @@ ${item.aiClassification || "-"}
 
 <br>
 
-${item.summary || "Nog geen samenvatting"}
+${item.summary || "Geen samenvatting beschikbaar. Open het originele document om de inhoud te lezen."}
 
 </div>
 

@@ -749,6 +749,8 @@ body{
 
 <button class="menu-button" onclick="renderCaptatieBeheer()">📌 Captaties &amp; Informatiebeheer</button>
 
+<button class="menu-button" onclick="renderQuickHealthEntry()">⚡ Snelle registratie</button>
+
 <button class="menu-button" onclick="renderKnowledgeOverview()">
     🧠 AI Kennisnavigator
 </button>
@@ -68253,6 +68255,59 @@ async function renderCaptatieVereniging(name){
  if(typeof oldHealth==='function')window.renderHealthDashboard=async function(...args){const result=await oldHealth.apply(this,args);addMedicationOverview();return result;};
  const oldMedication=window.renderMedicationTracker;
  if(typeof oldMedication==='function')window.renderMedicationTracker=function(...args){const result=oldMedication.apply(this,args);addMedicationOverview();return result;};
+})();
+</script>
+<script>
+// Versie 42: snelle invoer naast bestaande gezondheids- en voedingsschermen.
+(function(){
+ const E=(tag,text)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;return x;};
+ const B=(label,fn)=>{const x=E('button',label);x.type='button';x.className='action-btn';x.style.margin='5px';x.addEventListener('click',fn);return x;};
+ const dateLocal=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+ window.renderQuickHealthEntry=function(){
+  const host=document.getElementById('ccvContent');host.replaceChildren(E('h2','⚡ Snelle registratie'),E('p','Registreer direct een drankje, maaltijd of symptoom. De uitgebreide Gezondheid- en Voedingsschermen blijven ongewijzigd.'));
+  const nav=E('div');host.append(nav);nav.append(B('❤️ Gezondheid',()=>renderHealthDashboard()),B('🍽️ Uitgebreide voeding',()=>renderFoodTracker()),B('💊 Medicatie vandaag',()=>renderTodayMedication()));
+  const status=E('p');status.setAttribute('aria-live','polite');host.append(status);
+  const box=E('section');box.className='card';host.append(box);box.append(E('h3','🥤 Drank toevoegen'));
+  const options=E('div');box.append(options);const amount=E('input');amount.type='number';amount.min='10';amount.max='3000';amount.step='10';amount.value='200';amount.setAttribute('aria-label','Hoeveelheid in milliliter');amount.style.cssText='width:110px;padding:10px';box.append(E('label','Hoeveelheid (ml): '),amount);
+  const drinks=['Water','Thee','Koffie','Frisdrank','Sap','Andere drank'];let selected='Water';
+  for(const drink of drinks){const b=B(drink,()=>{selected=drink;for(const child of options.querySelectorAll('button'))child.setAttribute('aria-pressed',String(child===b));});b.setAttribute('aria-pressed',String(drink==='Water'));options.append(b);}
+  const note=E('input');note.placeholder='Opmerking (optioneel)';note.style.cssText='display:block;width:100%;padding:10px;margin:10px 0';box.append(note);
+  box.append(B('💾 Drank opslaan',async()=>{
+   const ml=Number(amount.value);if(!Number.isFinite(ml)||ml<10||ml>3000){status.textContent='Voer een hoeveelheid tussen 10 en 3000 ml in.';return;}
+   status.textContent='Opslaan...';let meal;
+   try{const db=await DatabaseService.load();db.healthData??={};db.healthData.meals??=[];
+    const water=selected==='Water'?ml:0;const beverages=selected+' '+ml+' ml'+(note.value.trim()?' ('+note.value.trim()+')':'');
+    const input={breakfast:'',lunch:'',dinner:'',snack:'',eveningSnack:'',water};
+    const analysis=typeof NutritionEngine!=='undefined'&&typeof NutritionEngine.analyse==='function'?NutritionEngine.analyse(input):null;
+    meal={id:Date.now(),date:dateLocal(),mealTimes:{},...input,beverages,notes:note.value.trim(),analysis,quickEntry:true,quickType:'drink',volumeMl:ml,created:new Date().toISOString()};
+    db.healthData.meals.unshift(meal);try{await DatabaseService.save(db);}catch(err){db.healthData.meals.splice(db.healthData.meals.indexOf(meal),1);throw err;}
+    status.textContent='Opgeslagen: '+beverages+' om '+new Date().toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'});
+   }catch(err){status.textContent='Opslaan mislukt: '+(err?.message||err);}
+  }));
+  const mealBox=E('section');mealBox.className='card';host.append(mealBox);mealBox.append(E('h3','🍽️ Snelle maaltijd of tussendoortje'));
+  const type=E('select');for(const [value,label] of [['breakfast','Ontbijt'],['lunch','Middagmaal'],['dinner','Avondmaal'],['snack','Tussendoortje'],['eveningSnack','Avondsnack']])type.append(new Option(label,value));type.style.padding='10px';mealBox.append(type);
+  const food=E('input');food.placeholder='Wat heb je gegeten?';food.style.cssText='width:100%;padding:10px;margin:10px 0';mealBox.append(food);
+  mealBox.append(B('💾 Maaltijd opslaan',async()=>{const text=food.value.trim();if(!text){status.textContent='Vul eerst je maaltijd in.';return;}status.textContent='Opslaan...';try{const db=await DatabaseService.load();db.healthData??={};db.healthData.meals??=[];const fields={breakfast:'',lunch:'',dinner:'',snack:'',eveningSnack:'',water:0};fields[type.value]=text;const analysis=typeof NutritionEngine!=='undefined'&&typeof NutritionEngine.analyse==='function'?NutritionEngine.analyse(fields):null;const meal={id:Date.now(),date:dateLocal(),mealTimes:{[type.value]:new Date().toTimeString().slice(0,5)},...fields,beverages:'',notes:'',analysis,quickEntry:true,quickType:'meal'};db.healthData.meals.unshift(meal);try{await DatabaseService.save(db);}catch(err){db.healthData.meals.splice(db.healthData.meals.indexOf(meal),1);throw err;}status.textContent='Maaltijd opgeslagen: '+text;food.value='';}catch(err){status.textContent='Opslaan mislukt: '+(err?.message||err);}}));
+  const shortcuts=E('section');shortcuts.className='card';host.append(shortcuts);shortcuts.append(E('h3','📋 Snelle toegang tot andere registraties'));
+  for(const [label,name] of [['Buikpijn','renderAbdominalPainTracker'],['Stress','renderStressTracker'],['Slaap','renderSleepTracker'],['Stoelgang','renderStoolTracker'],['Energie','renderEnergyTracker']])shortcuts.append(B(label,()=>{if(typeof window[name]==='function')window[name]();}));
+ };
+})();
+</script>
+<script>
+// Dagelijks dashboard: alleen bestaande schema's/logs afvinkbaar; ontbrekende schema's signaleren.
+(function(){
+ const E=(t,s)=>{const x=document.createElement(t);if(s!=null)x.textContent=s;return x;};
+ const B=(s,fn)=>{const b=E('button',s);b.type='button';b.className='action-btn';b.style.margin='5px';b.addEventListener('click',fn);return b;};
+ const original=window.renderQuickHealthEntry;
+ if(typeof original!=='function')return;
+ window.renderQuickHealthEntry=function(...args){const r=original.apply(this,args);const host=document.getElementById('ccvContent');const panel=E('section');panel.className='card';panel.append(E('h2','💊 Medicatie vandaag'));host.insertBefore(panel,host.children[3]||null);
+  const refresh=()=>{while(panel.children.length>1)panel.lastChild.remove();const h=DatabaseService?.cache?.healthData||{},logs=Array.isArray(h.medicationLogs)?h.medicationLogs:[],schedules=Array.isArray(h.medicationSchedules)?h.medicationSchedules:[];const d=new Date(),today=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');const todayLogs=logs.filter(x=>String(x.date||x.plannedDate||'').slice(0,10)===today);
+   panel.append(E('p','Actieve schema’s: '+schedules.filter(x=>x.active!==false).length+' | Logs vandaag: '+todayLogs.length));
+   for(const log of todayLogs){const row=E('div');row.style.cssText='padding:9px;border-bottom:1px solid #ddd';row.append(E('span',String(log.medication||'Onbekend')+' · '+String(log.dose?.value??log.dose??'')+' · '+String(log.time||'')+' · '+String(log.status||'planned')));if(log.status==='planned'&&typeof markMedicationTaken==='function')row.append(B('✓ Ingenomen',async()=>{await markMedicationTaken(log.id);if(document.getElementById('ccvContent')?.contains(panel))refresh();}));panel.append(row);}
+   if(!todayLogs.length)panel.append(E('p','Geen geplande medicatie voor vandaag gevonden.'));panel.append(B('📅 Volledig medicatieoverzicht',()=>renderTodayMedication()));
+   const historic=[...new Set(logs.map(x=>String(x.medication||'').trim()).filter(Boolean))];const planned=new Set(schedules.filter(x=>x.active!==false).map(x=>String(x.medication||'').trim().toLowerCase()));const absent=historic.filter(x=>!planned.has(x.toLowerCase()));
+   if(absent.length){const details=E('details');details.append(E('summary','⚠️ '+absent.length+' geneesmiddel(en) uit historische logs zonder actief schema'));const ul=E('ul');for(const name of absent)ul.append(E('li',name));details.append(ul,E('p','Deze middelen worden NIET automatisch als dagelijkse medicatie toegevoegd. Controleer de actuele medicatielijst en schema’s voordat je iets als ingenomen registreert.'));panel.append(details);}
+  };refresh();return r;};
 })();
 </script>
 </body>

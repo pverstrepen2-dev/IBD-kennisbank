@@ -11454,7 +11454,7 @@ async function saveDatabaseJson()
     if (metadataBefore.eTag !== databaseETag) {
         throw new Error(
             "ETag-conflict: de OneDrive-database " +
-            "is gewijzigd. Opslaan geblokkeerd."
+            "is gewijzigd. Opslaan geblokkeerd. Maak eerst een back-up van niet-opgeslagen invoer; laad daarna de actuele database opnieuw en controleer de registraties. Niet automatisch overschrijven."
         );
     }
 
@@ -20667,6 +20667,117 @@ ${report.disclaimer}
 
 
 
+<script>
+/* Versie 56: ETag-herstel met controle, en dagregistraties. Geen automatische overschrijving. */
+const FoodDayV56=(()=>{
+ const fileId='2B4CCFD79FF4714A!s3f1f25570cb946bfb3321950e9c2abe3';
+ const kinds={breakfast:'Ontbijt',lunch:'Middagmaal',dinner:'Avondeten',snack:'Tussendoortje',eveningSnack:'Avondsnack',beverages:'Dranken'};
+ const copy=x=>structuredClone(x);
+ const day=()=>document.getElementById('mealDate')?.value||new Date().toLocaleDateString('sv-SE');
+ const records=()=>DatabaseService?.cache?.healthData?.meals||[];
+ const id=()=>String(Date.now())+'-'+Math.random().toString(36).slice(2);
+ const timeOK=t=>!t||/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ let busy=false,ready=false,report=null;
+ function download(data,name){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);}
+ async function readRemote(){
+  const token=await getAccessToken();if(!token)throw Error('Meld je eerst aan bij Microsoft.');
+  const base=`https://graph.microsoft.com/v1.0/me/drive/items/${fileId}`;
+  const headers={Authorization:'Bearer '+token};
+  const metaResponse=await fetch(base+'?$select=id,eTag,name',{headers,cache:'no-store'});
+  if(!metaResponse.ok)throw Error('Metadata HTTP '+metaResponse.status);
+  const meta=await metaResponse.json();if(!meta.eTag)throw Error('Geen ETag ontvangen.');
+  const response=await fetch(base+'/content',{headers,cache:'no-store'});
+  if(!response.ok)throw Error('Database lezen HTTP '+response.status);
+  const db=await response.json();if(!Array.isArray(db?.healthData?.meals))throw Error('OneDrive-maaltijdstructuur ontbreekt.');
+  const check=await fetch(base+'?$select=eTag',{headers,cache:'no-store'});
+  if(!check.ok||(await check.json()).eTag!==meta.eTag)throw Error('OneDrive wijzigde tijdens het lezen. Probeer later opnieuw.');
+  return {db,etag:meta.eTag};
+ }
+ const withoutMeals=db=>{const x=copy(db);if(x.healthData)delete x.healthData.meals;return x;};
+ async function inspect(){
+  if(busy)return;busy=true;ready=false;report=null;
+  const out=document.getElementById('foodV56Status');out.textContent='OneDrive lezen en verschillen controleren...';
+  try{
+   const local=copy(DatabaseService.cache);const remote=await readRemote();
+   const r=remote.db.healthData.meals,l=local.healthData?.meals||[];
+   const byId=new Map(r.map(x=>[String(x.id),x]));
+   const missing=l.filter(x=>!byId.has(String(x.id)));
+   const different=l.filter(x=>byId.has(String(x.id))&&JSON.stringify(x)!==JSON.stringify(byId.get(String(x.id))));
+   const otherChanges=JSON.stringify(withoutMeals(local))!==JSON.stringify(withoutMeals(remote.db));
+   report={local,remote,missing,different,otherChanges};
+   download({checkedAt:new Date().toISOString(),etag:remote.etag,remote:remote.db},'IBD_OneDrive_voor_herstel.json');
+   out.textContent=`OneDrive: ${r.length} maaltijden; lokaal: ${l.length}; ontbrekende ID's: ${missing.length}; afwijkende gedeelde ID's: ${different.length}; andere databaseverschillen: ${otherChanges?'JA':'nee'}. OneDrive-kopie gedownload.`;
+   const approve=document.getElementById('foodV56Restore');approve.disabled=!!(different.length||otherChanges||!missing.length);
+   if(different.length||otherChanges)out.textContent+=' Herstel geblokkeerd: handmatige beoordeling nodig.';
+  }catch(e){out.textContent='Controle mislukt: '+e.message;}finally{busy=false;}
+ }
+ async function restore(){
+  if(busy||!report||report.different.length||report.otherChanges||!report.missing.length)return;
+  if(!confirm(`Alleen ${report.missing.length} ontbrekende maaltijd-ID's toevoegen aan de actuele OneDrive-database? De overige gegevens blijven ongewijzigd.`))return;
+  busy=true;const out=document.getElementById('foodV56Status');
+  const original=DatabaseService.cache,originalTag=databaseETag;
+  try{
+   const latest=await readRemote();if(latest.etag!==report.remote.etag)throw Error('ETag opnieuw gewijzigd. Voer de controle opnieuw uit.');
+   const ids=new Set(latest.db.healthData.meals.map(x=>String(x.id)));
+   if(report.missing.some(x=>ids.has(String(x.id))))throw Error('Registraties inmiddels gewijzigd. Opnieuw controleren.');
+   const merged=copy(latest.db);merged.healthData.meals.push(...copy(report.missing));
+   DatabaseService.cache=merged;databaseCache=merged;databaseETag=latest.etag;
+   await DatabaseService.save();ready=true;report=null;
+   out.textContent='Herstel door opslagfunctie bevestigd. Controleer de nieuwe OneDrive-inhoud opnieuw.';
+   document.getElementById('foodV56Restore').disabled=true;draw();
+  }catch(e){DatabaseService.cache=original;databaseCache=original;databaseETag=originalTag;out.textContent='Herstel niet bevestigd: '+e.message+' Controleer OneDrive voordat je opnieuw probeert.';}
+  finally{busy=false;}
+ }
+ async function change(action,recordId,key,text,time){
+  if(busy)return;
+  const out=document.getElementById('foodV56Status');
+  if(!ready){out.textContent='Eerst ETag-herstel uitvoeren en OneDrive-opslag bevestigen.';return;}
+  if(!timeOK(time)){out.textContent='Ongeldig tijdstip. Gebruik UU:MM.';return;}
+  const arr=records(),index=arr.findIndex(x=>String(x.id)===String(recordId));
+  if(action!=='add'&&index<0){out.textContent='Registratie niet gevonden.';return;}
+  const before=copy(arr);busy=true;
+  try{
+   if(action==='add'){
+    const entry={id:id(),date:day(),breakfast:'',lunch:'',dinner:'',snack:'',eveningSnack:'',beverages:'',water:0,notes:'',mealTimes:{[key]:time},quickEntry:true,quickType:key==='beverages'?'drink':'meal'};
+    entry[key]=text;arr.unshift(entry);
+   }else if(action==='edit'){arr[index][key]=text;arr[index].mealTimes={...(arr[index].mealTimes||{}),[key]:time};}
+   else if(action==='delete'){
+    arr[index][key]='';if(arr[index].mealTimes)delete arr[index].mealTimes[key];
+    if(!['breakfast','lunch','dinner','snack','eveningSnack','beverages'].some(k=>String(arr[index][k]||'').trim())&&!arr[index].notes&&!Number(arr[index].water))arr.splice(index,1);
+   }
+   await DatabaseService.save();out.textContent='Wijziging bevestigd opgeslagen in OneDrive.';draw();
+   document.getElementById('mealDate')?.dispatchEvent(new Event('change'));
+  }catch(e){arr.splice(0,arr.length,...before);ready=false;out.textContent='Niet opgeslagen: '+e.message+' Nieuwe ETag-controle vereist.';draw();}
+  finally{busy=false;}
+ }
+ function draw(){const box=document.getElementById('foodV56Rows');if(!box)return;box.replaceChildren();
+  const entries=[];for(const m of records().filter(x=>x.date===day()))for(const [key,label] of Object.entries(kinds))if(String(m[key]||'').trim())entries.push({m,key,label,text:m[key],time:m.mealTimes?.[key]||''});
+  entries.sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99'));
+  for(const e of entries){const row=document.createElement('div');row.style.cssText='padding:9px;border-bottom:1px solid #ddd';
+   const summary=document.createElement('div');summary.textContent=(e.time||'Tijd onbekend')+' | '+e.label+': '+e.text;summary.style.whiteSpace='pre-wrap';row.append(summary);
+   const edit=document.createElement('button');edit.type='button';edit.textContent='Bewerken';
+   const del=document.createElement('button');del.type='button';del.textContent='Verwijderen';
+   edit.onclick=()=>{const text=prompt('Inhoud aanpassen:',e.text);if(text===null)return;const t=prompt('Tijdstip UU:MM (leeg toegestaan):',e.time);if(t===null)return;if(!text.trim()){alert('Gebruik Verwijderen om deze invoer te verwijderen.');return;}change('edit',e.m.id,e.key,text.trim(),t.trim());};
+   del.onclick=()=>{if(confirm('Alleen deze '+e.label.toLowerCase()+' verwijderen?'))change('delete',e.m.id,e.key,'','');};
+   row.append(edit,del);box.append(row);
+  }
+  if(!entries.length)box.textContent='Geen registraties voor deze datum.';
+ }
+ function mount(){const date=document.getElementById('mealDate');if(!date||document.getElementById('foodV56'))return;
+  const root=document.createElement('section');root.id='foodV56';root.className='card';root.style.cssText='padding:14px;margin:12px 0;border:2px solid #176a43';
+  root.innerHTML='<h3>Veilig ETag-herstel en dagoverzicht</h3><p>Stap 1: controleer OneDrive en download de actuele back-up. Stap 2: herstel alleen ontbrekende registraties wanneer er geen andere verschillen zijn. Stap 3: voeg eetmomenten en dranken toe of pas ze aan.</p><button type="button" id="foodV56Check">1. Controleer OneDrive</button> <button type="button" id="foodV56Restore" disabled>2. Herstel ontbrekende registraties</button><p id="foodV56Status" role="status">Opslaan via dit dagoverzicht is geblokkeerd tot herstel bevestigd is.</p><h4>Nieuwe registratie</h4><div style="display:flex;flex-wrap:wrap;gap:8px"><select id="foodV56Kind"></select><input id="foodV56Time" type="time" aria-label="Tijdstip"><input id="foodV56Text" placeholder="Bijv. Koffie met melk 250 ml" aria-label="Inhoud" style="flex:1;min-width:150px"><button type="button" id="foodV56Add">+ Toevoegen</button></div><h4>Registraties op geselecteerde datum</h4><div id="foodV56Rows"></div>';
+  date.insertAdjacentElement('afterend',root);
+  const kind=root.querySelector('#foodV56Kind');for(const [k,label] of Object.entries(kinds))kind.add(new Option(label,k));
+  root.querySelector('#foodV56Time').value=new Date().toTimeString().slice(0,5);
+  root.querySelector('#foodV56Check').onclick=inspect;root.querySelector('#foodV56Restore').onclick=restore;
+  root.querySelector('#foodV56Add').onclick=()=>{const text=root.querySelector('#foodV56Text').value.trim(),t=root.querySelector('#foodV56Time').value;if(!text){root.querySelector('#foodV56Status').textContent='Vul eerst een omschrijving in.';return;}change('add',null,kind.value,text,t);};
+  date.addEventListener('change',draw);draw();
+ }
+ setInterval(mount,1800);
+ return {inspect,draw};
+})();
+</script>
 </body>
 
 </html>
@@ -66876,9 +66987,40 @@ const PersonalFoodCatalog = (() => {
   const info=document.createElement('div');info.style.cssText='background:#eaf4ff;border-left:4px solid #2463a0;border-radius:8px;padding:13px 16px;margin:12px 0 18px;line-height:1.6';info.innerHTML='<strong>Stap 1: maak een voedingsmiddel aan</strong><br>Vul hieronder de naam in, kies een categorie en klik op de groene knop <strong>+ Voedingsmiddel toevoegen</strong>.<br><strong>Stap 2:</strong> sluit dit venster en kies het product bij Ontbijt, Middagmaal, Avondmaal of Tussendoortje.<br><strong>Stap 3:</strong> bewaar de maaltijd afzonderlijk met <strong>Bewaar dit eetmoment</strong>. Alleen een product aan de catalogus toevoegen is nog geen maaltijdregistratie.<br><small>Voedingswaarden per 100 g zijn optioneel. Zonder waarden kan de voedingsstoffenanalyse dit product niet berekenen.</small>';panel.append(info);
   const form=document.createElement('form');form.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0';
   const name=document.createElement('input');name.type='text';name.required=true;name.maxLength=100;name.placeholder='1. Naam voedingsmiddel, bijvoorbeeld rijstwafel';name.setAttribute('aria-label','Naam voedingsmiddel');name.style.cssText='grid-column:1/-1;padding:12px!important;font-size:16px!important;min-height:44px!important;border:1px solid #aaa!important;border-radius:6px!important;color:#111!important;background:#fff!important';form.append(name);
-  const categories=['Groenten','Fruit','Vlees','Vis','Brood en granen','Zuivel','Dranken','Snacks','Overige'];
+  const defaultCategories=['Groenten','Fruit','Vlees','Vis','Brood en granen','Zuivel','Dranken','Snacks','Overige'];
+  const savedCategories=DatabaseService?.cache?.healthData?.personalFoodCategories;
+  const categories=[...new Set([...defaultCategories,...(Array.isArray(savedCategories)?savedCategories.filter(c=>typeof c==='string'&&c.trim().length<=60):[]),...list().map(f=>f.category).filter(c=>typeof c==='string'&&c.trim().length<=60)])];
   const category=document.createElement('select');category.setAttribute('aria-label','Categorie');category.style.cssText='grid-column:1/-1;padding:11px;border:1px solid #aaa;border-radius:6px';
   for(const c of categories)category.add(new Option(c,c));category.value='Overige';form.append(category);
+  const categoryTools=document.createElement('form');categoryTools.style.cssText='grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:9px;background:#f0f6fb;border-radius:7px';
+  const newCategory=document.createElement('input');newCategory.type='text';newCategory.maxLength=60;newCategory.required=true;newCategory.placeholder='Nieuwe categorie toevoegen';newCategory.setAttribute('aria-label','Nieuwe voedingscategorie');newCategory.style.cssText='flex:1;min-width:150px;padding:10px;border:1px solid #aaa;border-radius:6px';
+  const addCategory=document.createElement('button');addCategory.type='submit';addCategory.textContent='+ Categorie opslaan in OneDrive';addCategory.style.cssText='padding:10px;background:#176a43;color:white;border:0;border-radius:6px';
+  const catMessage=document.createElement('small');catMessage.setAttribute('role','status');catMessage.style.cssText='flex-basis:100%';
+  categoryTools.append(newCategory,addCategory,catMessage);panel.append(categoryTools);
+  categoryTools.addEventListener('submit',async event=>{
+    event.preventDefault();const value=newCategory.value.trim().replace(/\s+/g,' ');
+    if(!value||value.length>60){catMessage.textContent='Gebruik een naam van 1 tot 60 tekens.';return;}
+    if(categories.some(c=>c.toLocaleLowerCase('nl')===value.toLocaleLowerCase('nl'))){catMessage.textContent='Deze categorie bestaat al.';return;}
+    const cache=DatabaseService?.cache;
+    if(!cache){catMessage.textContent='OneDrive-database niet geladen. Niets opgeslagen.';return;}
+    if(!cache.healthData)cache.healthData={};
+    const previous=cache.healthData.personalFoodCategories;
+    const updated=[...categories,value];
+    cache.healthData.personalFoodCategories=updated;
+    addCategory.disabled=true;catMessage.textContent='Opslaan in OneDrive gestart...';
+    try{
+      await DatabaseService.save();
+      categories.push(value);category.add(new Option(value,value));category.value=value;
+      newCategory.value='';catMessage.textContent='Categorie bevestigd opgeslagen in OneDrive.';
+      drawList();
+    }catch(error){
+      if(cache.healthData.personalFoodCategories===updated){
+        if(previous===undefined)delete cache.healthData.personalFoodCategories;
+        else cache.healthData.personalFoodCategories=previous;
+      }
+      catMessage.textContent='Niet opgeslagen: '+error.message+' Bewaar invoer en controleer eerst het ETag-conflict.';
+    }finally{addCategory.disabled=false;}
+  });
   const inputs={};for(const [key,label] of [['energyKcal','Energie (kcal)'],['proteinG','Eiwitten (g)'],['carbohydratesG','Koolhydraten (g)'],['fatG','Vetten (g)'],['fiberG','Vezels (g)']]){
    const wrap=document.createElement('label');wrap.textContent=label+' per 100 g';wrap.style.cssText='display:flex;flex-direction:column;gap:5px;font-size:14px';const inp=document.createElement('input');inp.type='number';inp.min='0';inp.step='any';inp.placeholder='Optioneel';inp.style.cssText='padding:10px!important;min-height:42px!important;font-size:16px!important;border:1px solid #aaa!important;border-radius:6px!important;color:#111!important;background:#fff!important';wrap.append(inp);form.append(wrap);inputs[key]=inp;
   }
@@ -66907,7 +67049,36 @@ const PersonalFoodCatalog = (() => {
         const label=document.createElement('span');label.textContent=food.name+(food.nutrients?' (waarden ingevoerd)':' (waarden onbekend)');label.style.cssText='flex:1;min-width:180px';
         const actions=document.createElement('div');actions.style.cssText='display:flex;gap:6px';
         const edit=document.createElement('button');edit.type='button';edit.textContent='Bewerk';edit.style.cssText='padding:8px 12px;border:1px solid #176a43;border-radius:6px;background:#eef8f1;color:#145c39';
-        edit.onclick=()=>{const newName=prompt('Naam aanpassen:',food.name);if(newName===null)return;const trimmed=clean(newName);if(!trimmed){alert('Naam is verplicht.');return;}const all=list();if(all.some(x=>x!==food&&x.name.toLowerCase()===trimmed.toLowerCase())){alert('Naam bestaat al.');return;}const item=all.find(x=>x.name===food.name);if(!item)return;item.name=trimmed;const changedCategory=prompt('Categorie: '+categories.join(', '),item.category||'Overige');if(changedCategory===null)return;if(!categories.includes(changedCategory.trim())){alert('Kies een bestaande categorie.');return;}item.category=changedCategory.trim();if(store(all)){drawList();refreshAll();}};
+        edit.onclick=()=>{
+          // Inline editor: bestaande categorieen als keuzelijst, geen vrije prompt.
+          if(row.querySelector('.food-inline-editor'))return;
+          const editor=document.createElement('form');editor.className='food-inline-editor';
+          editor.style.cssText='flex-basis:100%;display:grid;gap:8px;background:#f1f6fb;padding:12px;border-radius:8px';
+          const nameLabel=document.createElement('label');nameLabel.textContent='Naam voedingsmiddel';
+          const nameInput=document.createElement('input');nameInput.type='text';nameInput.required=true;nameInput.maxLength=100;nameInput.value=food.name;
+          nameInput.style.cssText='display:block;width:100%;box-sizing:border-box;padding:9px;margin-top:4px';nameLabel.append(nameInput);
+          const catLabel=document.createElement('label');catLabel.textContent='Soort / categorie';
+          const catSelect=document.createElement('select');catSelect.style.cssText='display:block;width:100%;padding:9px;margin-top:4px';
+          for(const cat of categories)catSelect.add(new Option(cat,cat));
+          catSelect.value=categories.includes(food.category)?food.category:'Overige';catLabel.append(catSelect);
+          const controls=document.createElement('div');controls.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
+          const ok=document.createElement('button');ok.type='submit';ok.textContent='Wijzigingen opslaan';
+          const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annuleren';cancel.onclick=()=>editor.remove();
+          const msg=document.createElement('small');msg.setAttribute('role','status');
+          controls.append(ok,cancel);editor.append(nameLabel,catLabel,controls,msg);row.append(editor);
+          editor.addEventListener('submit',event=>{
+            event.preventDefault();const trimmed=clean(nameInput.value);
+            if(!trimmed){msg.textContent='Naam is verplicht.';return;}
+            const all=list();const item=all.find(x=>x.name===food.name);
+            if(!item){msg.textContent='Voedingsmiddel niet meer gevonden. Heropen de lijst.';return;}
+            if(all.some(x=>x!==item&&x.name.toLocaleLowerCase()===trimmed.toLocaleLowerCase())){msg.textContent='Naam bestaat al.';return;}
+            if(!categories.includes(catSelect.value)){msg.textContent='Ongeldige categorie.';return;}
+            item.name=trimmed;item.category=catSelect.value;
+            if(store(all)){drawList();refreshAll();status.textContent='Wijziging aangeboden aan OneDrive. Wacht op opslagbevestiging.';}
+            else msg.textContent='Wijziging niet opgeslagen.';
+          });
+          nameInput.focus();
+        };
         const del=document.createElement('button');del.type='button';del.textContent='Verwijder';del.style.cssText='padding:8px 12px;border:1px solid #b42318;border-radius:6px;background:#fff1f0;color:#9f1d14';
         del.onclick=()=>{if(confirm('Verwijder '+food.name+'?')&&store(list().filter(x=>x.name!==food.name))){drawList();refreshAll();}};
         actions.append(edit,del);row.append(label,actions);ul.append(row);

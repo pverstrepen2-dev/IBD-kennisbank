@@ -68228,7 +68228,7 @@ async function renderCaptatieVereniging(name){
     const water=selected==='Water'?ml:0;const beverages=selected+' '+ml+' ml'+(note.value.trim()?' ('+note.value.trim()+')':'');
     const input={breakfast:'',lunch:'',dinner:'',snack:'',eveningSnack:'',water};
     const analysis=typeof NutritionEngine!=='undefined'&&typeof NutritionEngine.analyse==='function'?NutritionEngine.analyse(input):null;
-    meal={id:Date.now(),date:dateLocal(),mealTimes:{},...input,beverages,notes:note.value.trim(),analysis,quickEntry:true,quickType:'drink',volumeMl:ml,created:new Date().toISOString()};
+    meal={id:Date.now(),date:dateLocal(),mealTimes:{beverages:new Date().toTimeString().slice(0,5)},...input,beverages,notes:note.value.trim(),analysis,quickEntry:true,quickType:'drink',volumeMl:ml,created:new Date().toISOString()};
     db.healthData.meals.unshift(meal);try{await DatabaseService.save(db);}catch(err){db.healthData.meals.splice(db.healthData.meals.indexOf(meal),1);throw err;}
     status.textContent='Opgeslagen: '+beverages+' om '+new Date().toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'});
    }catch(err){status.textContent='Opslaan mislukt: '+(err?.message||err);}
@@ -69281,9 +69281,17 @@ const FoodDayV56=(()=>{
    if(action==='add'){
     const entry={id:id(),date:day(),breakfast:'',lunch:'',dinner:'',snack:'',eveningSnack:'',beverages:'',water:0,notes:'',mealTimes:{[key]:time},quickEntry:true,quickType:key==='beverages'?'drink':'meal'};
     entry[key]=text;arr.unshift(entry);
-   }else if(action==='edit'){arr[index][key]=text;arr[index].mealTimes={...(arr[index].mealTimes||{}),[key]:time};}
+   }else if(action==='edit'){
+    arr[index][key]=text;arr[index].mealTimes={...(arr[index].mealTimes||{}),[key]:time};
+    if(key==='beverages'&&arr[index].quickType==='drink'){
+      const values=[...text.matchAll(/(\d+(?:[.,]\d+)?)\s*ml\b/gi)].map(m=>Number(m[1].replace(',','.')));
+      if(values.length===1&&values[0]>0&&Number.isFinite(values[0]))arr[index].volumeMl=values[0];
+      else delete arr[index].volumeMl;
+      arr[index].water=/\bwater\b/i.test(text)&&values.length===1?values[0]:0;
+    }
+   }
    else if(action==='delete'){
-    arr[index][key]='';if(arr[index].mealTimes)delete arr[index].mealTimes[key];
+    arr[index][key]='';if(arr[index].mealTimes)delete arr[index].mealTimes[key];if(key==='beverages'&&arr[index].quickType==='drink'){arr[index].water=0;delete arr[index].volumeMl;}
     if(!['breakfast','lunch','dinner','snack','eveningSnack','beverages'].some(k=>String(arr[index][k]||'').trim())&&!arr[index].notes&&!Number(arr[index].water))arr.splice(index,1);
    }
    await DatabaseService.save();out.textContent='Wijziging bevestigd opgeslagen in OneDrive.';draw();
@@ -69291,18 +69299,45 @@ const FoodDayV56=(()=>{
   }catch(e){arr.splice(0,arr.length,...before);ready=false;out.textContent='Niet opgeslagen: '+e.message+' Nieuwe ETag-controle vereist.';draw();}
   finally{busy=false;}
  }
- function draw(){const box=document.getElementById('foodV56Rows');if(!box)return;box.replaceChildren();
-  const entries=[];for(const m of records().filter(x=>x.date===day()))for(const [key,label] of Object.entries(kinds))if(String(m[key]||'').trim())entries.push({m,key,label,text:m[key],time:m.mealTimes?.[key]||''});
-  entries.sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99'));
-  for(const e of entries){const row=document.createElement('div');row.style.cssText='padding:9px;border-bottom:1px solid #ddd';
-   const summary=document.createElement('div');summary.textContent=(e.time||'Tijd onbekend')+' | '+e.label+': '+e.text;summary.style.whiteSpace='pre-wrap';row.append(summary);
+ function draw(){
+  const box=document.getElementById('foodV56Rows');if(!box)return;
+  box.replaceChildren();
+  const entries=[];
+  for(const m of records().filter(x=>x.date===day())){
+   for(const [key,label] of Object.entries(kinds)){
+    const text=String(m[key]||'').trim();if(!text)continue;
+    // Tijdstippen uit registratie hebben voorrang. Geen tijd uit numerieke ID afleiden.
+    let time=String(m.mealTimes?.[key]||'');
+    if(!time&&m.created&&m.quickEntry){
+     const d=new Date(m.created);
+     if(!Number.isNaN(d.getTime())&&d.toLocaleDateString('sv-SE')===m.date)
+      time=d.toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit',hour12:false});
+    }
+    if(!timeOK(time))time='';
+    entries.push({m,key,label,text,time});
+   }
+  }
+  entries.sort((a,b)=>(a.time||'99:99').localeCompare(b.time||'99:99')||a.label.localeCompare(b.label,'nl'));
+  const heading=document.createElement('p');heading.style.fontWeight='bold';
+  heading.textContent=`${day()}: ${entries.length} eet- en drinkmomenten, waarvan ${entries.filter(x=>x.time).length} met tijdstip.`;
+  box.append(heading);
+  for(const e of entries){
+   const row=document.createElement('article');row.style.cssText='padding:12px;margin:8px 0;border:1px solid #d1ded7;border-radius:8px;background:#f8fbf9';
+   const title=document.createElement('strong');title.textContent=`${e.time||'Tijd onbekend'}  |  ${e.label}`;
+   const description=document.createElement('div');description.textContent=e.text;description.style.cssText='white-space:pre-wrap;margin:6px 0';
+   const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
    const edit=document.createElement('button');edit.type='button';edit.textContent='Bewerken';
    const del=document.createElement('button');del.type='button';del.textContent='Verwijderen';
-   edit.onclick=()=>{const text=prompt('Inhoud aanpassen:',e.text);if(text===null)return;const t=prompt('Tijdstip UU:MM (leeg toegestaan):',e.time);if(t===null)return;if(!text.trim()){alert('Gebruik Verwijderen om deze invoer te verwijderen.');return;}change('edit',e.m.id,e.key,text.trim(),t.trim());};
-   del.onclick=()=>{if(confirm('Alleen deze '+e.label.toLowerCase()+' verwijderen?'))change('delete',e.m.id,e.key,'','');};
-   row.append(edit,del);box.append(row);
+   edit.onclick=()=>{
+    const text=prompt('Inhoud aanpassen:',e.text);if(text===null)return;
+    const t=prompt('Tijdstip UU:MM (leeg = onbekend):',e.time);if(t===null)return;
+    if(!text.trim()){alert('Gebruik Verwijderen om de registratie te verwijderen.');return;}
+    change('edit',e.m.id,e.key,text.trim(),t.trim());
+   };
+   del.onclick=()=>{if(confirm('Alleen dit onderdeel verwijderen: '+e.label+'?'))change('delete',e.m.id,e.key,'','');};
+   actions.append(edit,del);row.append(title,description,actions);box.append(row);
   }
-  if(!entries.length)box.textContent='Geen registraties voor deze datum.';
+  if(!entries.length){const empty=document.createElement('p');empty.textContent='Nog geen eet- of drinkmomenten voor deze datum.';box.append(empty);}
  }
  function mount(){const date=document.getElementById('mealDate');if(!date||document.getElementById('foodV56'))return;
   const root=document.createElement('section');root.id='foodV56';root.className='card';root.style.cssText='padding:14px;margin:12px 0;border:2px solid #176a43';
@@ -69316,6 +69351,60 @@ const FoodDayV56=(()=>{
  }
  setInterval(mount,1800);
  return {inspect,draw};
+})();
+</script>
+<script>
+/* V59: alleen-lezen drankoverzicht. Geen voedingswaarden of medische conclusies afleiden. */
+const DrinkReportV59=(()=>{
+ const all=()=>window.DatabaseService?.cache?.healthData?.meals||[];
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function analyze(items){
+  const rows=[];let known=0,unknown=0,mlTotal=0;
+  for(const m of items){
+   const lines=String(m.beverages||'').split(/[\n;]/).map(s=>s.trim()).filter(Boolean);
+   if(!lines.length&&Number(m.water)>0)lines.push(`Water ${m.water} ml`);
+   for(const line of lines){
+    const matches=[...line.matchAll(/(\d+(?:[.,]\d+)?)\s*ml\b/gi)].map(x=>Number(x[1].replace(',','.')));
+    // Alleen expliciete ml-waarden tellen; volumeMl is fallback, geen extra drank.
+    if(!matches.length&&m.quickType==='drink'&&lines.length===1&&Number(m.volumeMl)>0)matches.push(Number(m.volumeMl));
+    const valid=matches.length>0&&matches.every(n=>Number.isFinite(n)&&n>0&&n<=10000);
+    const ml=valid?matches.reduce((a,b)=>a+b,0):null;
+    if(ml===null)unknown++;else{known++;mlTotal+=ml;}
+    const t=m.mealTimes?.beverages||'';
+    rows.push({date:m.date||'Datum onbekend',time:t,line,ml});
+   }
+  }
+  rows.sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(a.time).localeCompare(String(b.time)));
+  return {rows,known,unknown,mlTotal};
+ }
+ function render(target,mode='all'){
+  if(!target)return;
+  const old=target.querySelector('#drinkReportV59');if(old)old.remove();
+  const date=document.getElementById('mealDate')?.value;
+  const meals=mode==='day'?all().filter(x=>x.date===date):all();
+  const r=analyze(meals);
+  const card=document.createElement('section');card.id='drinkReportV59';card.className='card';
+  card.style.cssText='padding:12px;margin:12px 0;border:1px solid #8cb9c9;background:#f2f9fc';
+  const title=document.createElement('h3');title.textContent=mode==='day'?'Dranken op deze datum':'Drankregistraties in het voedingsdagboek';card.append(title);
+  const info=document.createElement('p');info.textContent=`${r.rows.length} drankregels; ${r.known} met leesbare ml; ${r.unknown} zonder betrouwbare hoeveelheid. Som van bekende hoeveelheden: ${r.mlTotal} ml. Onbekende hoeveelheden zijn niet meegeteld.`;card.append(info);
+  const note=document.createElement('small');note.textContent='Dit is een gedeeltelijke optelling van geregistreerde dranken, geen volledige vochtbalans. Water dat al in een drankregel staat wordt niet dubbel geteld. Geen automatische berekening van cafeïne, suiker of voedingswaarde.';card.append(note);
+  const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Toon drankregels';details.append(summary);
+  const ul=document.createElement('ul');for(const row of r.rows.slice(0,100)){const li=document.createElement('li');li.textContent=`${row.date} ${row.time||'tijd onbekend'}: ${row.line} (${row.ml===null?'ml onbekend':row.ml+' ml'})`;ul.append(li);}details.append(ul);card.append(details);target.append(card);
+ }
+ function mountDay(){const root=document.getElementById('foodV56');if(!root)return;render(root,'day');}
+ let lastDate='';setInterval(()=>{const root=document.getElementById('foodV56');const date=document.getElementById('mealDate')?.value||'';if(root&&(!root.querySelector('#drinkReportV59')||date!==lastDate)){lastDate=date;mountDay();}},2500);
+ // Bestaande rapporten blijven intact. Aanvullende samenvatting wordt na het renderen toegevoegd.
+ for(const name of ['renderPatientReport','renderMedicalSummary','renderConsultationReport']){
+  const original=window[name];if(typeof original!=='function')continue;
+  window[name]=function(...args){const result=original.apply(this,args);const insert=()=>{
+    const root=name==='renderPatientReport'?(document.querySelector('#patientReportContent')||document.getElementById('ccvContent')):document.getElementById('ccvContent');
+    if(root)render(root,'all');
+   };
+   if(result&&typeof result.then==='function')return result.then(value=>{insert();return value;});
+   insert();return result;
+  };
+ }
+ return {analyze,render};
 })();
 </script>
 </body>

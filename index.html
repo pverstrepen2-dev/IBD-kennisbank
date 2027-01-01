@@ -68847,6 +68847,14 @@ function report(){
  if(typeof window.renderSymptomMonthReport63==='function')parts.splice(3,0,window.renderSymptomMonthReport63(a,b));
  if(typeof window.dailyFunctioningReportSection48==='function')parts.push(window.dailyFunctioningReportSection48(a,b));
  if(typeof window.daily55PrintMonthTable==='function')parts.push(window.daily55PrintMonthTable(a,b,$('arActivity56').value));
+ // Aanvullende historische medicatie/IBD-impact; niet als periode-uitkomst voorstellen.
+ try {
+   const fn=window.HealthAIEngine?.analyzeMedicationIBDImpact;
+   const findings=typeof fn==='function'?fn.call(window.HealthAIEngine):[];
+   const escapeImpact=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+   const lines=Array.isArray(findings)?findings:[];
+   parts.push('<section><h3>IBD-impact: medicatie en waargenomen veranderingen</h3><p>Historische analyse uit de bestaande IBD-impactmodule. Deze analyse is niet beperkt tot de hierboven gekozen rapportperiode en bewijst geen oorzakelijk behandelingseffect.</p>'+(lines.length?'<ul>'+lines.map(x=>'<li><strong>'+escapeImpact(x.medication||'Onbekend geneesmiddel')+'</strong>: '+(Array.isArray(x.factors)&&x.factors.length?x.factors.map(escapeImpact).join('; '):'Geen positieve veranderingen vastgesteld met deze analysemethode')+'</li>').join('')+'</ul>':'<p>Geen analyseerbare medicatie-impact beschikbaar.</p>')+'</section>');
+ }catch(error){parts.push('<section><h3>IBD-impact</h3><p>Analyse niet beschikbaar; geen gegevens ingevuld of geschat.</p></section>');console.warn('IBD-impact artsenrapport:',error);}
  $('arOutput47').innerHTML=parts.join('');$('arStatus47').textContent='Rapport bijgewerkt. Gegevens uitsluitend gelezen.';return true;
  }
  function html(){if(!make())return null;const body=$('arOutput47').innerHTML;return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>IBD Artsenrapport 2.0</title><style>body{font:14px/1.55 Arial,sans-serif;max-width:850px;margin:25px auto;padding:0 18px;color:#192d40}section{border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:12px 0;break-inside:avoid}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left}thead{display:table-header-group}tr{break-inside:avoid}h2,h3{color:#164c75}@page{size:A4 landscape;margin:12mm}@media print{body{max-width:none;margin:0}table{font-size:11px}th,td{padding:5px}}</style></head><body>${body}<p>Door patiënt ingevoerde gegevens; medische interpretatie vereist.</p></body></html>`;}
@@ -69747,8 +69755,52 @@ function charts(){
 let scheduled=false;
 function schedule(){if(scheduled)return;scheduled=true;setTimeout(()=>{scheduled=false;history();charts()},150)}
 new MutationObserver(schedule).observe(root,{childList:true,subtree:true});
-window.addEventListener('load',schedule);schedule();
+window.addEventListener('load',schedule);document.addEventListener('v59-energy-ready',schedule);schedule();
 })();
 </script>
+<script>
+/* Versie 59: veilige herstelvoorbereiding. Nooit automatische databaseoverschrijving. */
+(function(){
+'use strict';
+const old=window.renderDatabaseAuditReadOnly;
+if(typeof old!=='function')return;
+const E=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
+const button=(text,fn)=>{const b=E('button',text);b.type='button';b.className='action-btn';b.style.margin='6px';b.addEventListener('click',fn);return b};
+const save=(name,obj)=>{const blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=E('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)};
+window.renderDatabaseAuditReadOnly=async function(...args){
+ const result=await old.apply(this,args);const host=document.getElementById('ccvContent');if(!host)return result;
+ const panel=E('section');panel.className='card';panel.id='safeRecovery59';panel.append(E('h3','🛟 Herstelvoorbereiding (veilig, zonder terugschrijven)'));
+ panel.append(E('p','Maak eerst een volledige lokale reservekopie. Controleer daarna een eerder opgeslagen JSON-bestand. Er worden geen gegevens automatisch hersteld, samengevoegd of naar OneDrive geschreven.'));
+ const status=E('p','Nog geen herstelbestand gecontroleerd.');status.setAttribute('role','status');
+ panel.append(button('⬇ Volledige database als JSON-reservekopie',async()=>{
+  try{const db=await window.DatabaseService.load();if(!db||typeof db!=='object')throw Error('Geen geldige database geladen');
+   const d=new Date().toISOString().replace(/[:.]/g,'-');save('IBD_volledige_database_backup_'+d+'.json',db);status.textContent='Reservekopie gedownload. Bewaar dit bestand privé en beveiligd.';
+  }catch(e){status.textContent='Reservekopie mislukt: '+e.message;}
+ }));
+ const label=E('label','Controleer een bestaande JSON-reservekopie (alleen lezen): ');const input=E('input');input.type='file';input.accept='.json,application/json';label.append(input);panel.append(label);
+ input.addEventListener('change',async()=>{
+  try{const file=input.files?.[0];if(!file)return;if(file.size>50*1024*1024)throw Error('Bestand groter dan 50 MB; niet geopend.');
+   const obj=JSON.parse(await file.text());if(!obj||typeof obj!=='object'||Array.isArray(obj)||!obj.healthData||typeof obj.healthData!=='object'||Array.isArray(obj.healthData))throw Error('Niet herkend als database met healthData.');
+   const health=obj.healthData;const counts=Object.entries(health).filter(([,v])=>Array.isArray(v)).map(([k,v])=>k+': '+v.length);
+   const current=window.DatabaseService?.cache?.healthData||{};const diffs=Object.entries(health).filter(([,v])=>Array.isArray(v)).map(([k,v])=>k+': reservekopie '+v.length+' / huidig '+(Array.isArray(current[k])?current[k].length:'niet aanwezig'));
+   status.textContent='Geldig JSON-formaat. '+counts.length+' lijsten gevonden. Vergelijking (aantallen, geen inhoudscontrole): '+diffs.join(' | ')+'. Er is niets hersteld.';
+  }catch(e){status.textContent='Controle mislukt: '+e.message+' Er is niets gewijzigd.';}
+ });panel.append(status);host.append(panel);return result;
+};
+})();
+</script>
+<script>
+/* Hercontrole van periodefilter nadat de energiegrafiek is getekend. */
+(function(){
+ const original=window.drawEnergyChart;
+ if(typeof original!=='function')return;
+ window.drawEnergyChart=function(...args){
+  const result=original.apply(this,args);
+  setTimeout(()=>document.dispatchEvent(new Event('v59-energy-ready')),250);
+  return result;
+ };
+})();
+</script>
+
 </body>
 </html>

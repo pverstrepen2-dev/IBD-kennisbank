@@ -69392,7 +69392,17 @@ const DrinkReportV59=(()=>{
   const ul=document.createElement('ul');for(const row of r.rows.slice(0,100)){const li=document.createElement('li');li.textContent=`${row.date} ${row.time||'tijd onbekend'}: ${row.line} (${row.ml===null?'ml onbekend':row.ml+' ml'})`;ul.append(li);}details.append(ul);card.append(details);target.append(card);
  }
  function mountDay(){const root=document.getElementById('foodDayV62');if(!root)return;render(root,'day');}
- let lastDate='';setInterval(()=>{const root=document.getElementById('foodDayV62');const date=document.getElementById('mealDate')?.value||'';if(root&&(!root.querySelector('#drinkReportV59')||date!==lastDate)){lastDate=date;mountDay();}},2500);
+ let lastSignature='';
+ setInterval(()=>{
+  const root=document.getElementById('foodDayV62');
+  if(!root)return;
+  const date=document.getElementById('mealDate')?.value||'';
+  const drinks=all().filter(m=>m.date===date).map(m=>({id:m.id,beverages:m.beverages,water:m.water,volumeMl:m.volumeMl,mealTimes:m.mealTimes}));
+  const signature=JSON.stringify({date,drinks});
+  if(!root.querySelector('#drinkReportV59')||signature!==lastSignature){
+   lastSignature=signature;mountDay();
+  }
+ },1500);
  // Bestaande rapporten blijven intact. Aanvullende samenvatting wordt na het renderen toegevoegd.
  for(const name of ['renderPatientReport','renderMedicalSummary','renderConsultationReport']){
   const original=window[name];if(typeof original!=='function')continue;

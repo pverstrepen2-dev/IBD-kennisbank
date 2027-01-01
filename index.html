@@ -68270,6 +68270,7 @@ window.renderHealthAnalysisCenter=function(){
  const card=E('section');card.className='card';host.append(card);
  for(const [label,name] of choices){card.append(B(label,()=>{if(typeof window[name]==='function')window[name]();else alert('Deze functie is niet beschikbaar in de huidige versie: '+label);}));}
  card.append(B('🔎 Controle medicatiebronnen',renderMedicationSourceAudit));
+ card.append(B('🔎 Databasecontrole (alleen lezen)',window.renderDatabaseAuditReadOnly));
 };
 window.renderMedicationSourceAudit=function(){const host=document.getElementById('ccvContent');if(!host)return;host.replaceChildren(E('h2','🔎 Medicatie: bronnen en schema’s'),E('p','Alleen-lezen controle. Een medicatiecatalogus of interactiedatabase is geen bewijs van een actueel innameschema.'));
  const health=DatabaseService?.cache?.healthData||{},med=Array.isArray(health.medication)?health.medication:[],schedules=Array.isArray(health.medicationSchedules)?health.medicationSchedules:[],logs=Array.isArray(health.medicationLogs)?health.medicationLogs:[];
@@ -69607,6 +69608,49 @@ const FoodLayoutV62=(()=>{
  }
  setInterval(arrange,1400);
  return {arrange};
+})();
+</script>
+<script>
+// Versie 56: uitsluitend lokale inspectie van geladen gegevens, zonder opslaan.
+(function(){
+  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
+  const btn=(label,action)=>{const b=el('button',label);b.type='button';b.className='action-btn';b.style.margin='6px';b.addEventListener('click',action);return b;};
+  window.renderDatabaseAuditReadOnly=async function(){
+    const host=document.getElementById('ccvContent');if(!host)return;
+    host.replaceChildren(el('h2','🔎 Databasecontrole (alleen lezen)'),el('p','Controle van de geladen gezondheidsgegevens. Er wordt niets opgeslagen of naar OneDrive geschreven.'));
+    const panel=el('section');panel.className='card';host.append(panel);
+    const status=el('p','Database laden voor controle...');panel.append(status);
+    panel.append(btn('⬅ Analyses en rapporten',()=>window.renderHealthAnalysisCenter()));
+    try{
+      if(!window.DatabaseService || typeof DatabaseService.load!=='function')throw new Error('DatabaseService.load is niet beschikbaar.');
+      const db=await DatabaseService.load();
+      const health=db&&typeof db.healthData==='object'&&db.healthData!==null?db.healthData:{};
+      const collections=Object.fromEntries(Object.entries(health).map(([name,value])=>[name,{type:Array.isArray(value)?'lijst':value===null?'null':typeof value,count:Array.isArray(value)?value.length:null}]));
+      const meals=Array.isArray(health.meals)?health.meals:[];
+      const ids=new Map();const duplicates=[];let withoutDate=0;let beverageMeals=0;let beverageLines=0;
+      meals.forEach((m,index)=>{
+        if(!m||typeof m!=='object')return;
+        if(!String(m.date??'').trim())withoutDate++;
+        if(m.id!==undefined&&m.id!==null&&String(m.id).trim()){
+          const key=String(m.id);if(ids.has(key))duplicates.push({id:key,firstIndex:ids.get(key),index});else ids.set(key,index);
+        }
+        const lines=String(m.beverages??'').split(/\r?\n/).filter(v=>v.trim());
+        if(lines.length){beverageMeals++;beverageLines+=lines.length;}
+      });
+      const report={checkedAt:new Date().toISOString(),mode:'read-only',healthDataPresent:!!db?.healthData,collections,meals:{total:meals.length,duplicateIds:duplicates,missingDate:withoutDate,withBeverages:beverageMeals,beverageLines}};
+      status.textContent='Controle voltooid. '+Object.keys(collections).length+' gegevensverzamelingen gevonden.';
+      const summary=el('div');summary.append(el('h3','Resultaten'));
+      for(const line of [`Maaltijden: ${meals.length}`,`Dubbele maaltijd-ID’s: ${duplicates.length}`,`Maaltijden zonder datum: ${withoutDate}`,`Maaltijden met drankregistraties: ${beverageMeals}`,`Drankregels: ${beverageLines}`])summary.append(el('p',line));
+      summary.append(el('h3','Gegevensverzamelingen'));
+      const ul=el('ul');for(const [name,info] of Object.entries(collections).sort(([a],[b])=>a.localeCompare(b,'nl')))ul.append(el('li',`${name}: ${info.count===null?info.type:info.count+' registraties'}`));summary.append(ul);
+      panel.append(summary);
+      panel.append(btn('⬇ JSON-controlerapport downloaden',()=>{
+        const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'});
+        const url=URL.createObjectURL(blob);const a=el('a');a.href=url;a.download='IBD_databasecontrole_'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
+      }));
+      panel.append(el('p','Het rapport bevat tellingen en eventuele dubbele maaltijd-ID’s, niet de volledige medische database.'));
+    }catch(error){status.textContent='Databasecontrole mislukt: '+(error?.message||String(error));}
+  };
 })();
 </script>
 </body>

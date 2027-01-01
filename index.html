@@ -70456,7 +70456,7 @@ if(typeof previous==='function')window.renderHealthAnalysisCenter=function(...ar
 <script>
 (function(){
 const sources=[['ECCO: extra-intestinale manifestaties','https://doi.org/10.1093/ecco-jcc/jjad108'],['Rome Foundation: darm-brein-interactie','https://theromefoundation.org/'],['EMA: geneesmiddelenveiligheid','https://www.ema.europa.eu/en/about-us/what-we-do/safety-medicines'],['IBD-EII Library','https://ibd-eii.com/library/']];
-const config=[['stoolEntries','Stoelgang',null],['abdominalPainEntries','Buikpijn',['pain','severity','score']],['jointPainEntries','Gewrichtspijn',['pain','severity','score']],['stressEntries','Stress',['stress','level','severity','score']],['sleepEntries','Slaap',null],['energyEntries','Energie',['energy','level','score']],['fatigueEntries','Vermoeidheid',['severity']],['eimImidEntries','EIMs / IMIDs',['severity']],['moodEntries','Emotionele toestand',null],['wellbeingEntries','Mentaal welzijn',null],['exerciseEntries','Activiteiten',null],['dailyFunctioningEntries','Dagelijks functioneren',null]];
+const config=[['stoolEntries','Stoelgang',null],['abdominalPainEntries','Buikpijn',['pain','severity','score']],['jointPainEntries','Gewrichtspijn',['pain','severity','score']],['stressEntries','Stress',['stress','level','severity','score']],['sleepEntries','Slaap',null],['energyEntries','Energie',['energy','level','score']],['fatigueEntries','Vermoeidheid',['severity']],['eimImidEntries','EIMs / IMIDs',['severity']],['moodEntries','Emotionele toestand',null],['mentalHealthAssessments','Mentale beoordelingen',null],['exerciseEntries','Activiteiten',null],['dailyFunctioningEntries','Dagelijks functioneren',null]];
 const iso=x=>{const v=String(x?.date||x?.datum||'');return /^\d{4}-\d{2}-\d{2}/.test(v)?v.slice(0,10):null};
 const score=(x,keys)=>{if(!keys)return null;for(const k of keys){const v=x[k];if(v===null||v===undefined||v==='')continue;const n=Number(v);if(Number.isFinite(n)&&n>=0&&n<=10)return n}return null};
 function analyze({from='',to=''}={}){
@@ -70545,7 +70545,7 @@ const specs=[
  ['jointPainEntries','Gewrichtspijn',['pain','severity','score'],['eimId']],
  ['sleepEntries','Slaap',['quality','sleepQuality'],['duration']],
  ['stressEntries','Stress',['stress','level','severity','score'],[]],
- ['wellbeingEntries','Mentale gezondheid',null,['who5','gad7','phq9']],
+ ['mentalHealthAssessments','Mentale beoordelingen',null,['who5','gad7','phq9']],
  ['meals','Voeding',null,['time','symptoms']],
  ['medicationLogs','Medicatie',null,['medicationSchedules','sideEffects']],
  ['stoolEntries','Stoelgang',null,['consistency','urgency']],

@@ -69653,5 +69653,102 @@ const FoodLayoutV62=(()=>{
   };
 })();
 </script>
+<style>
+/* Versie 57: compacte historiek en periodefilters, uitsluitend presentatie */
+#ccvContent .v57-history-toolbar,#ccvContent .v57-chart-toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0;padding:9px;background:#eef6ff;border-radius:8px;color:#183153}
+#ccvContent .v57-history-toolbar select,#ccvContent .v57-chart-toolbar select{padding:8px;border:1px solid #94a3b8;border-radius:6px;background:white;color:#172554;max-width:100%}
+#ccvContent .v57-history-item{border-bottom:1px solid #ddd;padding:8px 0}
+#ccvContent .v57-history-item>summary{cursor:pointer;padding:7px;font-weight:600;overflow-wrap:anywhere}
+#ccvContent .v57-history-item[open]>summary{background:#f1f5f9}
+#ccvContent .v57-history-item>div{padding:8px}
+</style>
+<script>
+/* V57: DOM-only verbetering. Geen databasewijzigingen, geen automatische opslag. */
+(function(){
+'use strict';
+const root=document.getElementById('ccvContent');
+if(!root)return;
+const state=new WeakMap();
+const esc=s=>String(s||'').replace(/\s+/g,' ').trim();
+function history(){
+ root.querySelectorAll('.card').forEach(card=>{
+  if(card.dataset.v57History)return;
+  const heading=Array.from(card.children).find(e=>/^H[1-6]$/.test(e.tagName)&&/historiek/i.test(e.textContent));
+  if(!heading)return;
+  const entries=Array.from(card.children).filter(e=>e.tagName==='DIV'&&(/border-bottom/i.test(e.getAttribute('style')||'')||e.querySelector('button'))&&!e.classList.contains('v57-history-toolbar'));
+  if(entries.length<2)return;
+  card.dataset.v57History='1';
+  const bar=document.createElement('div');bar.className='v57-history-toolbar';
+  const label=document.createElement('label');label.textContent='Toon registraties: ';
+  const select=document.createElement('select');select.setAttribute('aria-label','Aantal historische registraties');
+  [[5,'Laatste 5'],[10,'Laatste 10'],[25,'Laatste 25'],[0,'Alles']].forEach(([n,t])=>{const o=document.createElement('option');o.value=n;o.textContent=t;select.append(o)});
+  label.append(select);bar.append(label);
+  const count=document.createElement('span');count.textContent=entries.length+' registraties';bar.append(count);
+  heading.after(bar);
+  const items=entries.map((entry,i)=>{
+   const detail=document.createElement('details');detail.className='v57-history-item';
+   const summary=document.createElement('summary');
+   const txt=esc(entry.innerText||entry.textContent);
+   const date=txt.match(/\b\d{4}-\d{2}-\d{2}(?:\s+\d{2}:\d{2})?|\b\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}/);
+   summary.textContent=(date?date[0]+' · ':'')+(txt.slice(0,65)||'Registratie '+(i+1));
+   detail.append(summary);entry.before(detail);detail.append(entry);return detail;
+  });
+  function update(){const limit=Number(select.value);items.forEach((item,i)=>{item.hidden=limit!==0&&i>=limit;if(item.hidden)item.open=false;});}
+  select.addEventListener('change',update);update();
+ });
+}
+function dateOf(value){
+ if(value instanceof Date)return isNaN(value)?null:value;
+ if(typeof value!=='string')return null;
+ const v=value.trim();let m;
+ if((m=v.match(/^(\d{4})-(\d{2})-(\d{2})/))){const d=new Date(+m[1],+m[2]-1,+m[3]);return d.getFullYear()===+m[1]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[3]?d:null;}
+ if((m=v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/))){const d=new Date(+m[3],+m[2]-1,+m[1]);return d.getFullYear()===+m[3]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[1]?d:null;}
+ return null;
+}
+function charts(){
+ if(typeof Chart==='undefined'||typeof Chart.getChart!=='function')return;
+ root.querySelectorAll('canvas').forEach(canvas=>{
+  const chart=Chart.getChart(canvas);if(!chart||!chart.data||!Array.isArray(chart.data.labels))return;
+  if(chart.data.labels.length<2)return;
+  const dates=chart.data.labels.map(dateOf);
+  if(dates.some(d=>!d))return; // alleen betrouwbare datumassen
+  if(!chart.data.datasets.every(ds=>Array.isArray(ds.data)&&ds.data.length===dates.length))return;
+  const prior=state.get(canvas);
+  if(prior&&prior.chart===chart)return;
+  if(prior)prior.bar.remove();
+  const original={labels:chart.data.labels.slice(),datasets:chart.data.datasets.map(ds=>ds.data.slice()),dates};
+  const bar=document.createElement('div');bar.className='v57-chart-toolbar';
+  const label=document.createElement('label');label.textContent='Grafiekperiode: ';
+  const select=document.createElement('select');select.setAttribute('aria-label','Grafiekperiode');
+  [['week','Laatste 7 dagen'],['month','Laatste maand'],['year','Laatste 12 maanden'],['all','Alles']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;select.append(o)});
+  select.value='all';label.append(select);bar.append(label);
+  const info=document.createElement('span');info.setAttribute('aria-live','polite');bar.append(info);
+  const parent=canvas.parentElement;
+  if(!parent)return;
+  // plaats filter buiten vaste grafiekhoogte indien mogelijk
+  const target=parent.classList.contains('card')?parent:(parent.parentElement?.classList.contains('card')?parent.parentElement:parent);
+  target.insertBefore(bar,target===parent?canvas:parent);
+  function update(){
+   if(Chart.getChart(canvas)!==chart)return;
+   const end=new Date();end.setHours(23,59,59,999);
+   const start=new Date(end);start.setHours(0,0,0,0);
+   if(select.value==='week')start.setDate(start.getDate()-6);
+   if(select.value==='month')start.setMonth(start.getMonth()-1);
+   if(select.value==='year')start.setFullYear(start.getFullYear()-1);
+   const indices=original.dates.map((d,i)=>select.value==='all'||(d>=start&&d<=end)?i:-1).filter(i=>i>=0);
+   chart.data.labels=indices.map(i=>original.labels[i]);
+   chart.data.datasets.forEach((ds,j)=>{ds.data=indices.map(i=>original.datasets[j][i])});
+   chart.update();info.textContent=indices.length+' meetpunten';
+  }
+  select.addEventListener('change',update);
+  state.set(canvas,{chart,bar});info.textContent=dates.length+' meetpunten';
+ });
+}
+let scheduled=false;
+function schedule(){if(scheduled)return;scheduled=true;setTimeout(()=>{scheduled=false;history();charts()},150)}
+new MutationObserver(schedule).observe(root,{childList:true,subtree:true});
+window.addEventListener('load',schedule);schedule();
+})();
+</script>
 </body>
 </html>

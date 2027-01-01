@@ -70456,8 +70456,8 @@ if(typeof previous==='function')window.renderHealthAnalysisCenter=function(...ar
 <script>
 (function(){
 const sources=[['ECCO: extra-intestinale manifestaties','https://doi.org/10.1093/ecco-jcc/jjad108'],['Rome Foundation: darm-brein-interactie','https://theromefoundation.org/'],['EMA: geneesmiddelenveiligheid','https://www.ema.europa.eu/en/about-us/what-we-do/safety-medicines'],['IBD-EII Library','https://ibd-eii.com/library/']];
-const config=[['stoolEntries','Stoelgang',null],['abdominalPainEntries','Buikpijn',['pain','severity','score']],['jointPainEntries','Gewrichtspijn',['pain','severity','score']],['stressEntries','Stress',['stress','level','severity','score']],['sleepEntries','Slaap',null],['energyEntries','Energie',['energy','level','score']],['fatigueEntries','Vermoeidheid',['severity']],['eimImidEntries','EIMs / IMIDs',['severity']],['moodEntries','Emotionele toestand',null],['mentalHealthAssessments','Mentale beoordelingen',null],['exerciseEntries','Activiteiten',null],['dailyFunctioningEntries','Dagelijks functioneren',null]];
-const iso=x=>{const v=String(x?.date||x?.datum||'');return /^\d{4}-\d{2}-\d{2}/.test(v)?v.slice(0,10):null};
+const config=[['stoolEntries','Stoelgang',null],['abdominalPainEntries','Buikpijn',['pain','severity','score']],['jointPainEntries','Gewrichtspijn',['pain','severity','score']],['stressEntries','Stress',['stress','level','severity','score']],['sleepEntries','Slaap',null],['energyEntries','Energie',['energy','level','score']],['fatigueEntries','Vermoeidheid',['severity']],['eimImidEntries','EIMs / IMIDs',['severity']],['moodEntries','Emotionele toestand',null],['mentalHealthAssessments','Mentale beoordelingen',null],['exerciseEntries','Activiteiten',null],['dailyFunctioningEntries','Dagelijks functioneren',null],['calprotectineResults','Calprotectine',null],['bloodResults','Bloedonderzoek',null]];
+const iso=x=>{const v=String(x?.date||x?.testDate||x?.datum||'');return /^\d{4}-\d{2}-\d{2}/.test(v)?v.slice(0,10):null};
 const score=(x,keys)=>{if(!keys)return null;for(const k of keys){const v=x[k];if(v===null||v===undefined||v==='')continue;const n=Number(v);if(Number.isFinite(n)&&n>=0&&n<=10)return n}return null};
 function analyze({from='',to=''}={}){
  const h=window.DatabaseService?.cache?.healthData||{};if(from&&!/^\d{4}-\d{2}-\d{2}$/.test(from))throw Error('Ongeldige begindatum');if(to&&!/^\d{4}-\d{2}-\d{2}$/.test(to))throw Error('Ongeldige einddatum');if(from&&to&&from>to)throw Error('Begindatum na einddatum');
@@ -70549,13 +70549,13 @@ const specs=[
  ['meals','Voeding',null,['time','symptoms']],
  ['medicationLogs','Medicatie',null,['medicationSchedules','sideEffects']],
  ['stoolEntries','Stoelgang',null,['consistency','urgency']],
- ['calprotectinEntries','Calprotectine',null,['value','unit']],
- ['bloodTests','Bloedonderzoek',null,['value','unit','reference']],
+ ['calprotectineResults','Calprotectine',null,['value','unit']],
+ ['bloodResults','Bloedonderzoek',null,['value','unit','reference']],
  ['exerciseEntries','Activiteiten',null,['activity','duration']],
  ['eimImidEntries','EIM / IMID',['severity'],['status','organSystem']]
 ];
 const D=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return null;const d=new Date(s+'T12:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===s?d:null};
-const dateOf=r=>{const x=r?.date??r?.datum??r?.recordedAt??r?.createdAt;const s=String(x??'');return D(s.slice(0,10))?s.slice(0,10):null};
+const dateOf=r=>{const x=r?.date??r?.testDate??r?.datum??r?.recordedAt??r?.createdAt;const s=String(x??'');return D(s.slice(0,10))?s.slice(0,10):null};
 const shift=(d,n)=>{const v=new Date(d.getTime());v.setUTCDate(v.getUTCDate()+n);return v.toISOString().slice(0,10)};
 const diff=(a,b)=>Math.round((b-a)/86400000)+1;
 const getH=()=>window.DatabaseService?.cache?.healthData||null;

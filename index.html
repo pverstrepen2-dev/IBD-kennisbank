@@ -68924,6 +68924,11 @@ function report(){
    '</ul><p>Beschrijvende patiëntregistraties binnen de rapportperiode. Ontbrekende scores zijn niet als nul geteld; geen oorzakelijk verband vastgesteld.</p></section>');
   parts.push('<section><h3>Darm-brein-as en vermoeidheid</h3><p>Afzonderlijk geregistreerde vermoeidheid in de rapportperiode: '+selected.length+' registraties. Gemiddelde ernst: '+avg+' /10 ('+valid.length+' geldige scores).</p><p>Dit is geen bewezen verband tussen darmactiviteit en hersenen. Vergelijk energie, slaap, stress, pijn en medicatie in de afzonderlijke darm-brein-analyse; vermoeidheid kan meerdere oorzaken hebben.</p></section>');
  }
+ const shared=window.IBDConnectedHealthAnalysis74?.analyze({from:a,to:b});
+ if(shared){const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const rows=shared.categories.map(x=>'<tr><td>'+esc(x.label)+'</td><td>'+x.count+'</td><td>'+x.days+'</td><td>'+esc(x.average===null?'n.v.t.':x.average.toLocaleString('nl-BE',{maximumFractionDigits:1}))+'</td></tr>').join('');
+ parts.push('<section><h3>IBD & Samenhangende Gezondheid: uniforme periodeanalyse</h3><p>Periode: '+esc(a)+' tot '+esc(b)+'. Eén gedeelde berekening voor rapport en AI Kennisnavigator.</p><table><thead><tr><th>Onderdeel</th><th>Registraties</th><th>Dagen</th><th>Gemiddelde score*</th></tr></thead><tbody>'+rows+'</tbody></table><p>*Alleen expliciete, geldige scores 0-10. Lege waarden niet als nul geteld. Geen diagnose of oorzakelijk verband.</p><p>Buikpijn en vermoeidheid op dezelfde datum: '+shared.overlap.abdominalFatigue+' dagen. Stress en vermoeidheid: '+shared.overlap.stressFatigue+' dagen. Gelijktijdige registratie bewijst geen verband.</p></section>');
+ }
  $('arOutput47').innerHTML=parts.join('');$('arStatus47').textContent='Rapport bijgewerkt. Gegevens uitsluitend gelezen.';return true;
  }
  function html(){if(!make())return null;const body=$('arOutput47').innerHTML;return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>IBD Artsenrapport 2.0</title><style>body{font:14px/1.55 Arial,sans-serif;max-width:850px;margin:25px auto;padding:0 18px;color:#192d40}section{border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:12px 0;break-inside:avoid}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left}thead{display:table-header-group}tr{break-inside:avoid}h2,h3{color:#164c75}@page{size:A4 landscape;margin:12mm}@media print{body{max-width:none;margin:0}table{font-size:11px}th,td{padding:5px}}</style></head><body>${body}<p>Door patiënt ingevoerde gegevens; medische interpretatie vereist.</p></body></html>`;}
@@ -70441,6 +70446,37 @@ window.renderIBDConnectedHealth73=function(){const root=host();if(!root)return;r
 };
 const previous=window.renderHealthAnalysisCenter;
 if(typeof previous==='function')window.renderHealthAnalysisCenter=function(...args){const result=previous.apply(this,args);const root=host();if(root&&!root.querySelector('#connectedHealth73')){const b=btn('🧬 IBD & Samenhangende Gezondheid',window.renderIBDConnectedHealth73);b.id='connectedHealth73';root.prepend(b)}return result};
+})();
+</script>
+<script>
+(function(){
+const sources=[['ECCO: extra-intestinale manifestaties','https://doi.org/10.1093/ecco-jcc/jjad108'],['Rome Foundation: darm-brein-interactie','https://theromefoundation.org/'],['EMA: geneesmiddelenveiligheid','https://www.ema.europa.eu/en/about-us/what-we-do/safety-medicines'],['IBD-EII Library','https://ibd-eii.com/library/']];
+const config=[['stoolEntries','Stoelgang',null],['abdominalPainEntries','Buikpijn',['pain','severity','score']],['jointPainEntries','Gewrichtspijn',['pain','severity','score']],['stressEntries','Stress',['stress','level','severity','score']],['sleepEntries','Slaap',null],['energyEntries','Energie',['energy','level','score']],['fatigueEntries','Vermoeidheid',['severity']],['eimImidEntries','EIMs / IMIDs',['severity']],['moodEntries','Emotionele toestand',null],['wellbeingEntries','Mentaal welzijn',null],['exerciseEntries','Activiteiten',null],['dailyFunctioningEntries','Dagelijks functioneren',null]];
+const iso=x=>{const v=String(x?.date||x?.datum||'');return /^\d{4}-\d{2}-\d{2}/.test(v)?v.slice(0,10):null};
+const score=(x,keys)=>{if(!keys)return null;for(const k of keys){const v=x[k];if(v===null||v===undefined||v==='')continue;const n=Number(v);if(Number.isFinite(n)&&n>=0&&n<=10)return n}return null};
+function analyze({from='',to=''}={}){
+ const h=window.DatabaseService?.cache?.healthData||{};if(from&&!/^\d{4}-\d{2}-\d{2}$/.test(from))throw Error('Ongeldige begindatum');if(to&&!/^\d{4}-\d{2}-\d{2}$/.test(to))throw Error('Ongeldige einddatum');if(from&&to&&from>to)throw Error('Begindatum na einddatum');
+ const days={};const categories=config.map(([key,label,keys])=>{
+  const records=(Array.isArray(h[key])?h[key]:[]).filter(x=>{const d=iso(x);return d&&(!from||d>=from)&&(!to||d<=to)});
+  const unique=new Set(records.map(iso));days[key]=unique;
+  const scores=records.map(x=>score(x,keys)).filter(v=>v!==null);
+  return {key,label,count:records.length,days:unique.size,validScores:scores.length,average:scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:null};
+ });
+ const overlap=(a,b)=>[...(days[a]||[])].filter(d=>days[b]?.has(d)).length;
+ return {from,to,categories,overlap:{abdominalFatigue:overlap('abdominalPainEntries','fatigueEntries'),stressFatigue:overlap('stressEntries','fatigueEntries')},method:'IBDConnectedHealthAnalysis74',readOnly:true};
+}
+window.IBDConnectedHealthAnalysis74=Object.freeze({analyze});
+const host=()=>document.getElementById('ccvContent');
+function show(){const root=host();if(!root)return;root.replaceChildren();const h=document.createElement('h2');h.textContent='🧠 AI Kennisnavigator: IBD & Samenhangende Gezondheid';root.append(h);const p=document.createElement('p');p.textContent='Deze kennisweergave leest dezelfde gecontroleerde resultaten als het artsenrapport. Er worden geen persoonlijke medische gegevens naar externe websites verzonden.';root.append(p);
+ const from=document.createElement('input'),to=document.createElement('input');from.type=to.type='date';root.append('Vanaf ',from,' tot ',to);const area=document.createElement('section');area.className='card';root.append(area);
+ const run=()=>{area.replaceChildren();let data;try{data=analyze({from:from.value,to:to.value})}catch(e){area.textContent=e.message;return}const table=document.createElement('table');table.style.width='100%';for(const x of data.categories){const tr=document.createElement('tr');for(const value of [x.label,x.count+' registraties',x.days+' dagen',x.average===null?'geen score':x.average.toLocaleString('nl-BE',{maximumFractionDigits:1})+'/10']){const td=document.createElement('td');td.textContent=value;td.style.padding='6px';tr.append(td)}table.append(tr)}area.append(table);const note=document.createElement('p');note.textContent='Buikpijn + vermoeidheid: '+data.overlap.abdominalFatigue+' gezamenlijke registratiedagen. Stress + vermoeidheid: '+data.overlap.stressFatigue+' dagen. Dit toont geen oorzakelijk verband.';area.append(note)};
+ const button=document.createElement('button');button.textContent='🔄 Analyse vernieuwen';button.onclick=run;root.insertBefore(button,area);from.onchange=to.onchange=run;run();const heading=document.createElement('h3');heading.textContent='Wetenschappelijke achtergrond (afzonderlijke bronverwijzingen)';root.append(heading);for(const [name,url] of sources){const a=document.createElement('a');a.textContent=name;a.href=url;a.target='_blank';a.rel='noopener noreferrer';root.append(a,document.createElement('br'))}
+}
+window.renderIBDConnectedKnowledge74=show;
+const previous=window.renderKnowledgeOverview;
+if(typeof previous==='function')window.renderKnowledgeOverview=async function(...args){const result=await previous.apply(this,args);const root=host();if(root&&!root.querySelector('#ibdKnowledge74')){const b=document.createElement('button');b.id='ibdKnowledge74';b.textContent='🧬 IBD & Samenhangende Gezondheid: gecontroleerde analyse';b.onclick=show;root.prepend(b)}return result};
+const oldConnected=window.renderIBDConnectedHealth73;
+if(typeof oldConnected==='function')window.renderIBDConnectedHealth73=function(...args){const result=oldConnected.apply(this,args);const root=host();if(root){const b=document.createElement('button');b.textContent='📊 Centrale analyse en AI Kennisnavigator';b.onclick=show;root.insertBefore(b,root.children[2]||null)}return result};
 })();
 </script>
 </body>

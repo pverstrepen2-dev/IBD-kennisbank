@@ -70534,6 +70534,31 @@ const previous=window.renderIBDConnectedHealth73;
 if(typeof previous==='function')window.renderIBDConnectedHealth73=function(...args){const result=previous.apply(this,args);const host=root();if(host){const button=document.createElement('button');button.textContent='🔎 Analyseer mijn gezondheid';button.onclick=view;host.insertBefore(button,host.children[2]||null)}return result};
 })();
 </script>
+
+<script>
+(function(){
+'use strict';
+const E=(t,s)=>{const e=document.createElement(t);if(s!==undefined)e.textContent=s;return e};
+const root=()=>document.getElementById('ccvContent');
+const health=()=>window.DatabaseService?.cache?.healthData||{};
+const base=window.IBDConnectedHealthAnalysis74;
+const original=base?.analyze?.bind(base);
+const defaults=[['Voeding','meals','date',''],['Medicatie','medicationLogs','date',''],['Slaapkwaliteit','sleepEntries','date','quality'],['Calprotectine','calprotectineResults','date',''],['Bloedonderzoek','bloodResults','testDate',''],['Mentale beoordelingen','mentalHealthAssessments','date',''],['Activiteiten','exerciseEntries','date',''],['EIM/IMID','eimImidEntries','date','severity']];
+let mappings=defaults.map(([label,collection,date,score])=>({label,collection,date,score})),history=[],approved=false;
+const validField=s=>/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(s);
+const dateString=v=>{const s=String(v??'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(new Date(s+'T12:00:00Z').getTime())?s:null};
+function calculate(m,from='',to=''){const source=health()[m.collection];if(!Array.isArray(source))return {count:0,days:0,validScores:0,average:null,missing:true};const rows=source.filter(r=>{const d=dateString(r?.[m.date]);return d&&(!from||d>=from)&&(!to||d<=to)});const vals=rows.map(r=>r?.[m.score]).filter(v=>m.score&&v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0&&Number(v)<=10).map(Number);return {count:rows.length,days:new Set(rows.map(r=>dateString(r[m.date]))).size,validScores:vals.length,average:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,missing:false}}
+function apply(){return false}
+function undo(){return false}
+function view(){const host=root();if(!host)return;host.replaceChildren(E('h2','🛠️ Controle- en Herstelcentrum v85'));host.append(E('p','Alleen analyseconfiguratie. Wijzigingen worden niet in de medische database opgeslagen. Toepassen geldt uitsluitend voor deze geopende pagina; vernieuwen herstelt de oorspronkelijke configuratie.'));
+const from=E('input'),to=E('input');from.type=to.type='date';host.append(E('label','Vanaf '),from,E('label',' tot '),to);const output=E('div');host.append(output);
+function render(){output.replaceChildren();const table=E('table');table.style.cssText='width:100%;border-collapse:collapse';const header=E('tr');for(const h of ['Categorie','Gegevensbron','Datumveld','Scoreveld','Huidig','Simulatie','Controle'])header.append(E('th',h));table.append(header);const changed=[];
+for(let i=0;i<mappings.length;i++){const m=mappings[i],def=defaults[i],tr=E('tr');tr.append(E('td',m.label));const controls=[];for(const key of ['collection','date','score']){const input=E('input');input.value=m[key];input.size=key==='collection'?20:12;input.setAttribute('aria-label',m.label+' '+key);input.addEventListener('change',()=>{m[key]=input.value.trim();render()});controls.push(input);tr.append(E('td'));tr.lastChild.append(input)}const originalMap={label:m.label,collection:def[1],date:def[2],score:def[3]},a=calculate(originalMap,from.value,to.value);let b=null,error='';if(!validField(m.collection)||!validField(m.date)||(m.score&&!validField(m.score)))error='Ongeldige veldnaam';else b=calculate(m,from.value,to.value);tr.append(E('td',a.missing?'Bron ontbreekt':a.count+' registraties'),E('td',b?(b.missing?'Bron ontbreekt':b.count+' registraties'):'Niet berekend'),E('td',error||(!b||b.missing?'⚠ Bron niet gevonden':a.count===b.count&&a.days===b.days?'Gelijk':'⚠ Afwijking')));if(error||b?.missing)changed.push(m.label);table.append(tr)}output.append(table);const status=E('p',changed.length?'⚠ Niet toepasbaar: '+changed.join(', '):'Simulatie beschikbaar. Vergelijk de resultaten voordat je goedkeurt.');output.append(status);
+const simulate=E('button','🔍 Simuleer opnieuw');simulate.type='button';simulate.onclick=render;const approve=E('button','✅ Configuratie goedkeuren en toepassen');approve.type='button';approve.disabled=true;approve.title='Fase 1: alleen simuleren, toepassen nog uitgeschakeld';approve.onclick=()=>{if(!confirm('Alleen de berekeningsconfiguratie van deze sessie toepassen? Er worden geen medische gegevens gewijzigd.'))return;history.push({time:new Date().toISOString(),mappings:structuredClone(mappings)});apply();status.textContent='Goedgekeurde configuratie actief voor deze sessie. Open de rapporten opnieuw en voer de rapportvergelijking uit.'};const revert=E('button','↩ Configuratie terugdraaien');revert.type='button';revert.disabled=true;revert.title='Nog geen blijvende configuratiewijzigingen';revert.onclick=()=>{undo();mappings=defaults.map(([label,collection,date,score])=>({label,collection,date,score}));render()};const audit=E('button','📊 Rapporten opnieuw vergelijken');audit.type='button';audit.onclick=()=>window.renderFullReportAudit84?.();output.append(E('p'),simulate,approve,revert,audit);const log=E('details');log.append(E('summary','Wijzigingshistoriek ('+history.length+')'));history.forEach(h=>log.append(E('p',h.time+' · '+h.mappings.map(m=>m.label+': '+m.collection+'/'+m.date).join('; '))));output.append(log)}from.addEventListener('change',render);to.addEventListener('change',render);render()}
+window.renderIBDRepairCenter85=view;
+const old=window.renderIBDConnectedHealth73;if(typeof old==='function')window.renderIBDConnectedHealth73=function(...args){const result=old.apply(this,args);const host=root();if(host&&!host.querySelector('#repair85')){const card=E('section');card.className='card';card.style.cssText='padding:14px;margin:10px 0';card.id='repair85';card.append(E('h3','🛠️ Controle- en Herstelcentrum'));const b=E('button','Bewerkbare vergelijking en gecontroleerde correcties');b.type='button';b.onclick=view;card.append(b);host.append(card)}return result};
+})();
+</script>
 </body>
 </html>
 <script>

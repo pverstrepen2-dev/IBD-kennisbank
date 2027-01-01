@@ -46133,6 +46133,23 @@ function renderExerciseHistory()
     ];
 
     let selected = "all";
+    // Extra filters: uitsluitend de weergave van de bestaande registraties.
+    const toolbar = document.createElement("div");
+    toolbar.className = "v61-activity-filters";
+    const makeSelect = (title, options) => {
+        const label=document.createElement("label");label.textContent=title+" ";
+        const select=document.createElement("select");
+        options.forEach(([value,text])=>{const o=document.createElement("option");o.value=value;o.textContent=text;select.append(o)});
+        label.append(select);toolbar.append(label);return select;
+    };
+    const sportOptions=[...new Set(sorted.map(x=>String(x.sport||'Onbekend').trim()))].sort((a,b)=>a.localeCompare(b,'nl'));
+    const sportSelect=makeSelect('Activiteit', [['','Alle activiteiten'],...sportOptions.map(x=>[x,x])]);
+    const periodSelect=makeSelect('Periode', [['all','Alles'],['week','Laatste 7 dagen'],['month','Laatste maand'],['year','Laatste 12 maanden']]);
+    const limitSelect=makeSelect('Toon', [['5','Laatste 5'],['10','Laatste 10'],['25','Laatste 25'],['all','Alles']]);
+    const counter=document.createElement('span');counter.setAttribute('aria-live','polite');toolbar.append(counter);
+    buttons.after(toolbar);
+    const parseDay=s=>{if(!/^\d{4}-\d{2}-\d{2}/.test(String(s||'')))return null;const d=new Date(String(s).slice(0,10)+'T12:00:00');return Number.isNaN(d.getTime())?null:d;};
+
 
     function showActivities()
     {
@@ -46151,18 +46168,23 @@ function renderExerciseHistory()
                     active ? "white" : "#1e293b";
             });
 
-        const filtered = sorted.filter(item => {
-
-            if (selected === "all") {
-                return true;
+        const now=new Date();now.setHours(23,59,59,999);
+        const start=new Date(now);start.setHours(0,0,0,0);
+        if(periodSelect.value==='week')start.setDate(start.getDate()-6);
+        if(periodSelect.value==='month')start.setMonth(start.getMonth()-1);
+        if(periodSelect.value==='year')start.setFullYear(start.getFullYear()-1);
+        const matches=sorted.filter(item => {
+            if(selected==='Garmin'&&item.source!=='Garmin')return false;
+            if(selected==='manual'&&item.source==='Garmin')return false;
+            if(sportSelect.value&&String(item.sport||'Onbekend').trim()!==sportSelect.value)return false;
+            if(periodSelect.value!=='all'){
+                const day=parseDay(item.date);
+                if(!day||day<start||day>now)return false;
             }
-
-            if (selected === "Garmin") {
-                return item.source === "Garmin";
-            }
-
-            return item.source !== "Garmin";
+            return true;
         });
+        counter.textContent=matches.length+' van '+sorted.length+' activiteiten';
+        const filtered=limitSelect.value==='all'?matches:matches.slice(0,Number(limitSelect.value));
 
         filtered.forEach(item => {
 
@@ -46319,6 +46341,7 @@ list.appendChild(card);
         buttons.appendChild(button);
     });
 
+    [sportSelect,periodSelect,limitSelect].forEach(x=>x.addEventListener('change',showActivities));
     showActivities();
 }
 
@@ -69889,6 +69912,86 @@ window.renderReportSourceComparison60=function(){
 };
 const oldCenter=window.renderHealthAnalysisCenter;
 if(typeof oldCenter==='function')window.renderHealthAnalysisCenter=function(...args){const r=oldCenter.apply(this,args);const host=document.getElementById('ccvContent');if(host){const bar=E('section');bar.className='card';bar.append(E('h3','Rapporten en kwaliteitscontrole'));bar.append(B('🔎 Vergelijk rapportbronnen en berekeningen',window.renderReportSourceComparison60));host.prepend(bar);}return r};
+})();
+</script>
+<style>
+#ccvContent .v61-activity-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:12px;margin:10px 0;background:#eaf3ff;border-radius:10px}
+#ccvContent .v61-activity-filters label{display:flex;flex-direction:column;gap:5px;font-weight:600;min-width:130px;flex:1 1 145px}
+#ccvContent .v61-activity-filters select{padding:9px;border:1px solid #94a3b8;border-radius:7px;max-width:100%;background:white;color:#172554}
+#ccvContent .v61-exercise-form{padding:18px;max-width:100%;border-radius:12px}
+#ccvContent .v61-exercise-form>label{display:block;font-weight:600;margin:10px 0 5px}
+#ccvContent .v61-exercise-form input,#ccvContent .v61-exercise-form select{box-sizing:border-box;max-width:100%;border-radius:7px}
+#ccvContent .v61-cross-filters{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0;padding:12px;background:#eef6ff;border-radius:8px}
+#ccvContent .v61-cross-filters select{padding:8px;max-width:100%}
+</style>
+<script>
+/* Versie 61: read-only IBD-symptoomvergelijkingen en activiteitslay-out. */
+(function(){
+'use strict';
+const E=(tag,text)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;return x};
+const B=(text,fn)=>{const b=E('button',text);b.type='button';b.className='action-btn';b.style.margin='5px';b.addEventListener('click',fn);return b};
+const dayOf=x=>{const v=String(x?.date||x?.actualDate||x?.timestamp||'');const m=v.match(/^\d{4}-\d{2}-\d{2}/);return m?m[0]:null};
+const norm=v=>String(v||'').toLocaleLowerCase('nl').replace(/[^a-z0-9]/g,'');
+const numeric=v=>v===null||v===undefined||String(v).trim()===''?null:Number.isFinite(Number(v))?Number(v):null;
+const catalog=[
+ ['Buikpijn','abdominalPainEntries','level'],['Gewrichtspijn','jointPainEntries','level'],
+ ['Stress','stressEntries','level'],['Energie','energyEntries','level'],
+ ['Slaap','sleepEntries','hours'],['Emotionele toestand','moodEntries',null],
+ ['Mentale beoordelingen','mentalHealthAssessments',null],
+ ['Stoelgang / mogelijke diarree','stoolEntries','bristol'],
+ ['Hartslag bij activiteiten','exerciseEntries','averageHeartRate'],
+ ['Dagelijks functioneren','dailyFunctioningEntries',null]
+];
+function dateFilter(entries,days){const end=new Date();end.setHours(23,59,59,999);const start=new Date(end);start.setHours(0,0,0,0);if(days)start.setDate(start.getDate()-days+1);return entries.filter(x=>{const d=dayOf(x);if(!d)return false;const dt=new Date(d+'T12:00:00');return !Number.isNaN(dt.getTime())&&(!days||(dt>=start&&dt<=end))})}
+window.renderIBDMultidomainComparison61=function(){
+ const host=document.getElementById('ccvContent');if(!host)return;
+ host.replaceChildren(E('h2','🔎 IBD: klachten en functioneren vergelijken'));
+ host.append(E('p','Alleen bestaande registraties worden gelezen. De vergelijking toont aantallen en dagen waarop twee categorieën samen zijn geregistreerd, geen correlatie, diagnose of oorzakelijk verband. Ontbrekende registraties betekenen niet dat klachten afwezig waren.'));
+ const bar=E('div');bar.className='v61-cross-filters';const label=E('label','Periode: '),select=E('select');
+ [['30','30 dagen'],['90','90 dagen'],['365','12 maanden'],['all','Volledige historiek']].forEach(([v,t])=>select.append(new Option(t,v)));
+ label.append(select);bar.append(label);host.append(bar);
+ const output=E('div');host.append(output);
+ function update(){
+  output.replaceChildren();const h=window.DatabaseService?.cache?.healthData||{};
+  const days=select.value==='all'?null:Number(select.value);
+  const rows=catalog.map(([title,key,field])=>{
+   const all=Array.isArray(h[key])?h[key]:[];
+   const filtered=dateFilter(all,days);
+   const dates=new Set(filtered.map(dayOf).filter(Boolean));
+   const vals=field?filtered.map(x=>numeric(x?.[field])).filter(v=>v!==null):[];
+   return {title,key,all:all.length,entries:filtered.length,dates,avg:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,values:vals.length};
+  });
+  const table=E('table');table.style.cssText='width:100%;border-collapse:collapse';
+  function row(cells,header=false){const tr=E('tr');cells.forEach(t=>{const td=E(header?'th':'td',t);td.style.cssText='border:1px solid #cbd5e1;padding:8px;text-align:left';tr.append(td)});table.append(tr)}
+  row(['Domein','Registraties in periode','Dagen met registratie','Gemiddelde (indien bruikbaar)'],true);
+  rows.forEach(r=>row([r.title,String(r.entries),String(r.dates.size),r.avg===null?'Niet berekend':r.avg.toLocaleString('nl-BE',{maximumFractionDigits:2})+' (n='+r.values+')']));
+  const wrap=E('div');wrap.style.overflowX='auto';wrap.append(table);output.append(wrap);
+  const first=E('label','Vergelijk: '),selA=E('select'),second=E('label',' met '),selB=E('select');
+  rows.forEach((r,i)=>{selA.append(new Option(r.title,String(i)));selB.append(new Option(r.title,String(i)))});
+  selA.value='0';selB.value='1';first.append(selA);second.append(selB);
+  const controls=E('div');controls.className='v61-cross-filters';controls.append(first,second);output.append(controls);
+  const result=E('p');result.setAttribute('role','status');output.append(result);
+  const compare=()=>{const a=rows[Number(selA.value)],b=rows[Number(selB.value)];const shared=[...a.dates].filter(d=>b.dates.has(d)).length;result.textContent=a.title+' en '+b.title+': '+shared+' dagen met registraties in beide categorieën ('+a.dates.size+' respectievelijk '+b.dates.size+' geregistreerde dagen). Dit is geen bewijs van samenhang.'};
+  selA.addEventListener('change',compare);selB.addEventListener('change',compare);compare();
+  const cautions=E('details');cautions.append(E('summary','Interpretatie, EIMs/IMIDs en ontbrekende gegevens'));
+  cautions.append(E('p','EIMs kunnen onder meer gewrichten, huid, ogen en lever/galwegen betreffen. IMIDs zijn verwante immuungemedieerde aandoeningen. Deze versie heeft geen gevalideerde EIM/IMID-diagnosevelden of bevestigde diagnoses voor automatische classificatie. Hartslag bij sport is geen bewijs voor een cardiale complicatie. Bristol 6–7 kan wijzen op losse/waterige ontlasting, maar wordt hier niet automatisch als diarree-diagnose geteld. Mentale beoordelingen zijn geen automatische diagnose van depressie of angst.'));
+  output.append(cautions);
+  const med=E('details');med.append(E('summary','Medicatie en mogelijke bijwerkingen: bronnen en aandachtspunten'));
+  med.append(E('p','Controleer bijwerkingen altijd per exacte werkzame stof, dosis, toedieningsvorm en actuele officiële productinformatie. Een klacht na medicatie bewijst geen bijwerking. De bestaande medicatie-effectenanalyse blijft afzonderlijk beschikbaar.'));
+  const links=[['Remsima (infliximab), EMA','https://www.ema.europa.eu/en/medicines/human/EPAR/remsima'],['Remsima productinformatie Nederlands','https://www.ema.europa.eu/nl/documents/product-information/remsima-epar-product-information_nl.pdf'],['ECCO EIM-richtlijn','https://doi.org/10.1093/ecco-jcc/jjad108']];
+  const ul=E('ul');links.forEach(([name,url])=>{const li=E('li'),a=E('a',name);a.href=url;a.target='_blank';a.rel='noopener noreferrer';li.append(a);ul.append(li)});med.append(ul);output.append(med);
+ }
+ select.addEventListener('change',update);update();host.append(B('⬅ Analyses en rapporten',()=>window.renderHealthAnalysisCenter()));
+};
+const oldCenter=window.renderHealthAnalysisCenter;
+if(typeof oldCenter==='function')window.renderHealthAnalysisCenter=function(...args){const r=oldCenter.apply(this,args);const host=document.getElementById('ccvContent');if(host&&!host.querySelector('#ibdCross61')){const card=E('section');card.id='ibdCross61';card.className='card';card.append(E('h3','IBD: multidimensionale vergelijkingen'));card.append(B('🔎 Vergelijk buikpijn, gewrichten, stress, hartslag en meer',window.renderIBDMultidomainComparison61));host.prepend(card)}return r};
+function layoutExercise(){const root=document.getElementById('ccvContent'),date=root?.querySelector('#exerciseDate');if(!date)return;const card=date.closest('.card');if(!card||card.classList.contains('v61-exercise-form'))return;
+ // Laat de bestaande formulierstructuur en alle eventhandlers intact.
+ card.classList.add('v61-exercise-form');
+ const history=root.querySelector('#exerciseHistory');if(history){history.style.maxWidth='100%';history.style.overflowWrap='anywhere';}
+}
+const oldExercise=window.renderExerciseTracker;
+if(typeof oldExercise==='function')window.renderExerciseTracker=function(...args){const r=oldExercise.apply(this,args);layoutExercise();return r};
 })();
 </script>
 </body>

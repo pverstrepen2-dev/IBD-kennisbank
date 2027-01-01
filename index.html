@@ -69503,7 +69503,7 @@ const FoodDayV56=(()=>{
 <script>
 /* V59: alleen-lezen drankoverzicht. Geen voedingswaarden of medische conclusies afleiden. */
 const DrinkReportV59=(()=>{
- const all=()=>DatabaseService?.cache?.healthData?.meals||[];
+ const all=()=>window.DatabaseService?.cache?.healthData?.meals||[];
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function analyze(items){
   const rows=[];let known=0,unknown=0,mlTotal=0;

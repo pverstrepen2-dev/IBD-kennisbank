@@ -70122,5 +70122,98 @@ if(typeof oldCenter==='function')window.renderHealthAnalysisCenter=function(...a
 
 })();
 </script>
+<style>
+#ccvContent .v63-filterbar{display:flex;flex-wrap:wrap;gap:12px;padding:12px;background:#eef6ff;border-radius:9px;margin:12px 0}
+#ccvContent .v63-filterbar label{display:flex;flex-direction:column;gap:5px;flex:1 1 140px;font-weight:600}
+#ccvContent .v63-filterbar select,#ccvContent .v63-filterbar input{padding:8px;max-width:100%;box-sizing:border-box;border:1px solid #94a3b8;border-radius:6px;background:white;color:#142d4c}
+#ccvContent .v63-timeline{border-left:3px solid #2563eb;padding-left:18px;margin:18px 0}
+#ccvContent .v63-event{border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc;padding:12px;margin:12px 0;position:relative;overflow-wrap:anywhere}
+#ccvContent .v63-event:before{content:'';width:12px;height:12px;border-radius:50%;background:#2563eb;position:absolute;left:-26px;top:17px}
+#ccvContent .v63-test-result{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#eff6ff;border-radius:8px}
+</style>
+<script>
+/* Versie 63: uitsluitend read-only EIM analyse en herstelproef in geheugen. */
+(function(){
+'use strict';
+const E=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
+const B=(label,fn)=>{const b=E('button',label);b.type='button';b.className='action-btn';b.style.margin='6px';b.addEventListener('click',fn);return b};
+const h=()=>window.DatabaseService?.cache?.healthData||{};
+const validDay=s=>{if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const d=new Date(s+'T12:00:00');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===s};
+const option=(s,v,t)=>s.append(new Option(t,v));
+const makeSelect=(bar,label,options)=>{const l=E('label',label),s=E('select');options.forEach(([v,t])=>option(s,v,t));l.append(s);bar.append(l);return s};
+const dayString=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const periodStart=period=>{if(period==='all')return null;const d=new Date();d.setHours(0,0,0,0);if(period==='week')d.setDate(d.getDate()-6);if(period==='month')d.setMonth(d.getMonth()-1);if(period==='year')d.setFullYear(d.getFullYear()-1);return dayString(d)};
+const allowed=(item,start,from,to)=>validDay(item?.date)&&(!start||item.date>=start)&&(!from||item.date>=from)&&(!to||item.date<=to)&&item.date<=dayString(new Date());
+window.renderEIMAnalysis63=function(){
+ const host=document.getElementById('ccvContent');if(!host)return;host.replaceChildren(E('h2','📈 EIM- en IMID-analyse met tijdlijn'));
+ host.append(E('p','Beschrijvende analyse van eigen registraties. Het aantal meldingen is geen aantal diagnoses. Een samenloop in de tijd bewijst geen verband met IBD of medicatie.'));
+ host.append(B('⬅ EIM- en IMID-registratie',()=>window.renderEIMIMIDRegistry62()));
+ const bar=E('div');bar.className='v63-filterbar';host.append(bar);
+ const period=makeSelect(bar,'Periode',[['month','Laatste maand'],['week','Laatste 7 dagen'],['year','Laatste 12 maanden'],['all','Alles']]);
+ const kind=makeSelect(bar,'Soort',[['','Alle'],['EIM','EIM'],['IMID','IMID']]);
+ const system=makeSelect(bar,'Orgaansysteem',[['','Alle'],['Gewrichten','Gewrichten'],['Huid','Huid'],['Ogen','Ogen'],['Lever/galwegen','Lever/galwegen'],['Mond','Mond'],['Overige','Overige']]);
+ const status=makeSelect(bar,'Status',[['','Alle'],['symptom','Zelf geregistreerd'],['suspected','Vermoeden'],['confirmed','Arts bevestigd']]);
+ const fromLabel=E('label','Van datum'),from=E('input');from.type='date';fromLabel.append(from);bar.append(fromLabel);
+ const toLabel=E('label','Tot datum'),to=E('input');to.type='date';toLabel.append(to);bar.append(toLabel);
+ const stats=E('p');stats.setAttribute('role','status');host.append(stats);
+ const timeline=E('div');timeline.className='v63-timeline';host.append(timeline);
+ const explanation=E('details');explanation.append(E('summary','Hoe worden de aantallen berekend?'));explanation.append(E('p','Elke geldige registratie telt één keer. De tijdlijn sorteert op registratiedatum, niet op aanmaakdatum. Ontbrekende of ongeldige datums worden uitgesloten. De status arts bevestigd is uitsluitend gebaseerd op de ingevoerde status, niet op een onafhankelijke medische controle.'));host.append(explanation);
+ function draw(){
+  timeline.replaceChildren();const all=Array.isArray(h().eimImidEntries)?h().eimImidEntries:[];
+  if(from.value&&to.value&&from.value>to.value){stats.textContent='Begindatum mag niet na einddatum liggen.';return;}
+  const start=periodStart(period.value);
+  const selected=all.filter(x=>allowed(x,start,from.value,to.value)&&(!kind.value||x.kind===kind.value)&&(!system.value||x.system===system.value)&&(!status.value||x.status===status.value)).sort((a,b)=>b.date.localeCompare(a.date));
+  const unique=new Set(selected.map(x=>x.date));const confirmed=selected.filter(x=>x.status==='confirmed').length;
+  stats.textContent=selected.length+' registraties op '+unique.size+' verschillende dagen; '+confirmed+' als arts bevestigd gemarkeerd. '+(all.length-selected.length)+' buiten selectie of zonder geldige datum.';
+  if(!selected.length){timeline.append(E('p','Geen registraties binnen deze selectie.'));return;}
+  selected.slice(0,300).forEach(x=>{const card=E('article');card.className='v63-event';card.append(E('strong',x.date+' · '+(x.kind||'Onbekend')+' · '+(x.condition||'Geen klacht')));card.append(E('p','Systeem: '+(x.system||'-')+' | Status: '+(x.status||'-')+' | Ernst: '+(x.severity??'niet ingevuld')));if(x.notes)card.append(E('p',x.notes));timeline.append(card)});
+  if(selected.length>300)timeline.append(E('p','Alleen de eerste 300 resultaten getoond. Verfijn de filters voor oudere registraties.'));
+ }
+ [period,kind,system,status,from,to].forEach(x=>x.addEventListener('change',draw));draw();
+};
+const oldEIM=window.renderEIMIMIDRegistry62;
+if(typeof oldEIM==='function')window.renderEIMIMIDRegistry62=function(...args){const r=oldEIM.apply(this,args);const host=document.getElementById('ccvContent');if(host){const button=B('📈 Filters en EIM-tijdlijn',window.renderEIMAnalysis63);const first=host.querySelector('.v62-panel');if(first)first.before(button);else host.prepend(button)}return r};
+function snapshot(db){
+ if(!db||typeof db!=='object'||Array.isArray(db)||!db.healthData||typeof db.healthData!=='object'||Array.isArray(db.healthData))throw Error('Geen herkenbare database met healthData.');
+ const collections=Object.fromEntries(Object.entries(db.healthData).filter(([,v])=>Array.isArray(v)).map(([k,v])=>[k,v.length]));
+ return {collections,totalEntries:Object.values(collections).reduce((a,b)=>a+b,0),eim:(db.healthData.eimImidEntries||[]).length,sideEffects:(db.healthData.medicationSideEffectObservations||[]).length};
+}
+async function sha256(text){if(!globalThis.crypto?.subtle)return null;const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));return [...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function download(name,text){const blob=new Blob([text],{type:'application/json'}),url=URL.createObjectURL(blob),a=E('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+window.renderSafeRecoveryTest63=async function(){
+ const host=document.getElementById('ccvContent');if(!host)return;host.replaceChildren(E('h2','🛟 Back-up- en hersteltest zonder terugschrijven'));
+ host.append(B('⬅ Databasecontrole',()=>window.renderDatabaseAuditReadOnly()));
+ host.append(E('p','Deze proef leest een actuele database en een lokaal gekozen back-up. Een herstel wordt uitsluitend in een tijdelijke kopie in het geheugen gesimuleerd. Geen enkele herstelknop schrijft naar OneDrive.'));
+ const result=E('div');result.className='v63-test-result';result.setAttribute('role','status');host.append(result);
+ let baseline=null,baselineText='',baselineHash='';
+ try{const db=await window.DatabaseService.load();baselineText=JSON.stringify(db);baseline=JSON.parse(baselineText);snapshot(baseline);baselineHash=await sha256(baselineText);result.textContent='Huidige database gelezen. SHA-256: '+(baselineHash||'niet beschikbaar in deze browsercontext')+'\n'+JSON.stringify(snapshot(baseline),null,2)}catch(err){result.textContent='Controle niet mogelijk: '+err.message;return;}
+ host.append(B('⬇ Actuele volledige back-up downloaden',()=>download('IBD-backup-'+dayString(new Date())+'.json',baselineText)));
+ const label=E('label','Kies een bestaande JSON-back-up voor een herstelproef: '),input=E('input');input.type='file';input.accept='.json,application/json';label.append(input);host.append(label);
+ const report=E('pre');report.className='v63-test-result';host.append(report);
+ input.addEventListener('change',async()=>{
+  report.textContent='';try{const file=input.files?.[0];if(!file)return;if(file.size>50*1024*1024)throw Error('Bestand groter dan 50 MB.');
+   const text=await file.text(),candidate=JSON.parse(text),old=snapshot(candidate),now=snapshot(baseline);
+   const restored=structuredClone(candidate);const simulation=snapshot(restored);
+   const currentHash=await sha256(JSON.stringify(window.DatabaseService.cache));
+   const allKeys=[...new Set([...Object.keys(old.collections),...Object.keys(now.collections)])].sort();
+   const lines=allKeys.map(k=>k+': huidig '+(now.collections[k]??'ontbreekt')+' / back-up '+(old.collections[k]??'ontbreekt'));
+   report.textContent='HERSTELPROEF (alleen geheugen)\nBack-up SHA-256: '+await sha256(text)+'\nHuidige beginhash: '+baselineHash+'\nHuidige hash na proef: '+currentHash+'\nHuidige database '+(JSON.stringify(window.DatabaseService.cache)===baselineText?'ongewijzigd volgens JSON-vergelijking':'AFWIJKEND: controleer andere wijzigingen in de sessie')+'\n\n'+lines.join('\n')+'\n\nSimulatie bevat '+simulation.totalEntries+' lijstregistraties. Geen opslag uitgevoerd.\nLET OP: gelijke aantallen bewijzen geen gelijke inhoud. Een oudere back-up kan nieuwere registraties missen.';
+  }catch(err){report.textContent='Herstelproef mislukt: '+err.message+'\nEr is niets teruggeschreven.';}
+ });
+ const steps=E('details');steps.open=true;steps.append(E('summary','Handmatige veilige testprocedure'));
+ const ol=E('ol');[
+ '1. Stop tijdelijk alle invoer op andere apparaten en bewaar een extra kopie van de huidige OneDrive-database.',
+ '2. Download hierboven de volledige actuele JSON-back-up en bewaar die privé.',
+ '3. Selecteer een oudere back-up. Controleer de SHA-256-waarde als die beschikbaar is, en vergelijk per gegevensverzameling de aantallen.',
+ '4. Controleer in het bijzonder eimImidEntries en medicationSideEffectObservations, plus enkele IDs, datums en inhoud in beide bestanden.',
+ '5. De proef maakt alleen een tijdelijke kopie. Controleer dat de huidige JSON-vergelijking ongewijzigd meldt.',
+ '6. Open de gewone registraties en artsenrapporten opnieuw. Controleer dat de huidige gegevens nog zichtbaar zijn.',
+ '7. Voer géén echte terugzetactie uit zonder afzonderlijk gecontroleerd herstelplan, versiecontrole en expliciete bevestiging.'
+ ].forEach(t=>ol.append(E('li',t)));steps.append(ol);host.append(steps);
+};
+const oldAudit=window.renderDatabaseAuditReadOnly;
+if(typeof oldAudit==='function')window.renderDatabaseAuditReadOnly=async function(...args){const r=await oldAudit.apply(this,args);const host=document.getElementById('ccvContent');if(host){const b=B('🛟 Back-up- en herstelproef (alleen lezen)',window.renderSafeRecoveryTest63);const card=host.querySelector('#safeRecovery59');if(card)card.prepend(b);else host.prepend(b)}return r};
+})();
+</script>
 </body>
 </html>

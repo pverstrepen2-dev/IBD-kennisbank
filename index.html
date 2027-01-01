@@ -69407,58 +69407,75 @@ const DrinkReportV59=(()=>{
  return {analyze,render};
 })();
 </script>
+
 <style>
-#foodEntryTabsV60{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0;padding:12px;border:1px solid #c5d9d1;border-radius:10px;background:#f3faf6}
-#foodEntryTabsV60 button{border:1px solid #9ab5a8;border-radius:8px;background:#fff;color:#173c2a;padding:10px 13px;font-weight:600;cursor:pointer;min-height:42px}
-#foodEntryTabsV60 button[aria-selected="true"]{background:#176a43;color:#fff;border-color:#176a43}
-#foodEntryTabsV60 button:focus-visible{outline:3px solid #e5a331;outline-offset:2px}
-#foodEntryTabsV60 .food-entry-hint{flex-basis:100%;font-size:13px;color:#315a48;margin:4px 0 0}
-.food-v60-active{max-width:100%;box-sizing:border-box}
-.food-v60-active textarea{min-height:90px!important;border:1px solid #aac4b7!important;border-radius:8px!important;padding:10px!important}
-.food-v60-active .personal-food-picker{border-radius:9px!important}
-@media(max-width:640px){#foodEntryTabsV60 button{flex:1 1 45%}}
+#foodInputV61{border:1px solid #b4d0c1;border-radius:12px;padding:15px;margin:14px 0;background:#f7fbf8}
+#foodInputV61 .food-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+#foodInputV61 .food-tabs button{padding:10px 13px;min-height:44px;border:1px solid #8cae9d;background:white;color:#174d33;border-radius:8px;cursor:pointer;font-weight:600}
+#foodInputV61 .food-tabs button[aria-pressed=true]{background:#176a43;color:white}
+#foodInputV61 .food-tabs button:focus-visible{outline:3px solid #d89c27;outline-offset:2px}
+#foodInputV61 .food-slot{padding:12px;background:white;border:1px solid #e0e9e3;border-radius:9px}
+#foodInputV61 .food-slot[hidden]{display:none!important}
+#foodInputV61 .food-slot>textarea{min-height:90px!important;box-sizing:border-box;border:1px solid #aac2b5;border-radius:7px;padding:10px}
+#foodInputV61 .food-slot>input[type=time]{max-width:240px;display:block}
+#foodInputV61 .food-slot>.personal-food-picker{margin:12px 0!important}
+#foodInputV61 .food-slot>button[data-save-food]{display:block;margin:12px 0!important}
+#foodInputV61 .food-helper{font-size:13px;color:#315b48;margin:8px 0 0}
+@media(max-width:600px){#foodInputV61 .food-tabs button{flex:1 1 42%}}
 </style>
 <script>
-/* V60: compacte invoer zonder bestaande velden te vervangen of opslagfuncties te wijzigen. */
-const FoodEntryUXV60=(()=>{
- const slots=[['breakfast','mealBreakfast','Ontbijt','🌅'],['lunch','mealLunch','Middagmaal','🍽️'],['dinner','mealDinner','Avondmaal','🌙'],['snack','mealSnack','Tussendoor','🍎'],['eveningSnack','mealEveningSnack','Avondsnack','🍪']];
- let active='breakfast';let mountedOn=null;
- function elements(k,field){
-  const text=document.getElementById(field);if(!text)return null;
-  const time=document.getElementById('mealTime_'+k);
-  const picker=text.nextElementSibling?.classList.contains('personal-food-picker')?text.nextElementSibling:null;
-  const save=document.querySelector('[data-save-food="'+k+'"]');
-  // De twee oorspronkelijke labels staan direct voor het tijdveld.
-  const labelTime=time?.previousElementSibling?.tagName==='LABEL'?time.previousElementSibling:null;
-  const labelMeal=labelTime?.previousElementSibling?.tagName==='LABEL'?labelTime.previousElementSibling:null;
-  return {text,time,picker,save,labelTime,labelMeal};
- }
- function apply(){
-  for(const [k,field] of slots){const el=elements(k,field);if(!el)continue;
-   const show=k===active;
-   for(const node of Object.values(el))if(node){node.style.display=show?'':'none';if(node===el.text)node.classList.toggle('food-v60-active',show);}
-  }
-  const root=document.getElementById('foodEntryTabsV60');if(!root)return;
-  root.querySelectorAll('button[data-slot]').forEach(btn=>btn.setAttribute('aria-selected',String(btn.dataset.slot===active)));
-  const selected=slots.find(x=>x[0]===active);
-  const hint=root.querySelector('.food-entry-hint');
-  if(hint)hint.textContent=`${selected?.[2]||'Eetmoment'}: kies een product of typ zelf, stel eventueel een tijdstip in en klik op 'Bewaar dit eetmoment'. Het toevoegen aan het tekstvak is nog geen OneDrive-opslag.`;
+/* V61: elk bestaand eetmoment exact eenmaal onderbrengen in een oproepbaar paneel. */
+const FoodInputV61=(()=>{
+ const slots=[['breakfast','mealBreakfast','🌅 Ontbijt'],['lunch','mealLunch','🍽️ Middagmaal'],['dinner','mealDinner','🌙 Avondmaal'],['snack','mealSnack','🍎 Tussendoor'],['eveningSnack','mealEveningSnack','🍪 Avondsnack']];
+ let active='breakfast',current=null;
+ function select(k){active=k;const root=document.getElementById('foodInputV61');if(!root)return;
+  root.querySelectorAll('.food-slot').forEach(p=>p.hidden=p.dataset.slot!==k);
+  root.querySelectorAll('.food-tabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.slot===k)));
+  const help=root.querySelector('.food-helper');if(help)help.textContent='Kies een voedingsmiddel of typ zelf, voeg eventueel een tijdstip toe en klik op Bewaar dit eetmoment. Zonder bewaren staat het nog niet in OneDrive.';
  }
  function mount(){
   const first=document.getElementById('mealBreakfast');if(!first)return;
-  const time=document.getElementById('mealTime_breakfast');const anchor=time?.previousElementSibling?.previousElementSibling;
-  if(!anchor||anchor.tagName!=='LABEL')return;
-  if(mountedOn!==first){document.getElementById('foodEntryTabsV60')?.remove();mountedOn=first;}
-  if(!document.getElementById('foodEntryTabsV60')){
-   const root=document.createElement('nav');root.id='foodEntryTabsV60';root.setAttribute('aria-label','Kies een eetmoment');
-   for(const [k,field,label,icon] of slots){const b=document.createElement('button');b.type='button';b.dataset.slot=k;b.textContent=icon+' '+label;b.setAttribute('aria-selected',String(k===active));b.addEventListener('click',()=>{active=k;apply();document.getElementById('mealTime_'+k)?.focus();});root.append(b);}
-   const hint=document.createElement('p');hint.className='food-entry-hint';hint.setAttribute('role','status');root.append(hint);
-   anchor.insertAdjacentElement('beforebegin',root);
+  if(current===first&&document.getElementById('foodInputV61'))return;
+  const groups=[];
+  for(const [k,field,label] of slots){
+   const text=document.getElementById(field),time=document.getElementById('mealTime_'+k);
+   if(!text||!time)return;
+   const picker=text.nextElementSibling?.classList.contains('personal-food-picker')?text.nextElementSibling:null;
+   const save=document.querySelector('[data-save-food="'+k+'"]');
+   if(!picker||!save)return; // Wacht tot de bestaande invoermodules volledig geladen zijn.
+   const timeLabel=time.previousElementSibling?.tagName==='LABEL'?time.previousElementSibling:null;
+   const mealLabel=timeLabel?.previousElementSibling?.tagName==='LABEL'?timeLabel.previousElementSibling:null;
+   groups.push({k,label,items:[mealLabel,timeLabel,time,text,picker,save].filter(Boolean)});
   }
-  apply();
+  document.getElementById('foodInputV61')?.remove();
+  const root=document.createElement('section');root.id='foodInputV61';
+  const h=document.createElement('h3');h.textContent='Voeding invoeren';root.append(h);
+  const tabs=document.createElement('nav');tabs.className='food-tabs';tabs.setAttribute('aria-label','Kies een eetmoment');root.append(tabs);
+  const panels=document.createElement('div');root.append(panels);
+  for(const g of groups){
+   const button=document.createElement('button');button.type='button';button.dataset.slot=g.k;button.textContent=g.label;button.onclick=()=>select(g.k);tabs.append(button);
+   const panel=document.createElement('section');panel.className='food-slot';panel.dataset.slot=g.k;panel.setAttribute('aria-label',g.label);
+   for(const node of g.items){node.style.display='';panel.append(node);}
+   panels.append(panel);
+  }
+  const extras=document.createElement('details');extras.id='foodExtraV61';
+  extras.style.cssText='margin:14px 0;padding:12px;border:1px solid #b4d0c1;border-radius:9px;background:#fff';
+  const extrasSummary=document.createElement('summary');extrasSummary.textContent='+ Extra drank, snack of eetmoment toevoegen';extrasSummary.style.cssText='cursor:pointer;font-weight:700;padding:6px';extras.append(extrasSummary);
+  const extraHolder=document.createElement('div');extraHolder.id='foodExtraFieldsV61';extras.append(extraHolder);root.append(extras);
+  const help=document.createElement('p');help.className='food-helper';help.setAttribute('role','status');root.append(help);
+  // Het volledige formulier blijft intact: dezelfde input-ID's, knoppen en handlers.
+  const date=document.getElementById('mealDate');
+  if(date)date.insertAdjacentElement('afterend',root);else document.body.append(root);
+  current=first;select(active);
  }
- setInterval(mount,1500);
- return {mount,apply};
+ function attachExtra(){
+  const holder=document.getElementById('foodExtraFieldsV61');if(!holder)return;
+  const button=document.getElementById('foodV56Add');if(!button)return;
+  const form=button.parentElement;
+  if(form&&form.parentElement!==holder)holder.append(form);
+ }
+ setInterval(()=>{mount();attachExtra();},1300);
+ return {mount,select};
 })();
 </script>
 </body>

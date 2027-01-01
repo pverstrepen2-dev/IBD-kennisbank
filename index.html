@@ -14804,7 +14804,7 @@ een arts of hulpverlener.
 
         <div class="card" style="cursor:pointer;border:2px solid #a5b4fc;" onclick="window.renderFatigueTracker66()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.renderFatigueTracker66()}">
           <h2>🔋 Vermoeidheid</h2>
-          <br>${Array.isArray(healthData?.fatigueEntries) ? healthData.fatigueEntries.length : 0}<br>registraties
+          <br>${Array.isArray(DatabaseService.cache?.healthData?.fatigueEntries) ? DatabaseService.cache.healthData.fatigueEntries.length : 0}<br>registraties
           <br><br><strong>+ Vermoeidheid invoeren</strong>
           <br><small>Ernst · Rust · Concentratie · Functioneren</small>
         </div>

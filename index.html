@@ -69338,6 +69338,7 @@ const FoodDayV56=(()=>{
    actions.append(edit,del);row.append(title,description,actions);box.append(row);
   }
   if(!entries.length){const empty=document.createElement('p');empty.textContent='Nog geen eet- of drinkmomenten voor deze datum.';box.append(empty);}
+  if(typeof DrinkReportV59!=='undefined'){const target=document.getElementById('foodDayV62');if(target)DrinkReportV59.render(target,'day');}
  }
  function mount(){const date=document.getElementById('mealDate');if(!date||document.getElementById('foodV56'))return;
   const root=document.createElement('section');root.id='foodV56';root.className='card';root.style.cssText='padding:14px;margin:12px 0;border:2px solid #176a43';
@@ -69356,7 +69357,7 @@ const FoodDayV56=(()=>{
 <script>
 /* V59: alleen-lezen drankoverzicht. Geen voedingswaarden of medische conclusies afleiden. */
 const DrinkReportV59=(()=>{
- const all=()=>window.DatabaseService?.cache?.healthData?.meals||[];
+ const all=()=>DatabaseService?.cache?.healthData?.meals||[];
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function analyze(items){
   const rows=[];let known=0,unknown=0,mlTotal=0;
@@ -69587,7 +69588,7 @@ const FoodLayoutV62=(()=>{
   if(oldOverview&&oldOverview.parentElement!==overview){oldOverview.style.display='none';overview.append(oldOverview);}
   const rows=document.getElementById('foodV56Rows');
   if(rows&&rows.parentElement!==overview)overview.append(rows);
-  const report=document.getElementById('drinkReportV59');if(report&&report.parentElement!==overview)overview.append(report);
+  const report=overview.querySelector('#drinkReportV59');if(!report&&typeof DrinkReportV59!=='undefined')DrinkReportV59.render(overview,'day');
   const recovery=document.getElementById('foodV56');
   const advanced=root.querySelector('#foodAdvancedV62');
   if(recovery&&recovery.parentElement!==advanced)advanced.append(recovery);

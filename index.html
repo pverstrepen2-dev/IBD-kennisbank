@@ -68829,7 +68829,7 @@ function report(){
  <label><input id="arAppendix47" type="checkbox"> Gedetailleerde bijlagen toevoegen</label><br>
  <label>Activiteit maandtabel <select id="arActivity56"><option value="all">Alle activiteiten</option><option value="work">Werk/studie</option><option value="travel">Reizen</option><option value="social">Sociaal</option><option value="energy">Energie</option><option value="home">Huishouden</option></select></label><br>
  <button class="action-btn" id="arRefresh47" type="button">📅 Periode toepassen / rapport vernieuwen</button> <button class="action-btn" id="arPrint47" type="button">🖨 Afdrukken</button> <button class="action-btn" id="arPdf47" type="button">📕 PDF via afdrukvenster</button> <button class="action-btn" id="arHtml47" type="button">📄 HTML exporteren</button>
- <button class="action-btn" id="arBack47" type="button">⬅ Terug</button></div><p id="arStatus47" role="status"></p><div id="arOutput47"></div>`;
+ <button class="action-btn" id="arBack47" type="button">⬅ Terug</button></div><p id="arStatus47" role="status"></p><div class="card" style="margin:10px 0"><label for="arImpactMed60">IBD-impact: geneesmiddel</label> <select id="arImpactMed60"><option value="">Alle geneesmiddelen</option></select><p><small>De geneesmiddelfilter beïnvloedt alleen het onderdeel IBD-impact. De datums bovenaan bepalen de overige rapportonderdelen; de historische IBD-impactberekening zelf is niet datumgefilterd.</small></p></div><div id="arOutput47"></div>`;
  const $=id=>document.getElementById(id);
  function make(){const a=$('arFrom47').value,b=$('arTo47').value;if(!day(a)||!day(b)||a>b){$('arStatus47').textContent='Kies een geldige periode: begindatum mag niet na einddatum liggen.';return false;}
  const h=hdata(),auditData=audit(),filter=x=>{const d=day(x.actualDate||x.date);return d&&d>=a&&d<=b;};
@@ -68852,13 +68852,20 @@ function report(){
    const fn=window.HealthAIEngine?.analyzeMedicationIBDImpact;
    const findings=typeof fn==='function'?fn.call(window.HealthAIEngine):[];
    const escapeImpact=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-   const lines=Array.isArray(findings)?findings:[];
+   const allLines=Array.isArray(findings)?findings:[];
+   const selectImpact=$('arImpactMed60');
+   const previous=selectImpact.value;
+   const names=[...new Set(allLines.map(x=>String(x.medication||'Onbekend geneesmiddel'))) ].sort((a,b)=>a.localeCompare(b,'nl'));
+   selectImpact.replaceChildren(new Option('Alle geneesmiddelen',''),...names.map(n=>new Option(n,n)));
+   if(names.includes(previous))selectImpact.value=previous;
+   const lines=allLines.filter(x=>!selectImpact.value||String(x.medication||'Onbekend geneesmiddel')===selectImpact.value);
    parts.push('<section><h3>IBD-impact: medicatie en waargenomen veranderingen</h3><p>Historische analyse uit de bestaande IBD-impactmodule. Deze analyse is niet beperkt tot de hierboven gekozen rapportperiode en bewijst geen oorzakelijk behandelingseffect.</p>'+(lines.length?'<ul>'+lines.map(x=>'<li><strong>'+escapeImpact(x.medication||'Onbekend geneesmiddel')+'</strong>: '+(Array.isArray(x.factors)&&x.factors.length?x.factors.map(escapeImpact).join('; '):'Geen positieve veranderingen vastgesteld met deze analysemethode')+'</li>').join('')+'</ul>':'<p>Geen analyseerbare medicatie-impact beschikbaar.</p>')+'</section>');
  }catch(error){parts.push('<section><h3>IBD-impact</h3><p>Analyse niet beschikbaar; geen gegevens ingevuld of geschat.</p></section>');console.warn('IBD-impact artsenrapport:',error);}
  $('arOutput47').innerHTML=parts.join('');$('arStatus47').textContent='Rapport bijgewerkt. Gegevens uitsluitend gelezen.';return true;
  }
  function html(){if(!make())return null;const body=$('arOutput47').innerHTML;return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>IBD Artsenrapport 2.0</title><style>body{font:14px/1.55 Arial,sans-serif;max-width:850px;margin:25px auto;padding:0 18px;color:#192d40}section{border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:12px 0;break-inside:avoid}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left}thead{display:table-header-group}tr{break-inside:avoid}h2,h3{color:#164c75}@page{size:A4 landscape;margin:12mm}@media print{body{max-width:none;margin:0}table{font-size:11px}th,td{padding:5px}}</style></head><body>${body}<p>Door patiënt ingevoerde gegevens; medische interpretatie vereist.</p></body></html>`;}
  function print(){const text=html();if(!text)return;const w=window.open('','_blank');if(!w){$('arStatus47').textContent='Sta pop-ups toe om af te drukken.';return;}w.document.open();w.document.write(text);w.document.close();setTimeout(()=>{if(!w.closed)w.print();},500);}
+ $('arImpactMed60').addEventListener('change',make);
  $('arActivity56').addEventListener('change',make);$('arFrom47').addEventListener('change',make);$('arTo47').addEventListener('change',make);
  $('arRefresh47').addEventListener('click',make);$('arPrint47').addEventListener('click',print);$('arPdf47').addEventListener('click',()=>{print();$('arStatus47').textContent='Kies in het afdrukvenster “Opslaan als PDF”.';});
  $('arHtml47').addEventListener('click',()=>{const text=html();if(!text)return;const u=URL.createObjectURL(new Blob([text],{type:'text/html;charset=utf-8'}));const link=document.createElement('a');link.href=u;link.download='IBD-Artsenrapport-2.0.html';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);});
@@ -69802,5 +69809,87 @@ window.renderDatabaseAuditReadOnly=async function(...args){
 })();
 </script>
 
+<style>
+#ccvContent .v60-report-nav{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;padding:12px;border-radius:8px;background:#eef6ff}
+#ccvContent .v60-report-nav a{padding:7px 10px;border:1px solid #93c5fd;border-radius:6px;color:#174ea6;text-decoration:none}
+#ccvContent .v60-filter{padding:10px;background:#eff6ff;border-radius:8px;margin:12px 0}
+#ccvContent .v60-filter select{padding:7px;max-width:100%}
+@media print{#ccvContent .v60-report-nav{display:none}}
+</style>
+<script>
+(function(){
+'use strict';
+const E=(tag,text)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;return x};
+const B=(label,fn)=>{const b=E('button',label);b.type='button';b.className='action-btn';b.style.margin='5px';b.addEventListener('click',fn);return b};
+function impactFilters(){
+ const host=document.getElementById('ccvContent');if(!host||host.querySelector('#impactFilter60'))return;
+ const heading=[...host.querySelectorAll('h1,h2,h3')].find(x=>/IBD.Impact/i.test(x.textContent));if(!heading)return;
+ const cards=[...host.querySelectorAll('.card')].filter(c=>c.querySelector('h3')&&/waargenomen veranderingen/i.test(c.textContent));
+ if(!cards.length)return;
+ const bar=E('div');bar.id='impactFilter60';bar.className='v60-filter';
+ const label=E('label','Geneesmiddel: '),select=E('select');
+ select.append(new Option('Alle geneesmiddelen',''));
+ const names=cards.map(c=>c.querySelector('h3')?.textContent.trim()||'Onbekend');
+ names.forEach((name,i)=>select.append(new Option(name,String(i))));label.append(select);bar.append(label);
+ const minLabel=E('label',' Minimum positieve observaties: '),minimum=E('select');
+ [[0,'Alle'],[1,'Minstens 1'],[2,'Minstens 2'],[5,'Minstens 5']].forEach(([n,t])=>minimum.append(new Option(t,String(n))));
+ minLabel.append(minimum);bar.append(minLabel);
+ const findings=typeof window.HealthAIEngine?.analyzeMedicationIBDImpact==='function'?window.HealthAIEngine.analyzeMedicationIBDImpact():[];
+ const notice=E('p','Dit is een weergavefilter op de bestaande historische analyse. Er worden geen nieuwe effecten berekend en er wordt niets opgeslagen.');bar.append(notice);
+ const apply=()=>cards.forEach((c,i)=>{const count=Number(findings?.[i]?.positiveObservations??0);c.hidden=(select.value!==''&&Number(select.value)!==i)||count<Number(minimum.value)});
+ select.addEventListener('change',apply);minimum.addEventListener('change',apply);
+ heading.after(bar);
+}
+const oldImpact=window.renderMedicationIBDImpact;
+if(typeof oldImpact==='function')window.renderMedicationIBDImpact=function(...args){const result=oldImpact.apply(this,args);impactFilters();return result};
+function tidy(){
+ const root=document.getElementById('ccvContent');if(!root||root.querySelector('.v60-report-nav'))return;
+ const sections=[...root.querySelectorAll('section.card,div.card')].filter(x=>x.querySelector('h2,h3'));
+ if(sections.length<3)return;
+ const nav=E('nav');nav.className='v60-report-nav';nav.setAttribute('aria-label','Onderdelen van dit rapport');
+ sections.slice(0,16).forEach((sec,i)=>{const heading=sec.querySelector('h2,h3');if(!heading)return;sec.id=sec.id||'v60-section-'+i;const a=E('a',heading.textContent.trim().slice(0,45));a.href='#'+sec.id;a.addEventListener('click',ev=>{ev.preventDefault();sec.scrollIntoView({behavior:'smooth',block:'start'})});nav.append(a)});
+ if(nav.children.length>=3)root.prepend(nav);
+}
+for(const name of ['renderConsultationReport','renderYearReport','renderMentalWellbeingReport','renderPatientReport','renderIBDArtsenrapportV2']){
+ const old=window[name];if(typeof old!=='function')continue;
+ window[name]=function(...args){const result=old.apply(this,args);setTimeout(tidy,50);return result};
+}
+const oldAudit=window.renderDatabaseAuditReadOnly;
+if(typeof oldAudit==='function')window.renderDatabaseAuditReadOnly=async function(...args){
+ const result=await oldAudit.apply(this,args);const panel=document.getElementById('safeRecovery59');if(!panel)return result;
+ const details=E('details');details.open=false;details.append(E('summary','📘 Veilige herstelprocedure met voorbeeld'));
+ const ol=E('ol');[
+ '1. Stop met invoeren op alle apparaten en controleer of OneDrive-synchronisatie klaar is.',
+ '2. Download eerst een volledige reservekopie van de huidige database en bewaar die apart.',
+ '3. Selecteer de oudere JSON-reservekopie hierboven. Vergelijk aantallen per gegevensverzameling en controleer de datums.',
+ '4. Bepaal of alleen één ontbrekende registratie hersteld moet worden of dat een volledige oudere toestand gewenst is. Een oudere volledige kopie kan recente registraties missen.',
+ '5. Laat een herstelvoorstel eerst in een aparte testomgeving beoordelen. Verifieer ID, datum, type, gewijzigde velden en eventuele dubbele registraties.',
+ '6. Pas na handmatige goedkeuring en een nieuwe actuele back-up mag een afzonderlijke herstelactie ontwikkeld en getest worden. Deze versie schrijft niets terug.',
+ '7. Controleer na een later uitgevoerd herstel aantallen, rapporten, OneDrive-versie en wijzigingenhistoriek op alle apparaten.'
+ ].forEach(t=>ol.append(E('li',t)));details.append(ol);
+ const example=E('p','Voorbeeld (fictief): de huidige database bevat 20 stoelgangregistraties; een oudere reservekopie bevat er 19. De ontbrekende registratie mag niet automatisch worden teruggezet of de volledige database vervangen: eerst de afzonderlijke ID’s, datums en inhoud vergelijken.');details.append(example);
+ panel.append(details);return result;
+};
+// Audit van rapportberekeningen: informatief, geen wijziging aan de rapportmotor.
+window.renderReportSourceComparison60=function(){
+ const host=document.getElementById('ccvContent');if(!host)return;host.replaceChildren(E('h2','🔎 Rapportvergelijking: databronnen en berekeningen'));
+ const rows=[
+ ['IBD Artsenrapport 2.0','healthData.stoolEntries, calprotectineResults, medicationSchedules, medicationLogs, bloedonderzoeken, dagelijkse registraties','Periodefilter, tellingen en gemiddelden; statusonderscheid medicatielogs; IBD-impact historisch','Hoofdrapport'],
+ ['Consultatierapport','HealthAIEngine.buildMedicalSummary(), buildHealthSnapshot(), calculateStoolCalendarPeriods()','Samenvatting en stoelgangperiodes via bestaande engine','Beknopte consultatie'],
+ ['Jaarrapport','HealthAIEngine.buildYearSummary()','Jaaraggregatie via bestaande engine','Jaaroverzicht'],
+ ['Mentaal welzijn','Mentale gezondheidsregistraties en eigen rapportfunctie','Eigen selectie en samenvatting; exacte vergelijkbaarheid apart testen','Detailrapport'],
+ ['Patiëntenrapport','Meerdere overschrijvingen van renderPatientReport; voeding en andere gegevens','Meerdere opeenvolgende wrappers; risico op afwijkende uitvoer','Eerst afzonderlijk regressietesten'],
+ ['IBD-impact','HealthAIEngine.analyzeMedicationIBDImpact() via analyzeMedicationEffects()','Beschrijvende observaties, geen causale effectiviteit; geneesmiddelfilter is alleen weergave','Detailanalyse']
+ ];
+ const table=E('table');table.style.cssText='width:100%;border-collapse:collapse';const head=E('tr');['Rapport','Bronnen','Berekening / aandachtspunt','Voorgestelde rol'].forEach(x=>{const th=E('th',x);th.style.cssText='border:1px solid #ccc;padding:8px;text-align:left';head.append(th)});table.append(head);
+ rows.forEach(row=>{const tr=E('tr');row.forEach(x=>{const td=E('td',x);td.style.cssText='border:1px solid #ccc;padding:8px;vertical-align:top';tr.append(td)});table.append(tr)});
+ const wrap=E('div');wrap.style.overflowX='auto';wrap.append(table);host.append(wrap);
+ host.append(E('p','Deze inventaris is gebaseerd op de aanwezige functieaanroepen. Gelijke uitkomsten zijn nog niet bewezen: daarvoor zijn identieke testdatasets en controles op datumfilters, lege waarden, duplicaten en medicatiestatussen nodig. Er is geen rapportfunctie verwijderd.'));
+ host.append(B('⬅ Analyses en rapporten',()=>window.renderHealthAnalysisCenter()));
+};
+const oldCenter=window.renderHealthAnalysisCenter;
+if(typeof oldCenter==='function')window.renderHealthAnalysisCenter=function(...args){const r=oldCenter.apply(this,args);const host=document.getElementById('ccvContent');if(host){const bar=E('section');bar.className='card';bar.append(E('h3','Rapporten en kwaliteitscontrole'));bar.append(B('🔎 Vergelijk rapportbronnen en berekeningen',window.renderReportSourceComparison60));host.prepend(bar);}return r};
+})();
+</script>
 </body>
 </html>

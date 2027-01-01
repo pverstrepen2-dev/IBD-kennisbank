@@ -68896,6 +68896,14 @@ function report(){
   const rows=[...eims.map(x=>'<li>'+safe(x.date)+' · '+safe(x.kind)+' · '+safe(x.condition)+' · '+safe(x.status)+' · ernst '+safe(x.severity??'-')+'</li>'),...effects.map(x=>'<li>'+safe(x.date)+' · '+safe(x.medication)+' · '+safe(x.symptom)+' · '+safe(x.assessment)+'</li>')];
   parts.push('<section><h3>EIMs, IMIDs en mogelijke bijwerkingen</h3><p>Zelf geregistreerde observaties binnen de rapportperiode. Vermoedens zijn geen diagnoses en bewijzen geen medicatie-effect.</p>'+(rows.length?'<ul>'+rows.join('')+'</ul>':'<p>Geen registraties binnen deze periode.</p>')+'</section>');
  }
+ // Versie 66: vermoeidheid en darm-breinregistraties in gekozen rapportperiode.
+ {
+  const fatigue=Array.isArray(window.DatabaseService?.cache?.healthData?.fatigueEntries)?window.DatabaseService.cache.healthData.fatigueEntries:[];
+  const selected=fatigue.filter(x=>typeof x.date==='string'&&x.date>=a&&x.date<=b);
+  const valid=selected.map(x=>Number(x.severity)).filter(x=>Number.isFinite(x)&&x>=0&&x<=10);
+  const avg=valid.length?(valid.reduce((x,y)=>x+y,0)/valid.length).toLocaleString('nl-BE',{maximumFractionDigits:1}):'niet beschikbaar';
+  parts.push('<section><h3>Darm-brein-as en vermoeidheid</h3><p>Afzonderlijk geregistreerde vermoeidheid in de rapportperiode: '+selected.length+' registraties. Gemiddelde ernst: '+avg+' /10 ('+valid.length+' geldige scores).</p><p>Dit is geen bewezen verband tussen darmactiviteit en hersenen. Vergelijk energie, slaap, stress, pijn en medicatie in de afzonderlijke darm-brein-analyse; vermoeidheid kan meerdere oorzaken hebben.</p></section>');
+ }
  $('arOutput47').innerHTML=parts.join('');$('arStatus47').textContent='Rapport bijgewerkt. Gegevens uitsluitend gelezen.';return true;
  }
  function html(){if(!make())return null;const body=$('arOutput47').innerHTML;return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>IBD Artsenrapport 2.0</title><style>body{font:14px/1.55 Arial,sans-serif;max-width:850px;margin:25px auto;padding:0 18px;color:#192d40}section{border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:12px 0;break-inside:avoid}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left}thead{display:table-header-group}tr{break-inside:avoid}h2,h3{color:#164c75}@page{size:A4 landscape;margin:12mm}@media print{body{max-width:none;margin:0}table{font-size:11px}th,td{padding:5px}}</style></head><body>${body}<p>Door patiënt ingevoerde gegevens; medische interpretatie vereist.</p></body></html>`;}
@@ -70213,6 +70221,145 @@ window.renderSafeRecoveryTest63=async function(){
 };
 const oldAudit=window.renderDatabaseAuditReadOnly;
 if(typeof oldAudit==='function')window.renderDatabaseAuditReadOnly=async function(...args){const r=await oldAudit.apply(this,args);const host=document.getElementById('ccvContent');if(host){const b=B('🛟 Back-up- en herstelproef (alleen lezen)',window.renderSafeRecoveryTest63);const card=host.querySelector('#safeRecovery59');if(card)card.prepend(b);else host.prepend(b)}return r};
+})();
+</script>
+<script>
+/* V64: EIM-tijdlijn uitbreiding, uitsluitend lezen van bestaande gezondheidsbronnen. */
+(function(){
+'use strict';
+const E=(t,v)=>{const x=document.createElement(t);if(v!==undefined)x.textContent=v;return x};
+const B=(text,fn)=>{const x=E('button',text);x.type='button';x.className='action-btn';x.style.margin='5px';x.addEventListener('click',fn);return x};
+const health=()=>window.DatabaseService?.cache?.healthData||{};
+const day=x=>{const m=String(x?.date||x?.actualDate||'').match(/^\d{4}-\d{2}-\d{2}/);return m?m[0]:null};
+const sources=[['Gewrichtspijn','jointPainEntries','level'],['Buikpijn','abdominalPainEntries','level'],['Stress','stressEntries','level'],['Slaap','sleepEntries','hours'],['Energie','energyEntries','level'],['Stoelgang','stoolEntries','bristol'],['Medicatie-log','medicationLogs',null],['Maaltijden','meals',null],['Activiteiten','exerciseEntries',null],['Emotionele toestand','moodEntries',null],['Mentale beoordelingen','mentalHealthAssessments',null]];
+function combined(){const h=health(),out=[];
+ const eims=Array.isArray(h.eimImidEntries)?h.eimImidEntries:[];
+ eims.forEach(x=>{const d=day(x);if(d)out.push({date:d,origin:'EIM/IMID',kind:x.kind||'',system:x.system||'',label:x.condition||'',value:x.severity??'',status:x.status||'',id:x.id||''})});
+ for(const [name,key,field] of sources){const arr=Array.isArray(h[key])?h[key]:[];arr.forEach(x=>{const d=day(x);if(!d)return;const val=field?x[field]:'';out.push({date:d,origin:'Gezondheid',kind:name,system:'',label:name,value:val??'',status:'Bestaande registratie, geen EIM-diagnose',id:x.id||''})})}
+ return out.sort((a,b)=>b.date.localeCompare(a.date));}
+function csv(rows){const columns=['date','origin','kind','system','label','value','status','id'];const escape=v=>'"'+String(v??'').replace(/"/g,'""').replace(/^[=+@\-\t\r]/,'\u0027$&')+'"';return '\ufeff'+columns.join(';')+'\r\n'+rows.map(x=>columns.map(k=>escape(x[k])).join(';')).join('\r\n')}
+function download(name,body,mime){const url=URL.createObjectURL(new Blob([body],{type:mime})),a=E('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+function dateRange(rows,from,to){return rows.filter(x=>(!from||x.date>=from)&&(!to||x.date<=to))}
+window.renderEIMIntegrated64=function(){const host=document.getElementById('ccvContent');if(!host)return;host.replaceChildren(E('h2','📋 EIM en bestaande gezondheidsregistraties'));
+ host.append(E('p','Bestaande gewrichtspijn, buikpijn en andere registraties worden hier automatisch samengebracht voor analyse, zonder ze te kopiëren of opnieuw op te slaan als EIM of IMID. Een bestaande klacht is geen bevestigde EIM/IMID-diagnose.'));
+ host.append(B('⬅ EIM-tijdlijn',()=>window.renderEIMAnalysis63()));
+ const bar=E('div');bar.className='v63-filterbar';host.append(bar);
+ const sel=E('select');[['all','Alle categorieën'],['EIM/IMID','Alleen EIM/IMID'],...sources.map(x=>[x[0],x[0]])].forEach(([v,t])=>sel.append(new Option(t,v)));
+ const label=E('label','Bron / categorie');label.append(sel);bar.append(label);
+ const from=E('input'),to=E('input');from.type=to.type='date';for(const [name,input] of [['Van',from],['Tot',to]]){const l=E('label',name);l.append(input);bar.append(l)}
+ const summary=E('p');summary.setAttribute('role','status');host.append(summary);
+ const output=E('div');output.className='v63-timeline';host.append(output);
+ const controls=E('div');host.insertBefore(controls,output);
+ function filtered(){return dateRange(combined(),from.value,to.value).filter(x=>sel.value==='all'||(sel.value==='EIM/IMID'?x.origin==='EIM/IMID':x.kind===sel.value))}
+ function draw(){output.replaceChildren();if(from.value&&to.value&&from.value>to.value){summary.textContent='Begindatum ligt na einddatum.';return}const rows=filtered();summary.textContent=rows.length+' registraties uit '+new Set(rows.map(x=>x.date)).size+' dagen. '+rows.filter(x=>x.origin==='EIM/IMID').length+' expliciete EIM/IMID-registraties.';
+ rows.slice(0,150).forEach(x=>{const c=E('div');c.className='v63-event';c.append(E('strong',x.date+' · '+x.kind+' · '+x.label));c.append(E('p','Bron: '+x.origin+' | Waarde: '+(x.value===''?'-':x.value)+' | '+x.status));output.append(c)});if(rows.length>150)output.append(E('p','Eerste 150 getoond; filter om meer details te zien.'))}
+ [sel,from,to].forEach(x=>x.addEventListener('change',draw));draw();
+ controls.append(B('⬇ CSV export (Excel)',()=>download('IBD-EIM-selectie.csv',csv(filtered()),'text/csv;charset=utf-8')));
+ controls.append(B('🏥 Artsenrapport selectie',()=>{
+  const rows=filtered(),w=E('section');w.className='v62-panel';w.append(E('h3','EIM / IMID: geselecteerd artsenoverzicht'));
+  w.append(E('p','Periode: '+(from.value||'alle datums')+' tot '+(to.value||'alle datums')+'. Categorie: '+sel.options[sel.selectedIndex].text+'. '+rows.length+' registraties. Dit is een beschrijvend overzicht, geen diagnose of bewezen interactie.'));
+  const list=E('ol');rows.slice(0,300).forEach(x=>list.append(E('li',x.date+' · '+x.kind+' · '+x.label+' · '+(x.value===''?'-':x.value)+' · '+x.status)));w.append(list);
+  const prior=host.querySelector('#eimReport64');if(prior)prior.remove();w.id='eimReport64';host.append(w);
+  w.append(B('⬇ Rapport als HTML',()=>{const html='<!doctype html><html lang="nl"><meta charset="utf-8"><title>EIM artsenoverzicht</title><body>'+w.outerHTML.replace(/<button[^>]*>[\s\S]*?<\/button>/g,'')+'</body></html>';download('EIM-artsenoverzicht.html',html,'text/html;charset=utf-8')}));
+ }));
+ const info=E('details');info.append(E('summary','Vergelijking met buikpijn, medicatie, voeding en activiteit'));info.append(E('p','Gebruik de categorieën om registraties op dezelfde datum te bekijken. Medicatielogs zijn geen bewijs van inname en een klacht na een medicatielog bewijst geen bijwerking. Voor voeding en mentale gezondheid zijn gelijktijdige registraties evenmin een bewezen oorzaak-gevolgrelatie.'));host.append(info);
+ const links=E('details');links.append(E('summary','Onderzochte bronnen en richtlijnen'));for(const [title,url] of [['ECCO voedingsconsensus','https://www.ecco-ibd.eu/publications/news/issues/2025/volume-20-issue-4/dietary-management-of-inflammatory-bowel-disease-an-ecco-consensus'],['Crohn’s & Colitis Foundation: voeding','https://www.crohnscolitisfoundation.org/patientsandcaregivers/diet-and-nutrition'],['Crohn’s & Colitis Foundation: leven met IBD','https://www.crohnscolitisfoundation.org/'],['EMA medicatie','https://www.ema.europa.eu/en/medicines']]){const p=E('p'),a=E('a',title);a.href=url;a.target='_blank';a.rel='noopener noreferrer';p.append(a);links.append(p)}host.append(links);
+};
+const old=window.renderEIMAnalysis63;
+if(typeof old==='function')window.renderEIMAnalysis63=function(...args){const r=old.apply(this,args);const host=document.getElementById('ccvContent');if(host){const b=B('🔎 EIM vergelijken met bestaande gezondheidsgegevens + CSV',window.renderEIMIntegrated64);const bar=host.querySelector('.v63-filterbar');if(bar)bar.before(b);else host.prepend(b)}return r};
+})();
+</script>
+<style>
+#ccvContent .v65-panel{padding:14px;border:1px solid #cbd5e1;border-radius:10px;margin:12px 0;background:#fff}
+#ccvContent .v65-filters{display:flex;flex-wrap:wrap;gap:12px;padding:12px;background:#eef6ff;border-radius:9px}
+#ccvContent .v65-filters label{display:flex;flex-direction:column;gap:5px;flex:1 1 140px}
+#ccvContent .v65-filters select{padding:8px;border:1px solid #94a3b8;border-radius:6px}
+#ccvContent .v65-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+#ccvContent .v65-metric{padding:12px;border-radius:8px;background:#f1f5f9}
+</style>
+<script>
+/* V65: onderzoeksbronnen en beschrijvende darm-brein-vermoeidheidsanalyse, uitsluitend lezen. */
+(function(){'use strict';
+const E=(t,v)=>{const e=document.createElement(t);if(v!==undefined)e.textContent=v;return e};
+const B=(text,fn)=>{const e=E('button',text);e.type='button';e.className='action-btn';e.style.margin='5px';e.addEventListener('click',fn);return e};
+const H=()=>window.DatabaseService?.cache?.healthData||{};
+const date=x=>{const m=String(x?.date||x?.actualDate||'').match(/^\d{4}-\d{2}-\d{2}/);return m?m[0]:null};
+const numeric=x=>x===null||x===undefined||String(x).trim()===''?null:Number.isFinite(Number(x))?Number(x):null;
+const metrics=[['Energie','energyEntries','level'],['Stress','stressEntries','level'],['Slaapduur','sleepEntries','hours'],['Slaapkwaliteit','sleepEntries','quality'],['Buikpijn','abdominalPainEntries','level'],['Gewrichtspijn','jointPainEntries','level'],['Stoelgang','stoolEntries','count'],['Emotionele toestand','moodEntries',null],['Mentale beoordelingen','mentalHealthAssessments',null],['Activiteit','exerciseEntries',null],['Maaltijden','meals',null],['Medicatie','medicationLogs',null],['EIM/IMID','eimImidEntries',null]];
+const resources=[['Rome Foundation: Rome V en darm-brein-interactie','https://theromefoundation.org/rome-v-a-global-framework-for-disorders-of-gut-brain-interaction/rome-v-journal-articles/'],['IFFGD: darm-brein-as','https://iffgd.org/resources/publication-library/133-gut-brain-axis-and-ibs/'],['IFCCA: IBD en vermoeidheid','https://www.ifcca-ibd.org/strategic-areas-articles/ibd-and-fatigue'],['Wetenschappelijk overzicht IBD-vermoeidheid','https://www.frontiersin.org/journals/medicine/articles/10.3389/fmed.2024.1424926/full']];
+function dayMap(key,field){const list=Array.isArray(H()[key])?H()[key]:[],map=new Map();for(const x of list){const d=date(x);if(!d)continue;const val=field?numeric(x[field]):1;if(field&&val===null)continue;if(!map.has(d))map.set(d,[]);map.get(d).push(val)}return map}
+function periodStart(p){if(p==='all')return '';const d=new Date();d.setHours(0,0,0,0);if(p==='week')d.setDate(d.getDate()-6);if(p==='month')d.setMonth(d.getMonth()-1);if(p==='year')d.setFullYear(d.getFullYear()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+window.renderGutBrainFatigue65=function(){const host=document.getElementById('ccvContent');if(!host)return;host.replaceChildren(E('h2','🧠 Darm-brein-as, vermoeidheid en IBD'));
+ host.append(E('p','Vergelijk bestaande registraties van energie, slaap, stress, pijn, stoelgang, voeding, medicatie en beweging. Vermoeidheid wordt hier niet automatisch gelijkgesteld aan een lage energiescore; daarvoor is een afzonderlijke gevalideerde vermoeidheidsregistratie nodig.'));
+ host.append(B('⬅ Analyses en rapporten',()=>window.renderHealthAnalysisCenter()));
+ const filters=E('div');filters.className='v65-filters';host.append(filters);
+ const per=E('select');[['month','Laatste maand'],['week','Laatste week'],['year','Laatste jaar'],['all','Alles']].forEach(([v,t])=>per.append(new Option(t,v)));const pLabel=E('label','Periode');pLabel.append(per);filters.append(pLabel);
+ const first=E('select'),second=E('select');metrics.forEach((m,i)=>{first.append(new Option(m[0],String(i)));second.append(new Option(m[0],String(i)))});first.value='0';second.value='1';for(const [title,select] of [['Vergelijk categorie A',first],['Met categorie B',second]]){const l=E('label',title);l.append(select);filters.append(l)}
+ const grid=E('div');grid.className='v65-grid';host.append(grid);
+ const text=E('section');text.className='v65-panel';text.setAttribute('role','status');host.append(text);
+ const timeline=E('details');timeline.append(E('summary','Geregistreerde dagen in beide categorieën'));const list=E('div');timeline.append(list);host.append(timeline);
+ function update(){grid.replaceChildren();list.replaceChildren();const start=periodStart(per.value),rows=[];
+  for(const i of [Number(first.value),Number(second.value)]){const [label,key,field]=metrics[i],map=dayMap(key,field);const filtered=[...map].filter(([d])=>!start||d>=start);const values=filtered.flatMap(([,v])=>v);const avg=field&&values.length?values.reduce((a,b)=>a+b,0)/values.length:null;rows.push({label,map:new Map(filtered),records:values.length,days:filtered.length,avg});const card=E('div');card.className='v65-metric';card.append(E('strong',label));card.append(E('p',filtered.length+' dagen / '+values.length+' meetwaarden'));card.append(E('p',avg===null?'Geen vergelijkbaar numeriek gemiddelde':'Gemiddelde: '+avg.toLocaleString('nl-BE',{maximumFractionDigits:2})));grid.append(card)}
+  const both=[...rows[0].map.keys()].filter(d=>rows[1].map.has(d)).sort();text.textContent='Er zijn '+both.length+' dagen waarop beide categorieën geregistreerd zijn. Dit is een vergelijking van registratiegedrag, geen statistisch bewijs van verband of causaliteit. Niet geregistreerd betekent niet klachtenvrij.';
+  both.slice(-60).reverse().forEach(d=>list.append(E('p',d+' · '+rows[0].label+': '+rows[0].map.get(d).join(', ')+' | '+rows[1].label+': '+rows[1].map.get(d).join(', '))));if(both.length>60)list.append(E('p','Laatste 60 gezamenlijke registratiedagen getoond.'));
+ }
+ [per,first,second].forEach(x=>x.addEventListener('change',update));update();
+ const notes=E('section');notes.className='v65-panel';notes.append(E('h3','Wat zegt het onderzoek?'));
+ notes.append(E('p','Darm-brein-communicatie verloopt in beide richtingen. Vermoeidheid bij IBD kan meerdere oorzaken hebben, waaronder ontsteking, bloedarmoede, slaap, voedingstekorten, medicatie en psychologische factoren. Een Rome DGBI-diagnose is niet hetzelfde als IBD. De app kan op basis van tijdregistraties geen oorzaak vaststellen.'));
+ const ul=E('ul');resources.forEach(([title,url])=>{const li=E('li'),a=E('a',title);a.href=url;a.target='_blank';a.rel='noopener noreferrer';li.append(a);ul.append(li)});notes.append(ul);host.append(notes);
+};
+const old=window.renderHealthAnalysisCenter;
+if(typeof old==='function')window.renderHealthAnalysisCenter=function(...args){const r=old.apply(this,args),host=document.getElementById('ccvContent');if(host&&!host.querySelector('#gutBrain65')){const card=E('section');card.className='card';card.id='gutBrain65';card.append(E('h3','Darm-brein-as en vermoeidheid'));card.append(B('🧠 Vergelijk energie, stress, slaap en darmklachten',window.renderGutBrainFatigue65));host.prepend(card)}return r};
+})();
+</script>
+<script>
+/* Versie 66: afzonderlijke vermoeidheidsregistratie, met veilige opslag via bestaande DatabaseService. */
+(function(){'use strict';
+const E=(t,v)=>{const x=document.createElement(t);if(v!==undefined)x.textContent=v;return x};
+const B=(text,fn)=>{const b=E('button',text);b.type='button';b.className='action-btn';b.style.margin='6px';b.addEventListener('click',fn);return b};
+const h=()=>window.DatabaseService?.cache?.healthData;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const field=(label,kind,options)=>{const l=E('label',label),x=E(kind);l.style.cssText='display:flex;flex-direction:column;gap:5px;min-width:160px;flex:1 1 190px';x.style.cssText='padding:9px;border:1px solid #94a3b8;border-radius:7px;max-width:100%';if(options)options.forEach(([v,t])=>x.append(new Option(t,v)));l.append(x);return {l,x}};
+window.renderFatigueTracker66=function(){const host=document.getElementById('ccvContent');if(!host)return;host.replaceChildren(E('h2','🔋 Vermoeidheidsregistratie'));
+ host.append(B('⬅ Analyses en rapporten',()=>window.renderHealthAnalysisCenter()));host.append(E('p','Vermoeidheid is niet hetzelfde als weinig energie. Registreer de ernst, het effect op functioneren en of rust helpt. Er wordt geen medische oorzaak automatisch bepaald.'));
+ const form=E('div');form.style.cssText='display:flex;flex-wrap:wrap;gap:12px;padding:15px;border:1px solid #cbd5e1;border-radius:10px';host.append(form);
+ const date=field('Datum','input'),severity=field('Ernst vermoeidheid (0-10)','input'),recovery=field('Helpt rust?','select',[['unknown','Onbekend'],['yes','Ja'],['partial','Gedeeltelijk'],['no','Nee']]),concentration=field('Concentratieproblemen (0-10)','input'),impact=field('Beperking dagelijks functioneren (0-10)','input'),notes=field('Opmerkingen','textarea');
+ date.x.type='date';date.x.value=today();for(const x of [severity,concentration,impact]){x.x.type='number';x.x.min='0';x.x.max='10';x.x.step='1'}notes.l.style.flexBasis='100%';
+ for(const x of [date,severity,recovery,concentration,impact,notes])form.append(x.l);
+ const status=E('p');status.setAttribute('role','status');host.append(status);
+ host.append(B('💾 Vermoeidheid veilig opslaan',async()=>{
+  const nums=[severity,concentration,impact].map(x=>x.x.value===''?null:Number(x.x.value));
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date.x.value)||nums[0]===null||nums.some(n=>n!==null&&(!Number.isInteger(n)||n<0||n>10))){status.textContent='Controleer datum en scores (0-10); ernst is verplicht.';return}
+  const db=window.DatabaseService;if(!db?.save||!h()){status.textContent='Database niet beschikbaar.';return}
+  const old=h().fatigueEntries;if(old!==undefined&&!Array.isArray(old)){status.textContent='Onverwachte database-indeling.';return}
+  const entry={id:'fatigue_'+Date.now()+'_'+Math.random().toString(36).slice(2,8),date:date.x.value,severity:nums[0],restHelps:recovery.x.value,concentration:nums[1],dailyImpact:nums[2],notes:notes.x.value.trim(),created:new Date().toISOString()};
+  h().fatigueEntries=[entry,...(old||[])];
+  try{await db.save();window.renderFatigueTracker66()}catch(err){if(old===undefined)delete h().fatigueEntries;else h().fatigueEntries=old;status.textContent='Opslag mislukt: '+err.message}
+ }));
+ const history=E('details');history.append(E('summary','Historiek vermoeidheid ('+(Array.isArray(h()?.fatigueEntries)?h().fatigueEntries.length:0)+')'));host.append(history);
+ const rows=Array.isArray(h()?.fatigueEntries)?h().fatigueEntries.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))):[];
+ const limit=field('Toon','select',[['5','Laatste 5'],['10','Laatste 10'],['all','Alles']]);history.append(limit.l);const list=E('div');history.append(list);
+ function draw(){list.replaceChildren();const chosen=limit.x.value==='all'?rows:rows.slice(0,Number(limit.x.value));chosen.forEach(x=>{const card=E('div');card.style.cssText='padding:12px;border-bottom:1px solid #cbd5e1';card.append(E('strong',x.date+' · Ernst '+x.severity+'/10'));card.append(E('p','Rust helpt: '+x.restHelps+' | Concentratie: '+(x.concentration??'-')+' | Functioneren: '+(x.dailyImpact??'-')));if(x.notes)card.append(E('p',x.notes));list.append(card)});if(!chosen.length)list.append(E('p','Nog geen registraties.'))}limit.x.addEventListener('change',draw);draw();
+};
+const oldCenter=window.renderHealthAnalysisCenter;
+if(typeof oldCenter==='function')window.renderHealthAnalysisCenter=function(...args){const r=oldCenter.apply(this,args),host=document.getElementById('ccvContent');if(host&&!host.querySelector('#fatigueNav66')){const card=E('section');card.id='fatigueNav66';card.className='card';card.append(E('h3','Vermoeidheid'));card.append(B('🔋 Vermoeidheid registreren',window.renderFatigueTracker66));host.prepend(card)}return r};
+const oldGut=window.renderGutBrainFatigue65;
+if(typeof oldGut==='function')window.renderGutBrainFatigue65=function(...args){const r=oldGut.apply(this,args),host=document.getElementById('ccvContent');if(host){host.prepend(B('🔋 Vermoeidheid afzonderlijk registreren',window.renderFatigueTracker66));const panel=E('section');panel.className='v65-panel';const arr=Array.isArray(h()?.fatigueEntries)?h().fatigueEntries:[];panel.append(E('h3','Afzonderlijke vermoeidheid'));panel.append(E('p',arr.length+' geregistreerde vermoeidheidsmomenten. Gebruik deze met energie-, slaap- en stressregistraties; niet als automatische oorzaak-gevolgrelatie.'));host.append(panel)}return r};
+const oldSources=window.renderGutBrainFatigue65;
+if(typeof oldSources==='function')window.renderGutBrainFatigue65=function(...args){const r=oldSources.apply(this,args),host=document.getElementById('ccvContent');if(host){const d=E('details');d.append(E('summary','Aanvullende onderzoeksbronnen'));for(const [name,url] of [['miGut-Health: Europees IBD-onderzoek','https://www.migut-health.eu/'],['EU CORDIS: miGut-Health','https://cordis.europa.eu/project/id/101095470'],['IFCCA: vermoeidheid','https://www.ifcca-ibd.org/strategic-areas-articles/ibd-and-fatigue'],['Rome Foundation','https://theromefoundation.org/'],['IFFGD','https://iffgd.org/']]){const p=E('p'),a=E('a',name);a.href=url;a.target='_blank';a.rel='noopener noreferrer';p.append(a);d.append(p)}host.append(d)}return r};
+})();
+</script>
+<script>
+/* Versie 67: vermoeidheid op de logische plaatsen Gezondheid en Snelle registratie. */
+(function(){'use strict';
+const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='action-btn';b.style.margin='6px';b.textContent=label;b.addEventListener('click',fn);return b};
+function addToHealth(){const host=document.getElementById('ccvContent');if(!host||host.querySelector('#fatigueHealth67'))return;const b=button('🔋 Vermoeidheid registreren',()=>window.renderFatigueTracker66());b.id='fatigueHealth67';const title=host.querySelector('.page-title');if(title)title.after(b);else host.prepend(b)}
+function addToQuick(){const host=document.getElementById('ccvContent');if(!host||host.querySelector('#fatigueQuick67'))return;const card=document.createElement('section');card.className='card';card.id='fatigueQuick67';const title=document.createElement('h3');title.textContent='🔋 Vermoeidheid';const note=document.createElement('p');note.textContent='Snelle toegang tot de afzonderlijke vermoeidheidsregistratie, met ernst, rust en dagelijks functioneren.';card.append(title,note,button('⚡ Vermoeidheid invoeren',()=>window.renderFatigueTracker66()));host.prepend(card)}
+const health=window.renderHealthDashboard;
+if(typeof health==='function')window.renderHealthDashboard=async function(...args){const result=await health.apply(this,args);addToHealth();return result};
+const quick=window.renderQuickHealthEntry;
+if(typeof quick==='function')window.renderQuickHealthEntry=function(...args){const result=quick.apply(this,args);addToQuick();return result};
+
 })();
 </script>
 </body>

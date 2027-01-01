@@ -69391,8 +69391,8 @@ const DrinkReportV59=(()=>{
   const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Toon drankregels';details.append(summary);
   const ul=document.createElement('ul');for(const row of r.rows.slice(0,100)){const li=document.createElement('li');li.textContent=`${row.date} ${row.time||'tijd onbekend'}: ${row.line} (${row.ml===null?'ml onbekend':row.ml+' ml'})`;ul.append(li);}details.append(ul);card.append(details);target.append(card);
  }
- function mountDay(){const root=document.getElementById('foodV56');if(!root)return;render(root,'day');}
- let lastDate='';setInterval(()=>{const root=document.getElementById('foodV56');const date=document.getElementById('mealDate')?.value||'';if(root&&(!root.querySelector('#drinkReportV59')||date!==lastDate)){lastDate=date;mountDay();}},2500);
+ function mountDay(){const root=document.getElementById('foodDayV62');if(!root)return;render(root,'day');}
+ let lastDate='';setInterval(()=>{const root=document.getElementById('foodDayV62');const date=document.getElementById('mealDate')?.value||'';if(root&&(!root.querySelector('#drinkReportV59')||date!==lastDate)){lastDate=date;mountDay();}},2500);
  // Bestaande rapporten blijven intact. Aanvullende samenvatting wordt na het renderen toegevoegd.
  for(const name of ['renderPatientReport','renderMedicalSummary','renderConsultationReport']){
   const original=window[name];if(typeof original!=='function')continue;
@@ -69458,24 +69458,144 @@ const FoodInputV61=(()=>{
    for(const node of g.items){node.style.display='';panel.append(node);}
    panels.append(panel);
   }
-  const extras=document.createElement('details');extras.id='foodExtraV61';
-  extras.style.cssText='margin:14px 0;padding:12px;border:1px solid #b4d0c1;border-radius:9px;background:#fff';
-  const extrasSummary=document.createElement('summary');extrasSummary.textContent='+ Extra drank, snack of eetmoment toevoegen';extrasSummary.style.cssText='cursor:pointer;font-weight:700;padding:6px';extras.append(extrasSummary);
-  const extraHolder=document.createElement('div');extraHolder.id='foodExtraFieldsV61';extras.append(extraHolder);root.append(extras);
   const help=document.createElement('p');help.className='food-helper';help.setAttribute('role','status');root.append(help);
   // Het volledige formulier blijft intact: dezelfde input-ID's, knoppen en handlers.
   const date=document.getElementById('mealDate');
   if(date)date.insertAdjacentElement('afterend',root);else document.body.append(root);
   current=first;select(active);
  }
- function attachExtra(){
-  const holder=document.getElementById('foodExtraFieldsV61');if(!holder)return;
-  const button=document.getElementById('foodV56Add');if(!button)return;
-  const form=button.parentElement;
-  if(form&&form.parentElement!==holder)holder.append(form);
- }
- setInterval(()=>{mount();attachExtra();},1300);
+ setInterval(mount,1300);
  return {mount,select};
+})();
+</script>
+<style>
+#foodLayoutV62{margin:14px 0;display:grid;gap:12px;color:#1c352b}
+#foodLayoutV62>section,#foodLayoutV62>details{border:1px solid #b9d1c5;border-radius:11px;padding:14px;background:#f8fbf9}
+#foodLayoutV62 h3{margin:0 0 10px;color:#176a43}
+#foodLayoutV62 summary{cursor:pointer;font-weight:700;padding:6px;min-height:28px}
+#foodDrinksV62[open]{background:#f4f9ff}
+#foodDrinksV62 .beverage-entry{margin:12px 0!important}
+#foodDrinksV62 input[type=time]{padding:10px;border:1px solid #b6c9be;border-radius:7px;max-width:200px}
+#foodDrinksV62 button[data-drink-save]{background:#176a43;color:#fff;border:0;border-radius:7px;padding:11px 15px;cursor:pointer}
+#foodDayV62 #foodV56Rows{padding:8px 0}
+#foodAdvancedV62{background:#f5f7f8!important}
+#foodAdvancedV62 #foodV56{border:0!important;box-shadow:none!important;padding:4px!important}
+#foodAdvancedV62 #foodV56Rows{display:none}
+#foodAdvancedV62 #foodV56>h4{display:none}
+#foodAdvancedV62 #foodV56Add{display:none}
+#foodAdvancedV62 #foodV56Kind,#foodAdvancedV62 #foodV56Time,#foodAdvancedV62 #foodV56Text{display:none}
+#foodAdvancedV62 #foodV56>h3{font-size:16px}
+#foodLayoutV62 label{display:block;margin:8px 0 5px}
+#foodLayoutV62 .food-help{font-size:13px;color:#365b49;margin:7px 0}
+</style>
+<script>
+/* V62: bestaande invoer-elementen verplaatsen, geen duplicaten en geen automatisch herstel. */
+const FoodLayoutV62=(()=>{
+ let busy=false,source=null;
+ const E=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+ function make(){
+  const date=document.getElementById('mealDate');if(!date)return null;
+  const existing=document.getElementById('foodLayoutV62');
+  if(existing&&source===date)return existing;
+  existing?.remove();
+  const root=E('div');root.id='foodLayoutV62';
+  const drinks=E('details');drinks.id='foodDrinksV62';drinks.append(E('summary','🥤 Dranken registreren'));root.append(drinks);
+  const overview=E('section');overview.id='foodDayV62';overview.append(E('h3','📅 Mijn dagoverzicht'));root.append(overview);
+  const advanced=E('details');advanced.id='foodAdvancedV62';advanced.append(E('summary','🔐 Geavanceerd → Databasecontrole en herstel'));root.append(advanced);
+  const food=document.getElementById('foodInputV61');
+  if(food)food.insertAdjacentElement('afterend',root);else date.insertAdjacentElement('afterend',root);
+  source=date;return root;
+ }
+ function moveDrinks(root){
+  const box=root.querySelector('#foodDrinksV62');if(!box||box.dataset.ready==='yes')return;
+  const select=document.getElementById('mealBeverageType'),amount=document.getElementById('mealBeverageMl');
+  const water=document.getElementById('mealWater'),text=document.getElementById('mealBeverages');
+  if(!select||!amount||!water||!text)return;
+  const existing=text.closest('.beverage-entry');if(!existing)return;
+  const waterLabel=water.previousElementSibling?.tagName==='LABEL'?water.previousElementSibling:null;
+  const timeLabel=E('label','Tijdstip drankregistratie');timeLabel.htmlFor='foodDrinkTimeV62';
+  const time=E('input');time.type='time';time.id='foodDrinkTimeV62';time.value=new Date().toTimeString().slice(0,5);
+  const save=E('button','💾 Bewaar drankregistratie in OneDrive');save.type='button';save.dataset.drinkSave='yes';
+  const status=E('p');status.id='foodDrinkStatusV62';status.setAttribute('role','status');status.className='food-help';
+  const intro=E('p','Kies een drank en hoeveelheid. Klik op + Drank toevoegen om ze in de lijst te zetten. Bewaar daarna de drankregistratie afzonderlijk.');intro.className='food-help';
+  box.append(intro);
+  if(waterLabel)box.append(waterLabel);
+  box.append(water);
+  box.append(existing);
+  box.append(timeLabel,time,save,status);
+  save.addEventListener('click',saveDrinks);
+  box.dataset.ready='yes';
+ }
+ async function saveDrinks(){
+  if(busy)return;
+  const status=document.getElementById('foodDrinkStatusV62');
+  const water=document.getElementById('mealWater'),text=document.getElementById('mealBeverages');
+  const time=document.getElementById('foodDrinkTimeV62')?.value||'';
+  const date=document.getElementById('mealDate')?.value;
+  const lines=String(text?.value||'').split(/\n|;/).map(x=>x.trim()).filter(Boolean);
+  const liters=Number(water?.value||0);
+  if(!date||!/^\d{4}-\d{2}-\d{2}$/.test(date)){status.textContent='Kies eerst een geldige datum.';return;}
+  if(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)){status.textContent='Ongeldig tijdstip.';return;}
+  if(!Number.isFinite(liters)||liters<0||liters>4){status.textContent='Ongeldige hoeveelheid water.';return;}
+  if(!lines.length&&!liters){status.textContent='Kies eerst een drank of een hoeveelheid water.';return;}
+  if(lines.length>30){status.textContent='Te veel drankregels tegelijk (maximaal 30).';return;}
+  for(const line of lines){
+   const values=[...line.matchAll(/(\d+(?:[.,]\d+)?)\s*ml\b/gi)].map(m=>Number(m[1].replace(',','.')));
+   if(values.length!==1||!Number.isFinite(values[0])||values[0]<=0||values[0]>5000){status.textContent='Elke drankregel moet precies één geldige hoeveelheid in ml bevatten.';return;}
+  }
+  const cache=window.DatabaseService?.cache,meals=cache?.healthData?.meals;
+  if(!Array.isArray(meals)){status.textContent='Database niet geladen. Niet opgeslagen.';return;}
+  const entries=[];
+  if(liters)entries.push({label:`${Math.round(liters*1000)} ml Water`,ml:Math.round(liters*1000),water:true});
+  for(const line of lines){const m=line.match(/(\d+(?:[.,]\d+)?)\s*ml\b/i);entries.push({label:line,ml:Number(m[1].replace(',','.')),water:false});}
+  const added=entries.map((entry,i)=>({
+   id:'drink-'+Date.now()+'-'+i+'-'+Math.random().toString(36).slice(2,8),date,
+   breakfast:'',lunch:'',dinner:'',snack:'',eveningSnack:'',
+   beverages:entry.label,water:entry.water?entry.ml:0,volumeMl:entry.ml,
+   mealTimes:{beverages:time},notes:'',quickEntry:true,quickType:'drink',created:new Date().toISOString()
+  }));
+  busy=true;status.textContent='OneDrive-opslag wordt gecontroleerd...';
+  meals.unshift(...added);
+  try{
+   await DatabaseService.save();
+   text.value='';water.value='0';status.textContent=added.length+' drankregistratie(s) bevestigd opgeslagen in OneDrive.';
+   document.getElementById('mealDate')?.dispatchEvent(new Event('change',{bubbles:true}));
+   if(typeof FoodDayV56!=='undefined')FoodDayV56.draw();
+   if(typeof DrinkReportV59!=='undefined')DrinkReportV59.render(document.getElementById('foodDayV62'),'day');
+  }catch(error){
+   for(const entry of added){const idx=meals.indexOf(entry);if(idx>=0)meals.splice(idx,1);}
+   status.textContent='Opslag niet bevestigd: '+error.message+'. Invoer blijft staan; controleer ETag en back-up.';
+  }finally{busy=false;}
+ }
+ function arrange(){
+  const root=make();if(!root)return;
+  const food=document.getElementById('foodInputV61');
+  if(food&&root.previousElementSibling!==food)food.insertAdjacentElement('afterend',root);
+  moveDrinks(root);
+  const overview=root.querySelector('#foodDayV62');
+  const oldOverview=document.getElementById('foodDayOverview');
+  if(oldOverview&&oldOverview.parentElement!==overview){oldOverview.style.display='none';overview.append(oldOverview);}
+  const rows=document.getElementById('foodV56Rows');
+  if(rows&&rows.parentElement!==overview)overview.append(rows);
+  const report=document.getElementById('drinkReportV59');if(report&&report.parentElement!==overview)overview.append(report);
+  const recovery=document.getElementById('foodV56');
+  const advanced=root.querySelector('#foodAdvancedV62');
+  if(recovery&&recovery.parentElement!==advanced)advanced.append(recovery);
+  // Het oude extra-invoerveld is een tweede route. Alleen bewaren voor technische diagnose, niet als tweede dagelijks formulier.
+  const extra=document.getElementById('foodExtraV61');if(extra)extra.remove();
+  // De oorspronkelijke algemene Opslaan-knop blijft beschikbaar onder geavanceerd voor bestaande workflows.
+  const notes=document.getElementById('mealNotes');
+  if(notes&&!notes.dataset.v62Moved){
+   const label=notes.previousElementSibling?.tagName==='LABEL'?notes.previousElementSibling:null;
+   const legacy=E('details');legacy.append(E('summary','Oorspronkelijke notities en volledige maaltijdopslag'));
+   if(label)legacy.append(label);legacy.append(notes);
+   const oldSave=[...document.querySelectorAll('button')].find(b=>b.getAttribute('onclick')?.includes('saveMeal()'));
+   if(oldSave)legacy.append(oldSave);
+   advanced.append(legacy);notes.dataset.v62Moved='yes';
+  }
+ }
+ setInterval(arrange,1400);
+ return {arrange};
 })();
 </script>
 </body>

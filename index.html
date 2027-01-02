@@ -20676,6 +20676,57 @@ ${report.disclaimer}
 
 
 
+
+<style>
+#ccvContent .ibd75-group{border:1px solid #d6e2ed;border-radius:14px;padding:14px;margin:14px 0;background:#f5f8fc}
+#ccvContent .ibd75-group h3{margin:0 0 5px;color:#183b59}
+#ccvContent .ibd75-group p{margin:0 0 12px;color:#40566c}
+#ccvContent .ibd75-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+#ccvContent .ibd75-grid>.card{margin:0!important;background:white;box-shadow:0 2px 7px #193b5510}
+#ccvContent .ibd75-grid button,#ccvContent .ibd75-tools button{margin:4px;padding:7px 10px;border:1px solid #b5c8dc;border-radius:7px;background:#fff;cursor:pointer}
+#ccvContent .ibd75-tools{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+#ccvContent .ibd75-tools button{background:#eaf3fd}
+</style>
+<script>
+/* Versie 75: uitsluitend presentatiegroepering, bestaande acties blijven behouden. */
+(function(){
+ const previous=window.renderIBDConnectedHealth73;
+ if(typeof previous!=='function')return;
+ window.renderIBDConnectedHealth73=function(...args){
+   const result=previous.apply(this,args);
+   const root=document.getElementById('ccvContent');
+   if(!root||!root.querySelector('h2')?.textContent?.includes('IBD & Samenhangende Gezondheid'))return result;
+   if(root.querySelector('.ibd75-group'))return result;
+   const cards=[...root.children].filter(x=>x.classList?.contains('card')&&x.querySelector('h3'));
+   const find=(term)=>cards.find(c=>c.querySelector('h3')?.textContent?.includes(term));
+   const definitions=[
+     ['1. Registreren en opvolgen','Dagelijkse klachten, levenskwaliteit en samenhangende aandoeningen.',['Vermoeidheid','Levenskwaliteit','EIMs & IMIDs','Medicatieveiligheid']],
+     ['2. Verbanden en evolutie analyseren','Vergelijk registraties en bekijk mogelijke samenhang over de tijd.',['Darm-brein-as','IBD-vergelijkingen']],
+     ['3. Rapporteren en gegevens controleren','Artsenrapporten, controles, back-ups en veilig herstel.',['Rapporten en kwaliteitscontrole','Controle- en Herstelcentrum']]
+   ];
+   const groups=[];
+   for(const [title,description,names] of definitions){
+     const section=document.createElement('section');section.className='ibd75-group';
+     const heading=document.createElement('h3');heading.textContent=title;
+     const info=document.createElement('p');info.textContent=description;
+     const grid=document.createElement('div');grid.className='ibd75-grid';
+     for(const name of names){const card=find(name);if(card)grid.append(card)}
+     if(!grid.children.length)continue;
+     section.append(heading,info,grid);groups.push(section);
+   }
+   // De oudere versies voegen beheertools bovenaan toe: plaats die in één uitklapbaar blok.
+   const controls=[...root.children].filter(x=>x.tagName==='BUTTON'&&!x.closest('.card'));
+   const toolbar=document.createElement('details');toolbar.className='ibd75-tools';
+   const summary=document.createElement('summary');summary.textContent='⚙️ Beheer, back-up en kwaliteitscontroles';
+   const actions=document.createElement('div');
+   for(const button of controls)actions.append(button);
+   toolbar.append(summary,actions);
+   const firstGroup=groups[0];
+   if(firstGroup){root.append(...groups);root.insertBefore(toolbar,firstGroup)}
+   return result;
+ };
+})();
+</script>
 </body>
 
 </html>
@@ -20888,6 +20939,57 @@ ${report.aiSummary.join("<br><br>")}
 
 ${report.disclaimer}
 
+
+<style>
+#ccvContent .ibd75-group{border:1px solid #d6e2ed;border-radius:14px;padding:14px;margin:14px 0;background:#f5f8fc}
+#ccvContent .ibd75-group h3{margin:0 0 5px;color:#183b59}
+#ccvContent .ibd75-group p{margin:0 0 12px;color:#40566c}
+#ccvContent .ibd75-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+#ccvContent .ibd75-grid>.card{margin:0!important;background:white;box-shadow:0 2px 7px #193b5510}
+#ccvContent .ibd75-grid button,#ccvContent .ibd75-tools button{margin:4px;padding:7px 10px;border:1px solid #b5c8dc;border-radius:7px;background:#fff;cursor:pointer}
+#ccvContent .ibd75-tools{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+#ccvContent .ibd75-tools button{background:#eaf3fd}
+</style>
+<script>
+/* Versie 75: uitsluitend presentatiegroepering, bestaande acties blijven behouden. */
+(function(){
+ const previous=window.renderIBDConnectedHealth73;
+ if(typeof previous!=='function')return;
+ window.renderIBDConnectedHealth73=function(...args){
+   const result=previous.apply(this,args);
+   const root=document.getElementById('ccvContent');
+   if(!root||!root.querySelector('h2')?.textContent?.includes('IBD & Samenhangende Gezondheid'))return result;
+   if(root.querySelector('.ibd75-group'))return result;
+   const cards=[...root.children].filter(x=>x.classList?.contains('card')&&x.querySelector('h3'));
+   const find=(term)=>cards.find(c=>c.querySelector('h3')?.textContent?.includes(term));
+   const definitions=[
+     ['1. Registreren en opvolgen','Dagelijkse klachten, levenskwaliteit en samenhangende aandoeningen.',['Vermoeidheid','Levenskwaliteit','EIMs & IMIDs','Medicatieveiligheid']],
+     ['2. Verbanden en evolutie analyseren','Vergelijk registraties en bekijk mogelijke samenhang over de tijd.',['Darm-brein-as','IBD-vergelijkingen']],
+     ['3. Rapporteren en gegevens controleren','Artsenrapporten, controles, back-ups en veilig herstel.',['Rapporten en kwaliteitscontrole','Controle- en Herstelcentrum']]
+   ];
+   const groups=[];
+   for(const [title,description,names] of definitions){
+     const section=document.createElement('section');section.className='ibd75-group';
+     const heading=document.createElement('h3');heading.textContent=title;
+     const info=document.createElement('p');info.textContent=description;
+     const grid=document.createElement('div');grid.className='ibd75-grid';
+     for(const name of names){const card=find(name);if(card)grid.append(card)}
+     if(!grid.children.length)continue;
+     section.append(heading,info,grid);groups.push(section);
+   }
+   // De oudere versies voegen beheertools bovenaan toe: plaats die in één uitklapbaar blok.
+   const controls=[...root.children].filter(x=>x.tagName==='BUTTON'&&!x.closest('.card'));
+   const toolbar=document.createElement('details');toolbar.className='ibd75-tools';
+   const summary=document.createElement('summary');summary.textContent='⚙️ Beheer, back-up en kwaliteitscontroles';
+   const actions=document.createElement('div');
+   for(const button of controls)actions.append(button);
+   toolbar.append(summary,actions);
+   const firstGroup=groups[0];
+   if(firstGroup){root.append(...groups);root.insertBefore(toolbar,firstGroup)}
+   return result;
+ };
+})();
+</script>
 </body>
 </html>
 `;
@@ -29378,6 +29480,13 @@ function renderTodayMedication() {
                         onclick="markMedicationMissed('${safeId}')">
                         ❌ Gemist
                     </button>
+
+                    <button
+                        class="action-btn"
+                        style="border:1px solid #b91c1c;color:#991b1b"
+                        onclick="removePlannedMedication75('${safeId}')">
+                        🗑️ Verwijderen
+                    </button>
                 `
                 : "";
 
@@ -31097,6 +31206,37 @@ async function markMedicationTaken(id) {
         alert(
             "De registratie kon niet worden opgeslagen."
         );
+    }
+}
+
+// Verwijdert uitsluitend één nog niet uitgevoerde planning, niet het medicatieschema.
+let medicationRemovalBusy75 = false;
+async function removePlannedMedication75(id) {
+    if (medicationRemovalBusy75) return;
+    const health = window.DatabaseService?.cache?.healthData;
+    const logs = health?.medicationLogs;
+    if (!Array.isArray(logs)) return alert('Medicatiegegevens niet beschikbaar.');
+    const index = logs.findIndex(x => String(x.id) === String(id));
+    if (index < 0) return alert('Registratie niet gevonden. Herlaad het overzicht.');
+    const item = logs[index];
+    if (!['planned', 'postponed'].includes(item.status)) {
+        return alert('Alleen geplande of uitgestelde momenten kunnen hier worden verwijderd.');
+    }
+    const label = [item.medicationName || item.name || 'Medicatie', item.plannedDate || item.date || '', item.time || item.plannedTime || ''].filter(Boolean).join(' | ');
+    if (!confirm('Dit ene geplande medicatiemoment verwijderen?\n' + label + '\n\nDit verwijdert geen medicatieschema en verandert geen andere innames. Een schema kan later opnieuw momenten aanmaken.')) return;
+    medicationRemovalBusy75 = true;
+    const original = logs.slice();
+    try {
+        // Identiteit behouden, zodat andere modules die naar deze array verwijzen blijven werken.
+        logs.splice(index, 1);
+        await DatabaseService.save();
+        renderTodayMedication();
+    } catch (error) {
+        logs.splice(0, logs.length, ...original);
+        console.error('Verwijderen medicatiemoment mislukt:', error);
+        alert('Verwijderen niet bevestigd. De lokale wijziging is teruggedraaid. Controleer OneDrive vóór een nieuwe poging.');
+    } finally {
+        medicationRemovalBusy75 = false;
     }
 }
 
@@ -68789,7 +68929,58 @@ if(typeof prev==='function')window.renderQuickHealthEntry=function(...args){cons
     const stamp = '<p style="color:#566579;font-size:12px">Gegenereerd: ' + date +
       ' | Patiëntregistraties, geen gevalideerd medisch verslag. Controleer gegevens met uw arts.</p>';
     return '<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>IBD consultatieverslag</title><style>' +
-      style + '</style></head><body>' + stamp + copy.innerHTML + '</body></html>';
+      style + '</style></head><body>' + stamp + copy.innerHTML + '
+<style>
+#ccvContent .ibd75-group{border:1px solid #d6e2ed;border-radius:14px;padding:14px;margin:14px 0;background:#f5f8fc}
+#ccvContent .ibd75-group h3{margin:0 0 5px;color:#183b59}
+#ccvContent .ibd75-group p{margin:0 0 12px;color:#40566c}
+#ccvContent .ibd75-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+#ccvContent .ibd75-grid>.card{margin:0!important;background:white;box-shadow:0 2px 7px #193b5510}
+#ccvContent .ibd75-grid button,#ccvContent .ibd75-tools button{margin:4px;padding:7px 10px;border:1px solid #b5c8dc;border-radius:7px;background:#fff;cursor:pointer}
+#ccvContent .ibd75-tools{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+#ccvContent .ibd75-tools button{background:#eaf3fd}
+</style>
+<script>
+/* Versie 75: uitsluitend presentatiegroepering, bestaande acties blijven behouden. */
+(function(){
+ const previous=window.renderIBDConnectedHealth73;
+ if(typeof previous!=='function')return;
+ window.renderIBDConnectedHealth73=function(...args){
+   const result=previous.apply(this,args);
+   const root=document.getElementById('ccvContent');
+   if(!root||!root.querySelector('h2')?.textContent?.includes('IBD & Samenhangende Gezondheid'))return result;
+   if(root.querySelector('.ibd75-group'))return result;
+   const cards=[...root.children].filter(x=>x.classList?.contains('card')&&x.querySelector('h3'));
+   const find=(term)=>cards.find(c=>c.querySelector('h3')?.textContent?.includes(term));
+   const definitions=[
+     ['1. Registreren en opvolgen','Dagelijkse klachten, levenskwaliteit en samenhangende aandoeningen.',['Vermoeidheid','Levenskwaliteit','EIMs & IMIDs','Medicatieveiligheid']],
+     ['2. Verbanden en evolutie analyseren','Vergelijk registraties en bekijk mogelijke samenhang over de tijd.',['Darm-brein-as','IBD-vergelijkingen']],
+     ['3. Rapporteren en gegevens controleren','Artsenrapporten, controles, back-ups en veilig herstel.',['Rapporten en kwaliteitscontrole','Controle- en Herstelcentrum']]
+   ];
+   const groups=[];
+   for(const [title,description,names] of definitions){
+     const section=document.createElement('section');section.className='ibd75-group';
+     const heading=document.createElement('h3');heading.textContent=title;
+     const info=document.createElement('p');info.textContent=description;
+     const grid=document.createElement('div');grid.className='ibd75-grid';
+     for(const name of names){const card=find(name);if(card)grid.append(card)}
+     if(!grid.children.length)continue;
+     section.append(heading,info,grid);groups.push(section);
+   }
+   // De oudere versies voegen beheertools bovenaan toe: plaats die in één uitklapbaar blok.
+   const controls=[...root.children].filter(x=>x.tagName==='BUTTON'&&!x.closest('.card'));
+   const toolbar=document.createElement('details');toolbar.className='ibd75-tools';
+   const summary=document.createElement('summary');summary.textContent='⚙️ Beheer, back-up en kwaliteitscontroles';
+   const actions=document.createElement('div');
+   for(const button of controls)actions.append(button);
+   toolbar.append(summary,actions);
+   const firstGroup=groups[0];
+   if(firstGroup){root.append(...groups);root.insertBefore(toolbar,firstGroup)}
+   return result;
+ };
+})();
+</script>
+</body></html>';
   }
   window.printConsultationReport = function () {
     try {
@@ -68936,7 +69127,58 @@ function report(){
  }
  $('arOutput47').innerHTML=parts.join('');$('arStatus47').textContent='Rapport bijgewerkt. Gegevens uitsluitend gelezen.';return true;
  }
- function html(){if(!make())return null;const body=$('arOutput47').innerHTML;return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>IBD Artsenrapport 2.0</title><style>body{font:14px/1.55 Arial,sans-serif;max-width:850px;margin:25px auto;padding:0 18px;color:#192d40}section{border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:12px 0;break-inside:avoid}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left}thead{display:table-header-group}tr{break-inside:avoid}h2,h3{color:#164c75}@page{size:A4 landscape;margin:12mm}@media print{body{max-width:none;margin:0}table{font-size:11px}th,td{padding:5px}}</style></head><body>${body}<p>Door patiënt ingevoerde gegevens; medische interpretatie vereist.</p></body></html>`;}
+ function html(){if(!make())return null;const body=$('arOutput47').innerHTML;return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>IBD Artsenrapport 2.0</title><style>body{font:14px/1.55 Arial,sans-serif;max-width:850px;margin:25px auto;padding:0 18px;color:#192d40}section{border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin:12px 0;break-inside:avoid}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:6px;text-align:left}thead{display:table-header-group}tr{break-inside:avoid}h2,h3{color:#164c75}@page{size:A4 landscape;margin:12mm}@media print{body{max-width:none;margin:0}table{font-size:11px}th,td{padding:5px}}</style></head><body>${body}<p>Door patiënt ingevoerde gegevens; medische interpretatie vereist.</p>
+<style>
+#ccvContent .ibd75-group{border:1px solid #d6e2ed;border-radius:14px;padding:14px;margin:14px 0;background:#f5f8fc}
+#ccvContent .ibd75-group h3{margin:0 0 5px;color:#183b59}
+#ccvContent .ibd75-group p{margin:0 0 12px;color:#40566c}
+#ccvContent .ibd75-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+#ccvContent .ibd75-grid>.card{margin:0!important;background:white;box-shadow:0 2px 7px #193b5510}
+#ccvContent .ibd75-grid button,#ccvContent .ibd75-tools button{margin:4px;padding:7px 10px;border:1px solid #b5c8dc;border-radius:7px;background:#fff;cursor:pointer}
+#ccvContent .ibd75-tools{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+#ccvContent .ibd75-tools button{background:#eaf3fd}
+</style>
+<script>
+/* Versie 75: uitsluitend presentatiegroepering, bestaande acties blijven behouden. */
+(function(){
+ const previous=window.renderIBDConnectedHealth73;
+ if(typeof previous!=='function')return;
+ window.renderIBDConnectedHealth73=function(...args){
+   const result=previous.apply(this,args);
+   const root=document.getElementById('ccvContent');
+   if(!root||!root.querySelector('h2')?.textContent?.includes('IBD & Samenhangende Gezondheid'))return result;
+   if(root.querySelector('.ibd75-group'))return result;
+   const cards=[...root.children].filter(x=>x.classList?.contains('card')&&x.querySelector('h3'));
+   const find=(term)=>cards.find(c=>c.querySelector('h3')?.textContent?.includes(term));
+   const definitions=[
+     ['1. Registreren en opvolgen','Dagelijkse klachten, levenskwaliteit en samenhangende aandoeningen.',['Vermoeidheid','Levenskwaliteit','EIMs & IMIDs','Medicatieveiligheid']],
+     ['2. Verbanden en evolutie analyseren','Vergelijk registraties en bekijk mogelijke samenhang over de tijd.',['Darm-brein-as','IBD-vergelijkingen']],
+     ['3. Rapporteren en gegevens controleren','Artsenrapporten, controles, back-ups en veilig herstel.',['Rapporten en kwaliteitscontrole','Controle- en Herstelcentrum']]
+   ];
+   const groups=[];
+   for(const [title,description,names] of definitions){
+     const section=document.createElement('section');section.className='ibd75-group';
+     const heading=document.createElement('h3');heading.textContent=title;
+     const info=document.createElement('p');info.textContent=description;
+     const grid=document.createElement('div');grid.className='ibd75-grid';
+     for(const name of names){const card=find(name);if(card)grid.append(card)}
+     if(!grid.children.length)continue;
+     section.append(heading,info,grid);groups.push(section);
+   }
+   // De oudere versies voegen beheertools bovenaan toe: plaats die in één uitklapbaar blok.
+   const controls=[...root.children].filter(x=>x.tagName==='BUTTON'&&!x.closest('.card'));
+   const toolbar=document.createElement('details');toolbar.className='ibd75-tools';
+   const summary=document.createElement('summary');summary.textContent='⚙️ Beheer, back-up en kwaliteitscontroles';
+   const actions=document.createElement('div');
+   for(const button of controls)actions.append(button);
+   toolbar.append(summary,actions);
+   const firstGroup=groups[0];
+   if(firstGroup){root.append(...groups);root.insertBefore(toolbar,firstGroup)}
+   return result;
+ };
+})();
+</script>
+</body></html>`;}
  function print(){const text=html();if(!text)return;const w=window.open('','_blank');if(!w){$('arStatus47').textContent='Sta pop-ups toe om af te drukken.';return;}w.document.open();w.document.write(text);w.document.close();setTimeout(()=>{if(!w.closed)w.print();},500);}
  $('arImpactMed60').addEventListener('change',make);
  $('arActivity56').addEventListener('change',make);$('arFrom47').addEventListener('change',make);$('arTo47').addEventListener('change',make);
@@ -68979,7 +69221,58 @@ function render(){
  const printHelp=E('button','🖨 Handleiding afdrukken / opslaan als PDF');printHelp.type='button';printHelp.className='action-btn';
  printHelp.addEventListener('click',()=>{
   const win=window.open('','_blank');if(!win){alert('Sta pop-ups toe om de handleiding af te drukken.');return;}
-  const html='<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Handleiding Dagelijks functioneren</title><style>@page{size:A4 portrait;margin:17mm}body{font:15px/1.6 Arial,sans-serif;color:#172334;max-width:760px;margin:25px auto}h1{color:#176a43}li{margin-bottom:11px}footer{margin-top:24px;border-top:1px solid #ddd;padding-top:12px;color:#566579;font-size:12px}@media print{body{margin:0;max-width:none}}</style></head><body><h1>🌍 Dagelijks functioneren</h1><p><strong>Korte gebruikershandleiding</strong></p><ol>'+[...steps.querySelectorAll('li')].map(li=>'<li>'+li.textContent.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</li>').join('')+'</ol><h2>Betekenis van de dagscore</h2><ul><li>1: Goed, geen beperkingen</li><li>2: Redelijk, enkele beperkingen</li><li>3: Moeilijk, meerdere beperkingen</li><li>4: Zeer moeilijk, activiteiten niet mogelijk</li></ul><footer>Niet-ingevulde dagen zijn onbekend. De scores zijn persoonlijke registraties en geen gevalideerde medische diagnose.</footer></body></html>';
+  const html='<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Handleiding Dagelijks functioneren</title><style>@page{size:A4 portrait;margin:17mm}body{font:15px/1.6 Arial,sans-serif;color:#172334;max-width:760px;margin:25px auto}h1{color:#176a43}li{margin-bottom:11px}footer{margin-top:24px;border-top:1px solid #ddd;padding-top:12px;color:#566579;font-size:12px}@media print{body{margin:0;max-width:none}}</style></head><body><h1>🌍 Dagelijks functioneren</h1><p><strong>Korte gebruikershandleiding</strong></p><ol>'+[...steps.querySelectorAll('li')].map(li=>'<li>'+li.textContent.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</li>').join('')+'</ol><h2>Betekenis van de dagscore</h2><ul><li>1: Goed, geen beperkingen</li><li>2: Redelijk, enkele beperkingen</li><li>3: Moeilijk, meerdere beperkingen</li><li>4: Zeer moeilijk, activiteiten niet mogelijk</li></ul><footer>Niet-ingevulde dagen zijn onbekend. De scores zijn persoonlijke registraties en geen gevalideerde medische diagnose.</footer>
+<style>
+#ccvContent .ibd75-group{border:1px solid #d6e2ed;border-radius:14px;padding:14px;margin:14px 0;background:#f5f8fc}
+#ccvContent .ibd75-group h3{margin:0 0 5px;color:#183b59}
+#ccvContent .ibd75-group p{margin:0 0 12px;color:#40566c}
+#ccvContent .ibd75-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+#ccvContent .ibd75-grid>.card{margin:0!important;background:white;box-shadow:0 2px 7px #193b5510}
+#ccvContent .ibd75-grid button,#ccvContent .ibd75-tools button{margin:4px;padding:7px 10px;border:1px solid #b5c8dc;border-radius:7px;background:#fff;cursor:pointer}
+#ccvContent .ibd75-tools{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+#ccvContent .ibd75-tools button{background:#eaf3fd}
+</style>
+<script>
+/* Versie 75: uitsluitend presentatiegroepering, bestaande acties blijven behouden. */
+(function(){
+ const previous=window.renderIBDConnectedHealth73;
+ if(typeof previous!=='function')return;
+ window.renderIBDConnectedHealth73=function(...args){
+   const result=previous.apply(this,args);
+   const root=document.getElementById('ccvContent');
+   if(!root||!root.querySelector('h2')?.textContent?.includes('IBD & Samenhangende Gezondheid'))return result;
+   if(root.querySelector('.ibd75-group'))return result;
+   const cards=[...root.children].filter(x=>x.classList?.contains('card')&&x.querySelector('h3'));
+   const find=(term)=>cards.find(c=>c.querySelector('h3')?.textContent?.includes(term));
+   const definitions=[
+     ['1. Registreren en opvolgen','Dagelijkse klachten, levenskwaliteit en samenhangende aandoeningen.',['Vermoeidheid','Levenskwaliteit','EIMs & IMIDs','Medicatieveiligheid']],
+     ['2. Verbanden en evolutie analyseren','Vergelijk registraties en bekijk mogelijke samenhang over de tijd.',['Darm-brein-as','IBD-vergelijkingen']],
+     ['3. Rapporteren en gegevens controleren','Artsenrapporten, controles, back-ups en veilig herstel.',['Rapporten en kwaliteitscontrole','Controle- en Herstelcentrum']]
+   ];
+   const groups=[];
+   for(const [title,description,names] of definitions){
+     const section=document.createElement('section');section.className='ibd75-group';
+     const heading=document.createElement('h3');heading.textContent=title;
+     const info=document.createElement('p');info.textContent=description;
+     const grid=document.createElement('div');grid.className='ibd75-grid';
+     for(const name of names){const card=find(name);if(card)grid.append(card)}
+     if(!grid.children.length)continue;
+     section.append(heading,info,grid);groups.push(section);
+   }
+   // De oudere versies voegen beheertools bovenaan toe: plaats die in één uitklapbaar blok.
+   const controls=[...root.children].filter(x=>x.tagName==='BUTTON'&&!x.closest('.card'));
+   const toolbar=document.createElement('details');toolbar.className='ibd75-tools';
+   const summary=document.createElement('summary');summary.textContent='⚙️ Beheer, back-up en kwaliteitscontroles';
+   const actions=document.createElement('div');
+   for(const button of controls)actions.append(button);
+   toolbar.append(summary,actions);
+   const firstGroup=groups[0];
+   if(firstGroup){root.append(...groups);root.insertBefore(toolbar,firstGroup)}
+   return result;
+ };
+})();
+</script>
+</body></html>';
   win.document.open();win.document.write(html);win.document.close();setTimeout(()=>{if(!win.closed)win.print();},500);
  });
  help.append(printHelp);host.append(help);
@@ -70290,7 +70583,58 @@ window.renderEIMIntegrated64=function(){const host=document.getElementById('ccvC
   w.append(E('p','Periode: '+(from.value||'alle datums')+' tot '+(to.value||'alle datums')+'. Categorie: '+sel.options[sel.selectedIndex].text+'. '+rows.length+' registraties. Dit is een beschrijvend overzicht, geen diagnose of bewezen interactie.'));
   const list=E('ol');rows.slice(0,300).forEach(x=>list.append(E('li',x.date+' · '+x.kind+' · '+x.label+' · '+(x.value===''?'-':x.value)+' · '+x.status)));w.append(list);
   const prior=host.querySelector('#eimReport64');if(prior)prior.remove();w.id='eimReport64';host.append(w);
-  w.append(B('⬇ Rapport als HTML',()=>{const html='<!doctype html><html lang="nl"><meta charset="utf-8"><title>EIM artsenoverzicht</title><body>'+w.outerHTML.replace(/<button[^>]*>[\s\S]*?<\/button>/g,'')+'</body></html>';download('EIM-artsenoverzicht.html',html,'text/html;charset=utf-8')}));
+  w.append(B('⬇ Rapport als HTML',()=>{const html='<!doctype html><html lang="nl"><meta charset="utf-8"><title>EIM artsenoverzicht</title><body>'+w.outerHTML.replace(/<button[^>]*>[\s\S]*?<\/button>/g,'')+'
+<style>
+#ccvContent .ibd75-group{border:1px solid #d6e2ed;border-radius:14px;padding:14px;margin:14px 0;background:#f5f8fc}
+#ccvContent .ibd75-group h3{margin:0 0 5px;color:#183b59}
+#ccvContent .ibd75-group p{margin:0 0 12px;color:#40566c}
+#ccvContent .ibd75-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+#ccvContent .ibd75-grid>.card{margin:0!important;background:white;box-shadow:0 2px 7px #193b5510}
+#ccvContent .ibd75-grid button,#ccvContent .ibd75-tools button{margin:4px;padding:7px 10px;border:1px solid #b5c8dc;border-radius:7px;background:#fff;cursor:pointer}
+#ccvContent .ibd75-tools{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+#ccvContent .ibd75-tools button{background:#eaf3fd}
+</style>
+<script>
+/* Versie 75: uitsluitend presentatiegroepering, bestaande acties blijven behouden. */
+(function(){
+ const previous=window.renderIBDConnectedHealth73;
+ if(typeof previous!=='function')return;
+ window.renderIBDConnectedHealth73=function(...args){
+   const result=previous.apply(this,args);
+   const root=document.getElementById('ccvContent');
+   if(!root||!root.querySelector('h2')?.textContent?.includes('IBD & Samenhangende Gezondheid'))return result;
+   if(root.querySelector('.ibd75-group'))return result;
+   const cards=[...root.children].filter(x=>x.classList?.contains('card')&&x.querySelector('h3'));
+   const find=(term)=>cards.find(c=>c.querySelector('h3')?.textContent?.includes(term));
+   const definitions=[
+     ['1. Registreren en opvolgen','Dagelijkse klachten, levenskwaliteit en samenhangende aandoeningen.',['Vermoeidheid','Levenskwaliteit','EIMs & IMIDs','Medicatieveiligheid']],
+     ['2. Verbanden en evolutie analyseren','Vergelijk registraties en bekijk mogelijke samenhang over de tijd.',['Darm-brein-as','IBD-vergelijkingen']],
+     ['3. Rapporteren en gegevens controleren','Artsenrapporten, controles, back-ups en veilig herstel.',['Rapporten en kwaliteitscontrole','Controle- en Herstelcentrum']]
+   ];
+   const groups=[];
+   for(const [title,description,names] of definitions){
+     const section=document.createElement('section');section.className='ibd75-group';
+     const heading=document.createElement('h3');heading.textContent=title;
+     const info=document.createElement('p');info.textContent=description;
+     const grid=document.createElement('div');grid.className='ibd75-grid';
+     for(const name of names){const card=find(name);if(card)grid.append(card)}
+     if(!grid.children.length)continue;
+     section.append(heading,info,grid);groups.push(section);
+   }
+   // De oudere versies voegen beheertools bovenaan toe: plaats die in één uitklapbaar blok.
+   const controls=[...root.children].filter(x=>x.tagName==='BUTTON'&&!x.closest('.card'));
+   const toolbar=document.createElement('details');toolbar.className='ibd75-tools';
+   const summary=document.createElement('summary');summary.textContent='⚙️ Beheer, back-up en kwaliteitscontroles';
+   const actions=document.createElement('div');
+   for(const button of controls)actions.append(button);
+   toolbar.append(summary,actions);
+   const firstGroup=groups[0];
+   if(firstGroup){root.append(...groups);root.insertBefore(toolbar,firstGroup)}
+   return result;
+ };
+})();
+</script>
+</body></html>';download('EIM-artsenoverzicht.html',html,'text/html;charset=utf-8')}));
  }));
  const info=E('details');info.append(E('summary','Vergelijking met buikpijn, medicatie, voeding en activiteit'));info.append(E('p','Gebruik de categorieën om registraties op dezelfde datum te bekijken. Medicatielogs zijn geen bewijs van inname en een klacht na een medicatielog bewijst geen bijwerking. Voor voeding en mentale gezondheid zijn gelijktijdige registraties evenmin een bewezen oorzaak-gevolgrelatie.'));host.append(info);
  const links=E('details');links.append(E('summary','Onderzochte bronnen en richtlijnen'));for(const [title,url] of [['ECCO voedingsconsensus','https://www.ecco-ibd.eu/publications/news/issues/2025/volume-20-issue-4/dietary-management-of-inflammatory-bowel-disease-an-ecco-consensus'],['Crohn’s & Colitis Foundation: voeding','https://www.crohnscolitisfoundation.org/patientsandcaregivers/diet-and-nutrition'],['Crohn’s & Colitis Foundation: leven met IBD','https://www.crohnscolitisfoundation.org/'],['EMA medicatie','https://www.ema.europa.eu/en/medicines']]){const p=E('p'),a=E('a',title);a.href=url;a.target='_blank';a.rel='noopener noreferrer';p.append(a);links.append(p)}host.append(links);
@@ -70557,6 +70901,57 @@ for(let i=0;i<mappings.length;i++){const m=mappings[i],def=defaults[i],tr=E('tr'
 const simulate=E('button','🔍 Simuleer opnieuw');simulate.type='button';simulate.onclick=render;const approve=E('button','✅ Configuratie goedkeuren en toepassen');approve.type='button';approve.disabled=true;approve.title='Fase 1: alleen simuleren, toepassen nog uitgeschakeld';approve.onclick=()=>{if(!confirm('Alleen de berekeningsconfiguratie van deze sessie toepassen? Er worden geen medische gegevens gewijzigd.'))return;history.push({time:new Date().toISOString(),mappings:structuredClone(mappings)});apply();status.textContent='Goedgekeurde configuratie actief voor deze sessie. Open de rapporten opnieuw en voer de rapportvergelijking uit.'};const revert=E('button','↩ Configuratie terugdraaien');revert.type='button';revert.disabled=true;revert.title='Nog geen blijvende configuratiewijzigingen';revert.onclick=()=>{undo();mappings=defaults.map(([label,collection,date,score])=>({label,collection,date,score}));render()};const audit=E('button','📊 Rapporten opnieuw vergelijken');audit.type='button';audit.onclick=()=>window.renderFullReportAudit84?.();output.append(E('p'),simulate,approve,revert,audit);const log=E('details');log.append(E('summary','Wijzigingshistoriek ('+history.length+')'));history.forEach(h=>log.append(E('p',h.time+' · '+h.mappings.map(m=>m.label+': '+m.collection+'/'+m.date).join('; '))));output.append(log)}from.addEventListener('change',render);to.addEventListener('change',render);render()}
 window.renderIBDRepairCenter85=view;
 const old=window.renderIBDConnectedHealth73;if(typeof old==='function')window.renderIBDConnectedHealth73=function(...args){const result=old.apply(this,args);const host=root();if(host&&!host.querySelector('#repair85')){const card=E('section');card.className='card';card.style.cssText='padding:14px;margin:10px 0';card.id='repair85';card.append(E('h3','🛠️ Controle- en Herstelcentrum'));const b=E('button','Bewerkbare vergelijking en gecontroleerde correcties');b.type='button';b.onclick=view;card.append(b);host.append(card)}return result};
+})();
+</script>
+
+<style>
+#ccvContent .ibd75-group{border:1px solid #d6e2ed;border-radius:14px;padding:14px;margin:14px 0;background:#f5f8fc}
+#ccvContent .ibd75-group h3{margin:0 0 5px;color:#183b59}
+#ccvContent .ibd75-group p{margin:0 0 12px;color:#40566c}
+#ccvContent .ibd75-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+#ccvContent .ibd75-grid>.card{margin:0!important;background:white;box-shadow:0 2px 7px #193b5510}
+#ccvContent .ibd75-grid button,#ccvContent .ibd75-tools button{margin:4px;padding:7px 10px;border:1px solid #b5c8dc;border-radius:7px;background:#fff;cursor:pointer}
+#ccvContent .ibd75-tools{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}
+#ccvContent .ibd75-tools button{background:#eaf3fd}
+</style>
+<script>
+/* Versie 75: uitsluitend presentatiegroepering, bestaande acties blijven behouden. */
+(function(){
+ const previous=window.renderIBDConnectedHealth73;
+ if(typeof previous!=='function')return;
+ window.renderIBDConnectedHealth73=function(...args){
+   const result=previous.apply(this,args);
+   const root=document.getElementById('ccvContent');
+   if(!root||!root.querySelector('h2')?.textContent?.includes('IBD & Samenhangende Gezondheid'))return result;
+   if(root.querySelector('.ibd75-group'))return result;
+   const cards=[...root.children].filter(x=>x.classList?.contains('card')&&x.querySelector('h3'));
+   const find=(term)=>cards.find(c=>c.querySelector('h3')?.textContent?.includes(term));
+   const definitions=[
+     ['1. Registreren en opvolgen','Dagelijkse klachten, levenskwaliteit en samenhangende aandoeningen.',['Vermoeidheid','Levenskwaliteit','EIMs & IMIDs','Medicatieveiligheid']],
+     ['2. Verbanden en evolutie analyseren','Vergelijk registraties en bekijk mogelijke samenhang over de tijd.',['Darm-brein-as','IBD-vergelijkingen']],
+     ['3. Rapporteren en gegevens controleren','Artsenrapporten, controles, back-ups en veilig herstel.',['Rapporten en kwaliteitscontrole','Controle- en Herstelcentrum']]
+   ];
+   const groups=[];
+   for(const [title,description,names] of definitions){
+     const section=document.createElement('section');section.className='ibd75-group';
+     const heading=document.createElement('h3');heading.textContent=title;
+     const info=document.createElement('p');info.textContent=description;
+     const grid=document.createElement('div');grid.className='ibd75-grid';
+     for(const name of names){const card=find(name);if(card)grid.append(card)}
+     if(!grid.children.length)continue;
+     section.append(heading,info,grid);groups.push(section);
+   }
+   // De oudere versies voegen beheertools bovenaan toe: plaats die in één uitklapbaar blok.
+   const controls=[...root.children].filter(x=>x.tagName==='BUTTON'&&!x.closest('.card'));
+   const toolbar=document.createElement('details');toolbar.className='ibd75-tools';
+   const summary=document.createElement('summary');summary.textContent='⚙️ Beheer, back-up en kwaliteitscontroles';
+   const actions=document.createElement('div');
+   for(const button of controls)actions.append(button);
+   toolbar.append(summary,actions);
+   const firstGroup=groups[0];
+   if(firstGroup){root.append(...groups);root.insertBefore(toolbar,firstGroup)}
+   return result;
+ };
 })();
 </script>
 </body>

@@ -70648,6 +70648,90 @@ const old=window.renderIBDConnectedHealth73;if(typeof old==='function')window.re
  };
 })();
 </script>
+
+<script>
+/* v85.1-85.4: configuration-only repair center */
+(function(){
+'use strict';
+const D=[['Voeding','meals','date',''],['Medicatie','medicationLogs','date',''],['Slaapkwaliteit','sleepEntries','date','quality'],['Calprotectine','calprotectineResults','date',''],['Bloedonderzoek','bloodResults','testDate',''],['Mentale beoordelingen','mentalHealthAssessments','date',''],['Activiteiten','exerciseEntries','date',''],['EIM/IMID','eimImidEntries','date','severity']];
+const key='ibdReportMappingConfig85', historyKey='ibdReportMappingHistory85';
+const E=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
+const copy=x=>JSON.parse(JSON.stringify(x));
+const defaults=()=>D.map(([label,collection,date,score])=>({label,collection,date,score}));
+const valid=s=>typeof s==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(s);
+const db=()=>window.DatabaseService?.cache;
+const health=()=>db()?.healthData||{};
+const sample=(rows)=>rows.filter(x=>x&&typeof x==='object').slice(0,1000);
+const fields=(rows)=>[...new Set(sample(rows).flatMap(x=>Object.keys(x)))];
+const dateVal=v=>{if(typeof v!=='string')return '';const s=v.slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s+'T12:00:00Z'))?s:''};
+function stats(m,from,to){const rows=health()[m.collection];if(!Array.isArray(rows))return {missing:true,count:0,days:0,valid:0,average:null,invalidDate:0};let count=0,invalidDate=0;const days=new Set(),scores=[];for(const r of rows){if(!r||typeof r!=='object')continue;const day=dateVal(r[m.date]);if(!day){invalidDate++;continue}if(from&&day<from||to&&day>to)continue;count++;days.add(day);const v=r[m.score];if(m.score&&v!==''&&v!==null&&v!==undefined&&Number.isFinite(Number(v)))scores.push(Number(v))}return {missing:false,count,days:days.size,valid:scores.length,average:scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:null,invalidDate}}
+function diagnose(m){const h=health(),rows=h[m.collection];const findings=[];const suggestions=[];if(!Array.isArray(rows)){findings.push('Gegevensbron ontbreekt');const candidate=Object.keys(h).filter(k=>Array.isArray(h[k])&&k.toLowerCase().includes(m.collection.toLowerCase().slice(0,5)));if(candidate.length===1)suggestions.push({...m,collection:candidate[0]});return {findings,suggestions}}
+const keys=fields(rows);if(!keys.includes(m.date)){findings.push('Datumveld ontbreekt');for(const f of keys.filter(k=>/date|datum|time/i.test(k))){if(sample(rows).some(r=>dateVal(r[f])))suggestions.push({...m,date:f})}}
+else if(rows.length&&!sample(rows).some(r=>dateVal(r[m.date]))){findings.push('Datumveld bevat geen herkenbare datums');for(const f of keys.filter(k=>k!==m.date&&/date|datum/i.test(k)))if(sample(rows).some(r=>dateVal(r[f])))suggestions.push({...m,date:f})}
+if(m.score&&!keys.includes(m.score)){findings.push('Scoreveld ontbreekt');for(const f of keys.filter(k=>/score|quality|severity|level|value/i.test(k))){if(sample(rows).some(r=>Number.isFinite(Number(r[f]))&&r[f]!==''&&r[f]!=null))suggestions.push({...m,score:f})}}
+return {findings,suggestions:suggestions.slice(0,6)}}
+function validMappings(ms){return ms.length===D.length&&ms.every((m,i)=>m.label===D[i][0]&&valid(m.collection)&&valid(m.date)&&(!m.score||valid(m.score))&&Array.isArray(health()[m.collection])&&(!health()[m.collection].length||fields(health()[m.collection]).includes(m.date)))}
+function render(){const root=document.getElementById('ccvContent');if(!root)return;root.replaceChildren();root.append(E('h2','🛠️ Controle- en Herstelcentrum v85.1–85.4'),E('p','Alleen rapportconfiguratie wordt gewijzigd. Medische registraties blijven ongewijzigd. Correcties worden pas opgeslagen na jouw bevestiging.'));
+const database=db();if(!database){root.append(E('p','Database niet geladen. Open dit scherm opnieuw nadat OneDrive is geladen.'));return}
+const saved=database[key];let mappings=Array.isArray(saved?.mappings)&&saved.mappings.length===D.length?copy(saved.mappings):defaults();let preview=null;let busy=false;
+const filters=E('div');const from=E('input'),to=E('input');from.type=to.type='date';filters.append(E('label','Vanaf '),from,E('label',' Tot '),to);root.append(filters);
+const panel=E('div');root.append(panel);const notice=E('p');notice.setAttribute('aria-live','polite');root.append(notice);
+const button=(text,fn)=>{const b=E('button',text);b.type='button';b.style.cssText='margin:5px;padding:8px;border:1px solid #aabdd2;border-radius:6px;background:#eef6ff;cursor:pointer';b.onclick=fn;return b};
+function draw(){panel.replaceChildren();const table=E('table');table.style.cssText='width:100%;border-collapse:collapse;display:block;overflow-x:auto';const head=E('tr');for(const t of ['Categorie','Bron','Datumveld','Scoreveld','Veldcontrole','Voorgestelde koppeling','Oud → nieuw (bronberekening)'])head.append(E('th',t));table.append(head);
+for(let i=0;i<mappings.length;i++){const m=mappings[i],base={label:D[i][0],collection:D[i][1],date:D[i][2],score:D[i][3]},tr=E('tr');tr.append(E('td',m.label));for(const field of ['collection','date','score']){const td=E('td'),input=E('input');input.value=m[field];input.size=field==='collection'?18:12;input.setAttribute('aria-label',m.label+' '+field);input.onchange=()=>{m[field]=input.value.trim();preview=null;draw()};td.append(input);tr.append(td)}const diag=diagnose(m);tr.append(E('td',diag.findings.join('; ')||'Geen ontbrekend veld gevonden'));const proposal=E('td');for(const s of diag.suggestions){proposal.append(button('Voorstel: '+s.collection+'/'+s.date+(s.score?'/'+s.score:''),()=>{mappings[i]=s;preview=null;draw()}))}if(!diag.suggestions.length)proposal.textContent='Geen automatisch voorstel; handmatig onderzoeken';tr.append(proposal);const a=stats(base,from.value,to.value),b=stats(m,from.value,to.value);tr.append(E('td',`${a.count} → ${b.count} registraties; ${a.days} → ${b.days} dagen; score ${a.average?.toFixed(2)??'-'} → ${b.average?.toFixed(2)??'-'}`));table.append(tr)}panel.append(table);
+const report=E('div');report.style.cssText='padding:10px;background:#f1f5f9;margin:12px 0';const issues=mappings.flatMap(m=>diagnose(m).findings.map(x=>m.label+': '+x));report.textContent=issues.length?'Detectie: '+issues.join(' | '):'Geen ontbrekende velden gevonden. Rapportnaam en formule zijn nog niet aan deze broncontrole gekoppeld; inhoudelijke rapportafwijkingen blijven afzonderlijk te onderzoeken.';panel.append(report);const explanation=E('details');explanation.append(E('summary','Wat onderzoekt deze foutdetectie precies?'),E('p','Betrokken rapport: nog niet automatisch identificeerbaar. Gegevensbron en verdachte datum- of scorevelden worden gecontroleerd op aanwezigheid en bruikbare waarden. Voorstellen zijn kandidaatvelden, geen bewezen juiste koppelingen. Oud en nieuw tonen aantallen, dagen en gemiddelden uit de bron, niet alle rapportformules.'));panel.append(explanation);
+const controls=E('div');controls.append(button('🔎 Volledige configuratiesimulatie',()=>{preview={mappings:copy(mappings),from:from.value,to:to.value,at:new Date().toISOString()};notice.textContent='Simulatie vastgelegd voor alle '+mappings.length+' bronkoppelingen. Dit is geen volledige inhoudelijke vergelijking van alle rapportformules.';draw()}));
+controls.append(button('✅ Goedkeuren en opslaan in OneDrive',async()=>{if(busy)return;if(!preview||JSON.stringify(preview.mappings)!==JSON.stringify(mappings)||preview.from!==from.value||preview.to!==to.value)return alert('Voer eerst de simulatie uit voor deze exacte instellingen.');if(!validMappings(mappings))return alert('Er zijn ontbrekende of ongeldige bron- of datumvelden. Opslaan geblokkeerd.');if(!confirm('Alleen de rapportconfiguratie opslaan in OneDrive? Medische registraties worden niet gewijzigd.'))return;busy=true;const priorConfig=database[key],priorHistory=database[historyKey];try{const entry={id:Date.now(),time:new Date().toISOString(),before:copy(priorConfig?.mappings||defaults()),after:copy(mappings),action:'approved'};database[key]={version:85,mappings:copy(mappings),updated:entry.time};database[historyKey]=[...(Array.isArray(priorHistory)?priorHistory:[]),entry].slice(-50);await DatabaseService.save();notice.textContent='Configuratie opgeslagen. Opmerking: bestaande rapportfuncties gebruiken deze koppelingen pas wanneer ze expliciet aan deze configuratie worden gekoppeld.';preview=null;draw()}catch(e){if(priorConfig===undefined)delete database[key];else database[key]=priorConfig;if(priorHistory===undefined)delete database[historyKey];else database[historyKey]=priorHistory;notice.textContent='Opslag mislukt, lokale configuratie teruggedraaid: '+e.message}finally{busy=false}}));
+controls.append(button('↩ Vorige configuratie herstellen',async()=>{if(busy)return;const hist=database[historyKey];if(!Array.isArray(hist)||!hist.length)return alert('Geen opgeslagen configuratiehistoriek.');const last=hist[hist.length-1];if(!confirm('Vorige rapportconfiguratie terugzetten en opslaan?'))return;busy=true;const before=database[key],oldHist=database[historyKey];try{database[key]={version:85,mappings:copy(last.before),updated:new Date().toISOString()};database[historyKey]=[...hist,{id:Date.now(),time:new Date().toISOString(),before:copy(before.mappings),after:copy(last.before),action:'rollback'}].slice(-50);await DatabaseService.save();mappings=copy(last.before);preview=null;notice.textContent='Vorige configuratie opgeslagen als nieuwe versie.';draw()}catch(e){database[key]=before;database[historyKey]=oldHist;notice.textContent='Rollback niet opgeslagen: '+e.message}finally{busy=false}}));
+controls.append(button('📊 Rapporten opnieuw vergelijken',()=>window.renderFullReportAudit84?.()));panel.append(controls);
+const details=E('details'),summary=E('summary','Wijzigingshistoriek (opgeslagen configuratie)');details.append(summary);for(const item of (database[historyKey]||[]).slice(-20).reverse())details.append(E('p',item.time+' | '+item.action+' | '+item.after.map(x=>x.label+': '+x.collection+'/'+x.date).join('; ')));panel.append(details);
+}from.onchange=()=>{preview=null;draw()};to.onchange=()=>{preview=null;draw()};draw()}
+window.renderIBDRepairCenter85=render;
+const previousCenter=window.renderIBDConnectedHealth73;
+if(typeof previousCenter==='function')window.renderIBDConnectedHealth73=function(...args){
+ const result=previousCenter.apply(this,args);
+ const card=document.getElementById('repair85');
+ const btn=card?.querySelector('button');
+ if(btn){btn.onclick=render;btn.textContent='Detectie, simulatie, goedkeuring en historiek v85';}
+ return result;
+};
+})();
+</script>
+<style>
+#ccvContent .ibd86-management{border-color:#b9d1e7;background:#edf5ff}
+#ccvContent .ibd86-toolcard{padding:16px!important;border:1px solid #d2e2ef;border-radius:12px}
+#ccvContent .ibd86-toolcard h4{font-size:15px;color:#183e66;margin:0 0 6px}
+#ccvContent .ibd86-toolcard p{font-size:13px;margin:0 0 10px;color:#52677d}
+#ccvContent .ibd86-toolcard button{white-space:normal;text-align:left;max-width:100%}
+</style>
+<script>
+/* v86: uitsluitend overzichtspresentatie; bestaande acties en gegevens blijven behouden. */
+(function(){
+const old=window.renderIBDConnectedHealth73;
+if(typeof old!=='function')return;
+window.renderIBDConnectedHealth73=function(...args){
+ const result=old.apply(this,args),root=document.getElementById('ccvContent');
+ if(!root||!root.querySelector('h2')?.textContent?.includes('IBD & Samenhangende Gezondheid'))return result;
+ const groups=[...root.querySelectorAll(':scope > .ibd75-group')];
+ if(!groups.length)return result;
+ const first=groups[0],third=groups[2];
+ const qol=[...root.children].find(el=>el.classList?.contains('card')&&el.querySelector('h3')?.textContent?.includes('Levenskwaliteit'));
+ if(qol)first.querySelector('.ibd75-grid')?.append(qol);
+ const tools=document.createElement('section');tools.className='ibd75-group ibd86-management';
+ const title=document.createElement('h3');title.textContent='4. Beheer, back-up en kwaliteitsbewaking';
+ const desc=document.createElement('p');desc.textContent='Rapportcontrole, bronvergelijking, automatische back-up en herstel op één plaats.';
+ const grid=document.createElement('div');grid.className='ibd75-grid';
+ const names=[['Volledige rapportvergelijking','Controleer afwijkende cijfers tussen rapporten'],['Automatische back-up en herstel','Back-ups en herstelcontroles'],['Reservekopie en rollbackcontrole','Controleer eerdere versies'],['Gegevensbroncontrole en historische vergelijking','Controleer bron en periode']];
+ const candidates=[...root.querySelectorAll(':scope > button, :scope > details.ibd75-tools button')];
+ const used=new Set();
+ for(const [name,description] of names){const btn=candidates.find(b=>!used.has(b)&&b.textContent.trim().includes(name));if(!btn)continue;used.add(btn);const card=document.createElement('article');card.className='card ibd86-toolcard';const h=document.createElement('h4');h.textContent=name;const p=document.createElement('p');p.textContent=description;card.append(h,p,btn);grid.append(card)}
+ const extra=candidates.filter(b=>!used.has(b));if(extra.length){const card=document.createElement('article');card.className='card ibd86-toolcard';const h=document.createElement('h4');h.textContent='Aanvullende controles';card.append(h,...extra);grid.append(card)}
+ if(grid.children.length){tools.append(title,desc,grid);third?.after(tools)}
+ const oldTools=root.querySelector(':scope > details.ibd75-tools');if(oldTools&&!oldTools.querySelector('button'))oldTools.remove();
+ return result;
+};
+})();
+</script>
 </body>
 </html>
 <script>

@@ -21722,6 +21722,8 @@ ${item.level}/10
 
 <br>
 
+📍 ${(Array.isArray(item.painLocations) ? item.painLocations : []).map(x => `${x.location} (${x.side})`).join(', ') || 'Geen gestructureerde locatie'}
+<br>
 📝 ${item.notes || "-"}
 
 </div>
@@ -21730,6 +21732,43 @@ ${item.level}/10
 </div>
 
 `;
+}
+
+const JOINT_PAIN_AREAS = ['Vingers','Handen','Polsen','Armen','Ellebogen','Schouders','Nek','Rug','Heupen','Benen','Knieën','Enkels','Voeten','Tenen'];
+function addJointPainLocationRow() {
+    const host = document.getElementById('jointPainLocationRows');
+    if (!host) return;
+    const row = document.createElement('div');
+    row.className = 'joint-location-row';
+    row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px';
+    const area = document.createElement('select');
+    area.className = 'joint-area';
+    area.setAttribute('aria-label','Pijnlocatie');
+    area.style.cssText = 'flex:2;min-width:130px;padding:9px';
+    area.add(new Option('Kies lichaamsdeel',''));
+    JOINT_PAIN_AREAS.forEach(a => area.add(new Option(a,a)));
+    const side = document.createElement('select');
+    side.className = 'joint-side';
+    side.setAttribute('aria-label','Zijde');
+    side.style.cssText = 'flex:1;min-width:110px;padding:9px';
+    [['Kies zijde',''],['Links','Links'],['Rechts','Rechts'],['Beide','Beide'],['Niet van toepassing / onbekend','Niet gespecificeerd']].forEach(([t,v])=>side.add(new Option(t,v)));
+    const remove = document.createElement('button');
+    remove.type='button';remove.textContent='Verwijder';remove.className='action-btn';
+    remove.addEventListener('click',()=>row.remove());
+    row.append(area,side,remove);host.append(row);
+}
+function getJointPainLocations() {
+    const rows = document.querySelectorAll('#jointPainLocationRows .joint-location-row');
+    const result = [], seen = new Set();
+    for (const row of rows) {
+        const location=row.querySelector('.joint-area').value;
+        const side=row.querySelector('.joint-side').value;
+        if (!location && !side) continue;
+        if (!location || !side) { alert('Vul voor elke pijnlocatie zowel lichaamsdeel als zijde in.');return null; }
+        const key=location+'|'+side;
+        if (!seen.has(key)) {seen.add(key);result.push({location,side});}
+    }
+    return result;
 }
 
 function renderJointPainTracker()
@@ -21813,6 +21852,13 @@ margin-bottom:10px;
 
 </select>
 
+<div class="joint-location-entry" style="margin:12px 0;padding:12px;border:1px solid #cbd5e1;border-radius:8px">
+<strong>📍 Pijnlocatie en zijde</strong>
+<p style="margin:5px 0 10px">Kies het lichaamsdeel en links, rechts of beide. Voeg zo nodig meerdere locaties toe.</p>
+<div id="jointPainLocationRows"></div>
+<button type="button" class="action-btn" onclick="addJointPainLocationRow()">+ Locatie toevoegen</button>
+</div>
+
 <label>
 📝 Opmerkingen
 </label>
@@ -21889,6 +21935,8 @@ ${item.level}/10
 </div>
 
 `;
+
+    addJointPainLocationRow();
 
     // =====================================
     // NIEUW: GEWRICHTSPIJN PERIODEOVERZICHT
@@ -23770,7 +23818,9 @@ async function saveJointPainEntry()
     const health =
     ensureHealthData();
 
-health.jointPainEntries.unshift({
+const locations = getJointPainLocations();
+    if (locations === null) return;
+    const entry = {
 
         id: Date.now(),
 
@@ -23787,12 +23837,20 @@ health.jointPainEntries.unshift({
         notes: document.getElementById(
             "jointPainNotes"
         ).value,
-
+        painLocations: locations,
         created: new Date().toISOString()
-    });
-
-    await DatabaseService.save();
-
+    };
+    if (!entry.date) { alert('Selecteer een datum.'); return; }
+    health.jointPainEntries.unshift(entry);
+    try {
+        await DatabaseService.save();
+    } catch (error) {
+        const index = health.jointPainEntries.indexOf(entry);
+        if (index >= 0) health.jointPainEntries.splice(index, 1);
+        console.error('Gewrichtspijn opslaan mislukt:', error);
+        alert('Opslaan mislukt. De nieuwe registratie is niet bevestigd.');
+        return;
+    }
     renderJointPainTracker();
 }
 
@@ -71011,8 +71069,8 @@ const areas=[['Vingers',/vinger(?:s|gewrichten)?/gu],['Handen',/hand(?:en)?/gu],
 const clean=s=>String(s||'').toLocaleLowerCase('nl').normalize('NFKC').replace(/[.,;:!?()]/g,' ');
 function extract(text){const s=clean(text),found=new Set();for(const [label,re] of areas){re.lastIndex=0;for(const m of s.matchAll(re)){const start=m.index,end=start+m[0].length,nearBefore=s.slice(Math.max(0,start-22),start),nearAfter=s.slice(end,end+16);const sideBefore=nearBefore.match(/(?:\b(linker|rechter|links|rechts)\b[\s-]*)$/u);const sideAfter=nearAfter.match(/^\s*(links|rechts)\b/u);const both=/\b(?:links\s+en\s+rechts|rechts\s+en\s+links|beide|bilateraal)\b/u.test(nearBefore+' '+nearAfter);if(both){found.add(label+' | Links');found.add(label+' | Rechts')}else{const side=(sideBefore?.[1]||sideAfter?.[1]||'').toLowerCase();found.add(label+' | '+(side.startsWith('link')?'Links':side.startsWith('recht')?'Rechts':'Niet gespecificeerd'))}}}return [...found]}
 function entries(){return Array.isArray(window.DatabaseService?.cache?.healthData?.jointPainEntries)?window.DatabaseService.cache.healthData.jointPainEntries:[]}
-function summarize(data,month){const map=new Map(),matched=[];for(const r of data){const date=String(r.date||'').slice(0,10);if(month&&date.slice(0,7)!==month)continue;const tags=extract(r.notes||r.note||r.description||'');for(const tag of tags){const a=map.get(tag)||{count:0,scores:[]};a.count++;const score=Number(r.level);if(r.level!==null&&r.level!==undefined&&r.level!==''&&Number.isFinite(score)&&score>=0&&score<=10)a.scores.push(score);map.set(tag,a)}if(tags.length)matched.push({date,tags,notes:String(r.notes||r.note||r.description||'')})}return {items:[...map].map(([name,v])=>({name,count:v.count,avg:v.scores.length?v.scores.reduce((a,b)=>a+b,0)/v.scores.length:null})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'nl')),matched}}
-function show(){const root=document.getElementById('ccvContent');if(!root)return;root.querySelector('#jointLocations98')?.remove();const box=E('section');box.id='jointLocations98';box.className='card';box.style.cssText='padding:16px;margin:14px 0;border:1px solid #b9cfe0;border-radius:12px';box.append(E('h3','🦴 Pijnlocaties: maandrapport links en rechts'),E('p','Lokale herkenning van lichaamsdelen uit bestaande opmerkingen. Elke locatie en zijde telt maximaal één keer per registratie. Onbekende zijde blijft apart; er wordt niets aan medische gegevens gewijzigd.'));const input=E('input');input.type='month';input.value=new Date().toLocaleDateString('sv-SE').slice(0,7);const label=E('label','Maand: ');label.append(input);box.append(label);const results=E('div');box.append(results);const sample=E('button','Bekijk voorbeeldrapport met fictieve gegevens');sample.type='button';box.append(E('p'),sample);let example=false;
+function summarize(data,month){const map=new Map(),matched=[];for(const r of data){const date=String(r.date||'').slice(0,10);if(month&&date.slice(0,7)!==month)continue;const structured=Array.isArray(r.painLocations)?r.painLocations:[];const tags=structured.length ? [...new Set(structured.flatMap(x=>{if(!areas.some(a=>a[0]===x.location))return [];if(x.side==='Beide')return [x.location+' | Links',x.location+' | Rechts'];return [x.location+' | '+(['Links','Rechts'].includes(x.side)?x.side:'Niet gespecificeerd')]}))] : extract(r.notes||r.note||r.description||'');for(const tag of tags){const a=map.get(tag)||{count:0,scores:[]};a.count++;const score=Number(r.level);if(r.level!==null&&r.level!==undefined&&r.level!==''&&Number.isFinite(score)&&score>=0&&score<=10)a.scores.push(score);map.set(tag,a)}if(tags.length)matched.push({date,tags,notes:String(r.notes||r.note||r.description||'')})}return {items:[...map].map(([name,v])=>({name,count:v.count,avg:v.scores.length?v.scores.reduce((a,b)=>a+b,0)/v.scores.length:null})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'nl')),matched}}
+function show(){const root=document.getElementById('ccvContent');if(!root)return;root.querySelector('#jointLocations98')?.remove();const box=E('section');box.id='jointLocations98';box.className='card';box.style.cssText='padding:16px;margin:14px 0;border:1px solid #b9cfe0;border-radius:12px';box.append(E('h3','🦴 Pijnlocaties: maandrapport links en rechts'),E('p','Nieuwe registraties gebruiken gekozen pijnlocaties en zijden. Oudere registraties worden nog uit opmerkingen herkend. Elke locatie en zijde telt maximaal één keer per registratie; bestaande gegevens blijven ongewijzigd.'));const input=E('input');input.type='month';input.value=new Date().toLocaleDateString('sv-SE').slice(0,7);const label=E('label','Maand: ');label.append(input);box.append(label);const results=E('div');box.append(results);const sample=E('button','Bekijk voorbeeldrapport met fictieve gegevens');sample.type='button';box.append(E('p'),sample);let example=false;
 const fake=[{date:'2026-12-03',level:5,notes:'Pijn linkerhand en rechterknie'},{date:'2026-12-08',level:7,notes:'Pijn linkerhand en vingers links'},{date:'2026-12-14',level:4,notes:'Nek en rugpijn'},{date:'2026-12-21',level:6,notes:'Rechterknie en beide handen'}];
 function draw(){const data=example?fake:entries(),month=example?'2026-12':input.value;results.replaceChildren();const report=summarize(data,month);results.append(E('p',(example?'FICTIEF VOORBEELD, geen persoonlijke data. ':'')+report.matched.length+' registraties met herkenbare pijnlocaties in '+month+'.'));const table=E('table');table.style.cssText='width:100%;border-collapse:collapse';const header=E('tr');for(const title of ['Pijnlocatie / zijde','Registraties','Gemiddelde pijnscore'])header.append(E('th',title));table.append(header);for(const item of report.items){const row=E('tr');for(const v of [item.name,String(item.count),item.avg===null?'Niet beschikbaar':item.avg.toFixed(1)+'/10']){const cell=E('td',v);cell.style.cssText='padding:7px;border:1px solid #cbd5e1';row.append(cell)}table.append(row)}results.append(table);const details=E('details');details.append(E('summary','Bekijk herkende opmerkingen'));for(const r of report.matched.slice(0,100))details.append(E('p',r.date+' | '+r.tags.join(', ')+' | '+r.notes));results.append(details)}input.onchange=()=>{example=false;draw()};sample.onclick=()=>{example=!example;sample.textContent=example?'Terug naar eigen registraties':'Bekijk voorbeeldrapport met fictieve gegevens';draw()};draw();root.append(box)}
 window.renderJointLocationReport98=show;window.JointLocationAnalysis98={extract,summarize};

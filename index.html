@@ -13606,6 +13606,15 @@ HealthHistoryEngine.registerCategory(
     },
 
     {
+        key: "fatigue",
+        label: "Vermoeidheid",
+        collection: "fatigueEntries",
+        valueField: "severity",
+        valueLabel: "Vermoeidheid",
+        unit: "/10"
+    },
+
+    {
         key: "energy",
         label: "⚡ Energie",
         collection: "energyEntries",
@@ -21486,6 +21495,8 @@ margin-bottom:10px;
 
 </select>
 
+<label>Pijntype</label><select id="painType" style="width:100%;padding:10px;margin-bottom:10px"><option value="">Niet opgegeven</option><option>Gewone pijn</option><option>Steken</option><option>Gloeiende/branderige pijn</option><option>Anders</option></select>
+<label>Locatie buikpijn</label><select id="painSide" style="width:100%;padding:10px;margin-bottom:10px"><option value="">Niet opgegeven</option><option>Links</option><option>Rechts</option><option>Beide zijden</option><option>Centraal</option></select>
 <label>
 📝 Opmerkingen
 </label>
@@ -23744,6 +23755,8 @@ async function saveAbdominalPainEntry()
                 "painNotes"
             ).value,
 
+        painType: document.getElementById("painType")?.value || "",
+        painSide: document.getElementById("painSide")?.value || "",
         created:
             new Date().toISOString()
 
@@ -71062,8 +71075,69 @@ const oldCenter=window.renderReportCenter101;if(typeof oldCenter==='function')wi
 })();
 
 </script>
-</body>
-</html>
+<script>
+(function(){
+'use strict';
+const db=()=>window.DatabaseService?.cache?.healthData||{};
+const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function drinkCheck(){
+ const root=document.getElementById('foodDayV62');if(!root)return;
+ const date=document.getElementById('mealDate')?.value;
+ const rows=(db().meals||[]).filter(m=>m.date===date&&String(m.beverages||'').trim());
+ const list=[];let ml=0,known=0;
+ for(const m of rows)for(const line of String(m.beverages).split(/[\n;]/).map(x=>x.trim()).filter(Boolean)){
+  const vals=[...line.matchAll(/(\d+(?:[.,]\d+)?)\s*ml\b/gi)].map(x=>Number(x[1].replace(',','.')));
+  const volume=vals.length&&vals.every(n=>n>0&&n<=10000)?vals.reduce((a,b)=>a+b,0):null;
+  if(volume!==null){ml+=volume;known++;}list.push({line,volume});
+ }
+ let card=root.querySelector('#drinkCheck107');if(!card){card=document.createElement('section');card.id='drinkCheck107';card.className='card';card.style.cssText='padding:10px;border:1px solid #4b8;margin:8px 0';root.prepend(card);}
+ const sig=JSON.stringify({date,list});if(card.dataset.sig===sig)return;card.dataset.sig=sig;
+ card.innerHTML='<strong>Controle drankregistraties op '+escape(date||'gekozen datum')+'</strong><p>'+list.length+' drankregels, '+known+' met leesbare ml, '+ml+' ml bekend. Deze controle leest dezelfde maaltijdregistraties zonder gegevens te wijzigen.</p>'+(list.length?'<details><summary>Dranken bekijken</summary><ul>'+list.map(x=>'<li>'+escape(x.line)+' ('+(x.volume===null?'hoeveelheid onbekend':x.volume+' ml')+')</li>').join('')+'</ul></details>':'<p>Geen drankvelden gevonden. Vergelijk met de getoonde dagregels.</p>');
+}
+function medCard(){
+ const root=document.getElementById('ccvContent');if(!root||!(/medicatie|bijwerkingen/i.test(root.textContent||'')))return;
+ if(root.querySelector('#fagg107'))return;
+ const card=document.createElement('div');card.id='fagg107';card.className='card';card.style.padding='12px';
+ card.innerHTML='<h3>Officiele geneesmiddelinformatie</h3><p>Zoek de exacte handelsnaam en sterkte in de Belgische FAGG-geneesmiddelendatabank. Controleer daar de werkzame stof en mogelijke bijwerkingen in de bijsluiter. Deze pagina vult niets automatisch in en verzendt geen dossiergegevens.</p><label>Naam geneesmiddel <input id="faggName107" type="text" placeholder="Handelsnaam en sterkte"></label> <button type="button" id="faggOpen107">Open FAGG-databank</button><p><small>Een klacht is niet automatisch een bewezen bijwerking.</small></p>';
+ root.append(card);card.querySelector('#faggOpen107').onclick=()=>window.open('https://bijsluiters.fagg.be/','_blank','noopener,noreferrer');
+}
+setInterval(()=>{try{drinkCheck();medCard();}catch(e){console.warn('Aanvullende controles:',e);}},1800);
+})();
+</script>
+<script>
+(function(){
+'use strict';
+const labels={meals:'Voeding en dranken',fatigueEntries:'Vermoeidheid',abdominalPainEntries:'Buikpijn',jointPainEntries:'Gewrichtspijn',stoolEntries:'Stoelgang',sleepEntries:'Slaap',energyEntries:'Energie',stressEntries:'Stress',medicationLogs:'Medicatie',calprotectineResults:'Calprotectine',bloodResults:'Bloedwaarden',eimImidEntries:'EIM/IMID',medicalRecords:'Medisch dossier',diagnoses:'Diagnoses',treatments:'Behandelingen'};
+const h=()=>window.DatabaseService?.cache?.healthData||{};
+const str=x=>String(x??'');
+const dateOf=x=>{const raw=str(x.date||x.datum||x.recordedAt||x.timestamp||x.created||x.createdAt);const m=raw.match(/\d{4}-\d{2}-\d{2}/);return m?m[0]:''};
+function rows(){const out=[];const data=h();for(const [key,value] of Object.entries(data)){
+ if(!Array.isArray(value))continue;
+ for(let i=0;i<value.length;i++){
+  const item=value[i];if(!item||typeof item!=='object')continue;
+  const date=dateOf(item);const text=Object.entries(item).filter(([k,v])=>!['accessToken','token','authorization','password'].includes(k)&&typeof v!=='object').map(([k,v])=>`${k}: ${str(v)}`).join(' | ');
+  out.push({key,label:labels[key]||key,date,id:item.id??i,text,item});
+ }
+}return out;}
+const esc=s=>str(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function open(){const old=document.getElementById('medicalSearch108');if(old){old.remove();return;}
+ const overlay=document.createElement('div');overlay.id='medicalSearch108';overlay.style.cssText='position:fixed;inset:0;background:#0008;z-index:2147483600;display:flex;justify-content:center;align-items:center;padding:12px';
+ const box=document.createElement('section');box.style.cssText='background:white;color:#16333b;border-radius:12px;max-width:1000px;width:100%;max-height:90vh;overflow:auto;padding:18px;box-sizing:border-box';
+ box.innerHTML='<h2>Medische zoekindex <button type="button" id="msClose108" style="float:right">Sluiten</button></h2><p>Alleen-lezen zoeken in de momenteel geladen medische registraties. Geen aparte kopie en geen wijziging in OneDrive.</p><div style="display:flex;flex-wrap:wrap;gap:8px"><label>Zoektekst <input id="msText108" type="search" placeholder="Bijv. buikpijn, koffie, medicatie"></label><label>Type <select id="msType108"><option value="">Alle types</option></select></label><label>Van <input id="msFrom108" type="date"></label><label>Tot <input id="msTo108" type="date"></label><label>Jaar <input id="msYear108" type="number" min="1900" max="2200" placeholder="2027" style="width:90px"></label><label>Maand <select id="msMonth108"><option value="">Alle maanden</option>'+Array.from({length:12},(_,i)=>'<option value="'+String(i+1).padStart(2,'0')+'">'+new Date(2020,i,1).toLocaleDateString('nl-BE',{month:'long'})+'</option>').join('')+'</select></label></div><p id="msCount108"></p><div id="msResults108"></div>';
+ overlay.append(box);document.body.append(overlay);box.querySelector('#msClose108').onclick=()=>overlay.remove();overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});
+ const all=rows();const types=[...new Set(all.map(x=>x.key))].sort();const sel=box.querySelector('#msType108');for(const key of types){const opt=document.createElement('option');opt.value=key;opt.textContent=labels[key]||key;sel.append(opt)}
+ function render(){const q=box.querySelector('#msText108').value.trim().toLocaleLowerCase('nl-BE'),type=sel.value,from=box.querySelector('#msFrom108').value,to=box.querySelector('#msTo108').value,year=box.querySelector('#msYear108').value,month=box.querySelector('#msMonth108').value;
+ const filtered=all.filter(x=>(!q||(x.label+' '+x.text).toLocaleLowerCase('nl-BE').includes(q))&&(!type||x.key===type)&&(!from||(x.date&&x.date>=from))&&(!to||(x.date&&x.date<=to))&&(!year||(x.date&&x.date.slice(0,4)===year))&&(!month||(x.date&&x.date.slice(5,7)===month))).sort((a,b)=>b.date.localeCompare(a.date));
+ box.querySelector('#msCount108').textContent=`${filtered.length} resultaten uit ${all.length} geladen registraties. ${filtered.length>300?'De eerste 300 worden getoond.':''}`;
+ const target=box.querySelector('#msResults108');target.replaceChildren();for(const r of filtered.slice(0,300)){const d=document.createElement('details');d.style.cssText='border-bottom:1px solid #ddd;padding:8px';const sum=document.createElement('summary');sum.textContent=`${r.date||'Datum onbekend'} | ${r.label} | ID ${r.id}`;d.append(sum);const p=document.createElement('p');p.style.whiteSpace='pre-wrap';p.textContent=r.text;d.append(p);target.append(d)} }
+ for(const input of box.querySelectorAll('input,select'))input.addEventListener('input',render);render();}
+window.MedicalSearch108={open,rows};
+function mount(){if(document.getElementById('msLaunch108'))return;const b=document.createElement('button');b.id='msLaunch108';b.type='button';b.textContent='Medische zoekindex';b.title='Doorzoek de geladen medische registraties';b.style.cssText='position:fixed;right:14px;bottom:14px;z-index:10000;padding:11px 15px;border-radius:12px;background:#086d70;color:white;border:1px solid white;box-shadow:0 2px 10px #0004;cursor:pointer';b.onclick=open;document.body.append(b)}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
+})();
+
+</script>
+
 <script>
 (function(){
 'use strict';
@@ -71266,3 +71340,104 @@ window.renderFullReportAudit84=compare;
 const old=window.renderIBDConnectedHealth73;if(typeof old==='function')window.renderIBDConnectedHealth73=function(...args){const result=old.apply(this,args);const root=document.getElementById('ccvContent');if(root&&!root.querySelector('#reportAuditButton84')){const b=E('button','🔎 Volledige rapportvergelijking');b.id='reportAuditButton84';b.type='button';b.onclick=compare;root.prepend(b)}return result};
 })();
 </script>
+
+<script>
+/* IBD ETag safety guard v81: preserves original DatabaseService.save queue and Graph route. */
+(function () {
+  'use strict';
+  if (window.IBD_ETagConflictManager?.installed) return;
+  const service = window.DatabaseService;
+  if (!service || typeof service.save !== 'function') {
+    console.warn('IBD ETag-guard niet geactiveerd: DatabaseService.save ontbreekt.');
+    return;
+  }
+  const originalSave = service.save;
+  let blocked = false;
+  let lastFailure = null;
+  let pendingBackup = null;
+  let busy = false;
+  let guardQueue = Promise.resolve();
+
+  function isConflict(error) {
+    const code = Number(error?.status ?? error?.statusCode ?? error?.response?.status);
+    const text = String(error?.message ?? error ?? '').toLowerCase();
+    return code === 409 || code === 412 || /etag.conflict|etag-conflict|precondition failed|resourcemodified|onedrive-conflict|onedrive.conflict/.test(text);
+  }
+  function makeBackup(snapshot, reason) {
+    if (!snapshot || typeof snapshot !== 'object') throw Error('Geen database beschikbaar voor reservekopie.');
+    return {
+      backupType: 'IBD_UNCONFIRMED_LOCAL_SAVE',
+      createdAt: new Date().toISOString(),
+      reason,
+      warning: 'Niet automatisch terugzetten; eerst vergelijken met actuele OneDrive-database.',
+      database: snapshot
+    };
+  }
+  function downloadBackup() {
+    if (!pendingBackup) throw Error('Geen veiligheidskopie beschikbaar.');
+    const json = JSON.stringify(pendingBackup, null, 2);
+    const url = URL.createObjectURL(new Blob([json], {type:'application/json'}));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'IBD-lokale-niet-bevestigde-opslag-' + Date.now() + '.json';
+    document.body.appendChild(a);
+    a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    return a.download;
+  }
+  function showWarning() {
+    let box = document.getElementById('ibdEtagGuardWarning81');
+    if (!box) {
+      box = document.createElement('aside');
+      box.id = 'ibdEtagGuardWarning81';
+      box.setAttribute('role', 'alert');
+      box.style.cssText = 'position:fixed;z-index:2147483646;left:12px;right:12px;bottom:12px;max-height:45vh;overflow:auto;padding:16px;background:#fff4dc;border:3px solid #a24b00;color:#3c2300;box-shadow:0 4px 20px #0004;font:14px Arial,sans-serif';
+      const title = document.createElement('strong');
+      title.textContent = 'Opslag niet bevestigd. Verdere opslag is geblokkeerd.';
+      const info = document.createElement('p');
+      info.textContent = 'Herlaad of sluit deze pagina niet. Download de lokale veiligheidskopie en controleer of het bestand echt is opgeslagen. Vergelijk daarna de actuele OneDrive-database. Geen automatische samenvoeging of herpoging.';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Download lokale veiligheidskopie';
+      button.addEventListener('click', () => { try { downloadBackup(); } catch(e) { alert(e.message); } });
+      box.append(title, info, button);
+      document.body.appendChild(box);
+    }
+  }
+  function guardedSave(...args) {
+    // Queue at guard level too: pending calls must re-check the block after a failure.
+    const operation = guardQueue.then(async () => {
+      if (blocked) throw Error('IBD_OPSLAG_GEBLOKKEERD: controleer eerst de niet-bevestigde wijziging en de OneDrive-versie.');
+      let snapshot;
+      try { snapshot = structuredClone(service.cache); }
+      catch (e) { throw Error('Veiligheidskopie kon niet worden voorbereid; opslag geweigerd: ' + e.message); }
+      busy = true;
+      try { return await originalSave.apply(service, args); }
+      catch (error) {
+        blocked = true;
+        const conflict = isConflict(error);
+        lastFailure = {at:new Date().toISOString(), kind: conflict ? 'ETAG_CONFLICT' : 'UNCONFIRMED_SAVE', message:String(error?.message ?? error)};
+        try { pendingBackup = makeBackup(snapshot, lastFailure.kind); }
+        catch (backupError) { console.error('Veiligheidskopie mislukt:', backupError); }
+        console.error('IBD ETag-guard: opslag geblokkeerd', lastFailure);
+        showWarning();
+        throw error;
+      } finally { busy = false; }
+    });
+    guardQueue = operation.catch(() => {});
+    return operation;
+  }
+  service.save = guardedSave;
+  window.IBD_ETagConflictManager = Object.freeze({
+    installed:true,
+    isConflict,
+    getStatus:() => ({blocked, busy, lastFailure, backupAvailable:!!pendingBackup}),
+    downloadBackup,
+    requireManualReview:() => {if(blocked) throw Error('Opslag geblokkeerd: handmatige beoordeling vereist.'); return true;}
+  });
+  console.info('IBD ETag-guard v81 actief. Bestaande opslagroute behouden.');
+})();
+
+</script>
+</body>
+</html>

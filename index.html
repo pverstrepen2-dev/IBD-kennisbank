@@ -44435,6 +44435,25 @@ function getGarminActivities()
 
 function renderExerciseTracker()
 {
+    const healthForPeriod = DatabaseService?.cache?.healthData;
+    const allForPeriod = healthForPeriod?.exerciseEntries;
+    const central = window.CCVExercisePeriod82 || {mode:'all',date:'',source:'all',sport:'all'};
+    const selectedForPeriod = Array.isArray(allForPeriod) ? allForPeriod.filter(x => {
+        if(central.source==='Garmin' && x.source!=='Garmin') return false;
+        if(central.source==='manual' && x.source==='Garmin') return false;
+        if(central.sport!=='all' && String(x.sport||'Onbekend')!==central.sport)return false;
+        if(central.mode==='all')return true;
+        const d=String(x.date||'').slice(0,10), ref=central.date;
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!/^\d{4}-\d{2}-\d{2}$/.test(ref))return false;
+        if(central.mode==='year')return d.slice(0,4)===ref.slice(0,4);
+        if(central.mode==='month')return d.slice(0,7)===ref.slice(0,7);
+        const day=new Date(ref+'T12:00:00');day.setDate(day.getDate()-(day.getDay()+6)%7);
+        const iso=x=>[x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-');
+        const start=iso(day);day.setDate(day.getDate()+7);return d>=start && d<iso(day);
+    }) : null;
+    if(selectedForPeriod && healthForPeriod)healthForPeriod.exerciseEntries=selectedForPeriod;
+    try {
+
     const snapshot =
         HealthAIEngine.buildHealthSnapshot();
 
@@ -45155,9 +45174,7 @@ ${activityStats.avgTrainingEffect}
 
             return `
 
-                <b>${sport}</b>
-
-                <br><br>
+                <details style="border-bottom:1px solid #ddd;padding:9px"><summary style="cursor:pointer;font-weight:600">${sport}</summary><div style="padding:8px">
 
                 Sessies:
                 ${data.sessions}
@@ -45177,7 +45194,7 @@ ${activityStats.avgTrainingEffect}
                 Gem. hartslag:
                 ${data.avgHeartRate}
 
-                <hr>
+                </div></details>
 
             `;
 
@@ -45386,6 +45403,25 @@ drawHeartRateChart();
 drawBodyBatteryChart();
 
 drawPowerChart();
+    } finally {
+      if(healthForPeriod && Array.isArray(allForPeriod))healthForPeriod.exerciseEntries=allForPeriod;
+    }
+    const host=document.getElementById('ccvContent');
+    if(host){
+      const bar=document.createElement('section');bar.className='card';bar.id='ccvCentralExerciseFilter82';
+      bar.innerHTML='<h2>📅 Centrale activiteitenfilter</h2><div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end"><label>Periode<br><select data-key="mode"><option value="all">Alles</option><option value="week">Week</option><option value="month">Maand</option><option value="year">Jaar</option></select></label><label>Referentiedatum<br><input type="date" data-key="date"></label><label>Bron<br><select data-key="source"><option value="all">Alle</option><option value="Garmin">Garmin</option><option value="manual">Handmatig</option></select></label><label>Sport<br><select data-key="sport"><option value="all">Alle sporten</option></select></label></div><p data-count aria-live="polite"></p>';
+      const state=window.CCVExercisePeriod82 ||= {mode:'all',date:'',source:'all',sport:'all'};
+      if(!state.date){const n=new Date();state.date=[n.getFullYear(),String(n.getMonth()+1).padStart(2,'0'),String(n.getDate()).padStart(2,'0')].join('-');}
+      const sports=[...new Set((allForPeriod||[]).map(x=>String(x.sport||'Onbekend')))].sort((a,b)=>a.localeCompare(b,'nl'));
+      const sport=bar.querySelector('[data-key="sport"]');sports.forEach(name=>{const o=document.createElement('option');o.value=name;o.textContent=name;sport.append(o)});
+      for(const key of ['mode','date','source','sport']){
+        const el=bar.querySelector('[data-key="'+key+'"]');el.value=state[key];
+        el.addEventListener('change',()=>{state[key]=el.value;window.renderExerciseTracker();});
+      }
+      bar.querySelector('[data-key="date"]').disabled=state.mode==='all';
+      bar.querySelector('[data-count]').textContent=(selectedForPeriod?.length??0)+' van '+(allForPeriod?.length??0)+' activiteiten geselecteerd. Alle grafieken en overzichten worden opnieuw opgebouwd.';
+      const first=host.querySelector('.card');if(first)first.before(bar);else host.prepend(bar);
+    }
 }
 
 /* =========================================
@@ -46039,88 +46075,58 @@ const prepared = metrics.map(metric => {
     });
 }
 
-function renderGarminActivityList()
-{
-    const activities =
-        (
-            DatabaseService.cache
-            ?.healthData
-            ?.exerciseEntries || []
-        )
-        .filter(
-            x => x.source === "Garmin"
-        )
-        .slice(0,20);
-
-    const container =
-        document.createElement("div");
-
-    container.innerHTML =
-    `
-    <div class="card">
-
-        <h2>
-        ⌚ Garmin Activiteiten
-        </h2>
-
-        <br>
-
-        ${
-            activities.map(a => `
-            <div
-            style="
-            padding:10px;
-            border-bottom:1px solid #ddd;
-            ">
-
-            <b>
-            ${a.title || a.sport}
-            </b>
-
-            <br><br>
-
-            📏 ${a.distance || 0} km
-
-            <br>
-
-            🔥 ${a.calories || 0} kcal
-
-            <br>
-
-            👣 ${a.steps || 0} stappen
-
-            <br>
-
-            ❤️ ${a.averageHeartRate || "-"} bpm
-
-            <br>
-
-            ⚡ ${a.avgPower || 0} W
-
-            <br>
-
-            🏃 Training Effect:
-            ${a.trainingEffect || 0}
-
-            <br>
-
-            🔋 Body Battery:
-            ${a.bodyBattery || 0}
-
-            </div>
-            `).join("")
-        }
-
-    </div>
-    `;
-
-    document
-        .getElementById(
-            "ccvContent"
-        )
-        .appendChild(
-            container
-        );
+function renderGarminActivityList() {
+    const entries = (DatabaseService.cache?.healthData?.exerciseEntries || [])
+        .filter(x => x.source === "Garmin")
+        .slice().sort((a,b) => (String(b.date || "") + String(b.time || "")).localeCompare(String(a.date || "") + String(a.time || "")));
+    const container = document.createElement("section");
+    container.className = "card";
+    container.innerHTML = `<h2>⌚ Garmin Activiteiten</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0">
+        <label>Periode<br><select class="garmin-period"><option value="all">Alle</option><option value="week">Week</option><option value="month">Maand</option><option value="year">Jaar</option></select></label>
+        <label>Referentiedatum<br><input class="garmin-date" type="date"></label>
+        <label>Activiteit<br><select class="garmin-sport"><option value="all">Alle activiteiten</option></select></label>
+      </div><p class="garmin-count" aria-live="polite"></p><div class="garmin-list"></div>`;
+    const period = container.querySelector('.garmin-period');
+    const date = container.querySelector('.garmin-date');
+    const sport = container.querySelector('.garmin-sport');
+    const list = container.querySelector('.garmin-list');
+    const count = container.querySelector('.garmin-count');
+    const localToday = new Date();
+    date.value = `${localToday.getFullYear()}-${String(localToday.getMonth()+1).padStart(2,'0')}-${String(localToday.getDate()).padStart(2,'0')}`;
+    const names = [...new Set(entries.map(x => String(x.sport || x.title || 'Onbekend')))].sort((a,b)=>a.localeCompare(b,'nl'));
+    names.forEach(name => { const opt = document.createElement('option'); opt.value = name; opt.textContent = name; sport.append(opt); });
+    const text = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    const iso = value => { const m = String(value || '').match(/^(\d{4}-\d{2}-\d{2})/); return m ? m[1] : ''; };
+    function refresh() {
+        date.disabled = period.value === 'all';
+        const ref = iso(date.value);
+        const selected = entries.filter(x => {
+            if (sport.value !== 'all' && String(x.sport || x.title || 'Onbekend') !== sport.value) return false;
+            if (period.value === 'all') return true;
+            const d = iso(x.date);
+            if (!d || !ref) return false;
+            if (period.value === 'year') return d.slice(0,4) === ref.slice(0,4);
+            if (period.value === 'month') return d.slice(0,7) === ref.slice(0,7);
+            const anchor = new Date(ref + 'T12:00:00');
+            const weekday = (anchor.getDay() + 6) % 7;
+            anchor.setDate(anchor.getDate() - weekday);
+            const start = `${anchor.getFullYear()}-${String(anchor.getMonth()+1).padStart(2,'0')}-${String(anchor.getDate()).padStart(2,'0')}`;
+            anchor.setDate(anchor.getDate()+7);
+            const end = `${anchor.getFullYear()}-${String(anchor.getMonth()+1).padStart(2,'0')}-${String(anchor.getDate()).padStart(2,'0')}`;
+            return d >= start && d < end;
+        });
+        count.textContent = `${selected.length} van ${entries.length} Garmin-activiteiten`;
+        list.innerHTML = selected.length ? selected.map(a => `<details style="padding:10px;border-bottom:1px solid #ddd">
+          <summary style="cursor:pointer;font-weight:600">${text(a.date || 'Datum onbekend')} · ${text(a.title || a.sport || 'Activiteit')}</summary>
+          <div style="padding:10px 0;line-height:1.6">
+          📏 ${text(a.distance || 0)} km<br>🔥 ${text(a.calories || 0)} kcal<br>👣 ${text(a.steps || 0)} stappen<br>
+          ❤️ ${text(a.averageHeartRate || '-')} bpm<br>⚡ ${text(a.avgPower || 0)} W<br>
+          🏃 Training Effect: ${text(a.trainingEffect || 0)}<br>🔋 Body Battery: ${text(a.bodyBattery || 0)}</div></details>`).join('') : '<p>Geen Garmin-activiteiten in deze selectie.</p>';
+    }
+    [period,date,sport].forEach(el => el.addEventListener('change',refresh));
+    refresh();
+    document.getElementById('ccvContent')?.appendChild(container);
 }
 
 /* =========================================
@@ -69822,6 +69828,14 @@ function history(){
   const select=document.createElement('select');select.setAttribute('aria-label','Aantal historische registraties');
   [[5,'Laatste 5'],[10,'Laatste 10'],[25,'Laatste 25'],[0,'Alles']].forEach(([n,t])=>{const o=document.createElement('option');o.value=n;o.textContent=t;select.append(o)});
   label.append(select);bar.append(label);
+  const periodLabel=document.createElement('label');periodLabel.textContent=' Periode: ';
+  const period=document.createElement('select');
+  [['all','Alles'],['week','Week'],['month','Maand'],['year','Jaar']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;period.append(o)});
+  periodLabel.append(period);bar.append(periodLabel);
+  const dateLabel=document.createElement('label');dateLabel.textContent=' Datum: ';
+  const dateInput=document.createElement('input');dateInput.type='date';
+  const now=new Date();dateInput.value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+  dateLabel.append(dateInput);bar.append(dateLabel);
   const count=document.createElement('span');count.textContent=entries.length+' registraties';bar.append(count);
   heading.after(bar);
   const items=entries.map((entry,i)=>{
@@ -69832,8 +69846,28 @@ function history(){
    summary.textContent=(date?date[0]+' · ':'')+(txt.slice(0,65)||'Registratie '+(i+1));
    detail.append(summary);entry.before(detail);detail.append(entry);return detail;
   });
-  function update(){const limit=Number(select.value);items.forEach((item,i)=>{item.hidden=limit!==0&&i>=limit;if(item.hidden)item.open=false;});}
-  select.addEventListener('change',update);update();
+  function update(){
+   const limit=Number(select.value),ref=dateInput.value;
+   dateInput.disabled=period.value==='all';
+   let shown=0,matched=0;
+   const iso=x=>[x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-');
+   let start='',end='';
+   if(period.value==='week'&&/^\d{4}-\d{2}-\d{2}$/.test(ref)){
+     const d=new Date(ref+'T12:00:00');d.setDate(d.getDate()-(d.getDay()+6)%7);start=iso(d);d.setDate(d.getDate()+7);end=iso(d);
+   }
+   items.forEach(item=>{
+     const raw=item.querySelector('summary')?.textContent||'';
+     const m=raw.match(/\b(\d{4})-(\d{2})-(\d{2})\b|\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\b/);
+     const d=m?(m[1]?m[1]+'-'+m[2]+'-'+m[3]:m[6]+'-'+m[5].padStart(2,'0')+'-'+m[4].padStart(2,'0')):'';
+     const ok=period.value==='all'||(d&&(period.value==='year'?d.slice(0,4)===ref.slice(0,4):period.value==='month'?d.slice(0,7)===ref.slice(0,7):d>=start&&d<end));
+     if(ok)matched++;
+     item.hidden=!ok||(limit!==0&&shown>=limit);
+     if(ok)shown++;
+     if(item.hidden)item.open=false;
+   });
+   count.textContent=matched+' van '+entries.length+' registraties in periode';
+  }
+  [select,period,dateInput].forEach(el=>el.addEventListener('change',update));update();
  });
 }
 function dateOf(value){
